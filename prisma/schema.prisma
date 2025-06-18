@@ -1,0 +1,75 @@
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+
+enum Role {
+  owner
+  manager
+  waiter
+  kitchen
+}
+
+model User {
+  id         Int       @id @default(autoincrement())
+  name       String
+  email      String    @unique
+  password   String
+  phone      String
+
+  role       Role
+  businessId Int?
+  business   Business? @relation("Employees", fields: [businessId], references: [id])
+
+  ownedBusiness Business? @relation("Owner")
+  orders        Order[]
+}
+
+model Business {
+  id       Int     @id @default(autoincrement())
+  business_name     String
+  phone1   String
+  phone2   String?
+  logo     String?
+
+  ownerId  Int     @unique
+  owner    User    @relation("Owner", fields: [ownerId], references: [id])
+
+  users    User[]  @relation("Employees")
+  tables   Table[]
+  orders   Order[]
+}
+
+model Table {
+  id         Int       @id @default(autoincrement())
+  name       String
+  seats      Int
+
+  businessId Int
+  business   Business  @relation(fields: [businessId], references: [id])
+
+  orders     Order[]
+}
+
+model Order {
+  id          Int       @id @default(autoincrement())
+  createdAt   DateTime  @default(now())
+  status      String
+  guests      Int
+
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id])
+
+  tableId     Int
+  table       Table     @relation(fields: [tableId], references: [id])
+
+  businessId  Int
+  business    Business  @relation(fields: [businessId], references: [id])
+}
+
