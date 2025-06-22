@@ -135,7 +135,7 @@ const RegisterForm = () => {
           </div>
           <button
           type="submit"
-          className="w-full cursor-pointer bg-accent text-primary font-semibold py-3 rounded-lg hover:bg-yellow-400 transition mt-4"
+          className="w-full  cursor-pointer bg-accent text-primary font-semibold py-3 rounded-lg hover:bg-yellow-400 transition mt-4"
         >
           {loading ? "Loading ..." : "Register"}
         </button>

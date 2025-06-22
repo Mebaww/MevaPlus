@@ -1,6 +1,6 @@
 import RegisterForm from "@/components/auth/RegisterForm/RegisterForm"
 import { getServerSession } from "next-auth"
-import { authOptions } from "../lib/authOptions"
+import { authOptions } from "../../lib/authOptions"
 import { redirect } from "next/navigation"
 const RegisterPage = async () => {
   

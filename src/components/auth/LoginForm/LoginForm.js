@@ -120,7 +120,7 @@ const LoginForm = () => {
 
         <p className="text-sm text-center text-gray-500">
           Don't have an account?{" "}
-          <a href="#" className="text-accent font-medium">
+          <a href="/register" className="text-accent font-medium">
             Sign up
           </a>
         </p>

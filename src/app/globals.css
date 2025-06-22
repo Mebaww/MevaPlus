@@ -5,4 +5,17 @@
   --color-accent: #FFCA40;
   --color-dark: #0f0f0f;
   --color--light: #f8f9fa;
+  --font-poppins: var(--font-poppins)
+}
+body{
+  font-family: var(--font-poppins);
+}
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
 }

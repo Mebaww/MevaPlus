@@ -1,27 +1,58 @@
-import React from 'react'
-import { getServerSession } from 'next-auth'
-import prisma from '@/app/lib/prisma'
-import { authOptions } from '@/app/lib/authOptions'
-const Home = async () => {
-  const sesssion = await getServerSession(authOptions)
-  if(!sesssion){
-    return <div>Login</div>
-  }
+"use client";
 
-  const user = await prisma.user.findUnique({
-    where: {email: sesssion.user.email},
-    include: {
-      business: true,
-      ownedBusiness: true
-    }
-  })
+import MenuGrid from "@/components/Home/menu/MenuGrid";
+import OngoingOrders from "@/components/Home/orders/onGoingOrders";
+import Sidebar from "@/components/shared/sidebar";
+import TopBar from "@/components/shared/topbar";
+import CartDrawer from "@/components/shared/cartDrawer";
+import { useState } from "react";
+import { useCartStore } from "../lib/store/cart";
+
+export default function POSDashboard() {
+    const cart = useCartStore((s) => s.cart);
+  const hasItems = Object.keys(cart).length > 0;
+  const sampleOrders = [
+    {
+      table: 3,
+      items: ["Doro Wat", "Kitfo"],
+      time: new Date(Date.now() - 3 * 60000),
+    },
+    {
+      table: 1,
+      items: ["Shiro"],
+      time: new Date(Date.now() - 9 * 60000),
+    },
+  ];
+
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const toggleSidebar = () => setSidebarOpen((prev) => !prev);
+
   return (
-    <div>
-    <h1>Name: {user.name}</h1>
-    <h1>Your business: {user.business.business_name}</h1>
-    <h1>Email: {user.ownedBusiness.business_name}</h1>
-    </div>
-  )
-}
+    <div className="flex h-screen w-screen bg-neutral-100 font-poppins overflow-hidden">
+      {/* Left Sidebar */}
+      <Sidebar visible={sidebarOpen} />
 
-export default Home
+      {/* Main Section */}
+      <div className="flex flex-col flex-1 overflow-hidden">
+        <TopBar toggleSidebar={toggleSidebar} />
+         {hasItems && (
+      <div className="w-1/4" /> // reserve space equal to cart drawer width
+    )}
+        <div className="flex flex-1 overflow-hidden">
+          {/* Main Content Area */}
+          <div className={`overflow-y-auto p-4 ${hasItems ? "w-3/4" : "w-full"}`}>
+            <OngoingOrders orders={sampleOrders} />
+            <MenuGrid />
+          </div>
+
+          {/* Cart Sidebar */}
+          {hasItems && (
+            <div className="w-[280px] shadow-md h-full overflow-y-auto">
+              <CartDrawer />
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
