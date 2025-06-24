@@ -1,33 +1,49 @@
 "use client";
 import React from "react";
-import { Menu, RefreshCcw, Wifi } from "lucide-react";
+import { Menu } from "lucide-react";
+import OngoingOrders from "@/components/Home/orders/onGoingOrders";
 
 const TopBar = ({ toggleSidebar }) => {
-  return (
-    <div className="flex justify-between mt-5 gap-5 rounded-xl items-center px-6 py-2">
-      <div className="flex items-center shadow-2xl rounded-xl bg-white">
-        <button
-          onClick={toggleSidebar}  // use toggleSidebar prop here
-          className="p-2 rounded-md hover:bg-primary hover:text-white transition cursor-pointer"
-        >
-          <Menu className="w-6 h-6  hover:text-white transition-transform" />
-        </button>
-      </div>
-    <input
-  type="text"
-  placeholder="Search Product here"
-  className="flex-grow flex px-4 py-2 rounded-lg text-sm bg-white shadow-sm outline-none"
-/>
+  const sampleOrders = [
+    {
+      table: 3,
+      items: ["Doro Wat", "Kitfo"],
+      time: new Date(Date.now() - 3 * 60000),
+    },
+    {
+      table: 1,
+      items: ["Shiro"],
+      time: new Date(Date.now() - 9 * 60000),
+    },
+    {
+      table: 5,
+      items: ["Tibs", "Injera"],
+      time: new Date(Date.now() - 12 * 60000),
+    },
+  ];
 
-  <div className="flex gap-4">
-      <div className="flex items-center p-1 bg-white rounded-xl cursor-pointer">
-        <RefreshCcw className="text-primary" />
-      </div>
-      <div className="flex items-center p-1 bg-white rounded-xl cursor-pointer">
-        <Wifi className="text-primary" />
+  return (
+    <div className="flex items-center gap-4 px-2 py-3 h-[50px] bg-white mx-4 rounded-b-2xl ">
+      {/* Sidebar Toggle */}
+      <button
+        onClick={toggleSidebar}
+        className="p-2 rounded-md hover:bg-primary hover:text-white transition"
+      >
+        <Menu className="w-5 h-5" />
+      </button>
+
+      {/* Search */}
+      <input
+        type="text"
+        placeholder="Search product..."
+        className="px-3 py-1.5 rounded-md text-sm bg-gray-100 outline-none w-64 shadow-inner"
+      />
+
+      {/* Ongoing Orders */}
+      <div className="flex-1 overflow-x-auto whitespace-nowrap scrollbar-hide pl-2">
+        <OngoingOrders orders={sampleOrders} />
       </div>
     </div>
-  </div>
   );
 };
 

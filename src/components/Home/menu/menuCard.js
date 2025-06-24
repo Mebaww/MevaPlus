@@ -6,20 +6,29 @@ export const MenuCard = ({ name, description, image, price, isFasting }) => {
   const isSelected = !!cart[name];
 
   return (
-    <div className={`bg-white rounded-2xl shadow-sm border border-accent/30 flex flex-col text-sm`}>
-      <img src={image} alt={name} className="w-full h-24 object-cover rounded-t-2xl" />
+    <div className="bg-white rounded-xl shadow-sm hover:shadow-md flex flex-col text-sm">
+      <img
+        src={image}
+        alt={name}
+        className="w-full h-28 sm:h-24 object-cover rounded-t-xl"
+      />
       <div className="px-3 py-2 flex flex-col gap-[2px] flex-grow">
         <h2 className="font-semibold text-primary text-sm">{name}</h2>
-        <p className="text-[10px] text-gray-500">Cultural</p>
-        <span className={`text-[10px] w-max px-2 py-[1px] rounded-full font-medium ${
-          isFasting ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
-        }`}>
-          {isFasting ? "Fasting" : "Non-Fasting"}
-        </span>
+        <div className="flex justify-between">
+          <p className="text-[10px] text-gray-500">Cultural</p>
+          <span
+            className={`text-[10px] w-max px-2 py-[1px] rounded-full font-medium ${
+              isFasting
+                ? "bg-green-100 text-green-700"
+                : "bg-red-100 text-red-700"
+            }`}
+          >
+            {isFasting ? "Fasting" : "Non-Fasting"}
+          </span>
+        </div>
       </div>
-
       <div className="px-3 pb-3 mt-auto">
-        <span className="text-primary font-bold text-sm block mb-2">
+        <span className="text-primary font-bold text-sm block mb-1">
           {price.toFixed(2)} Birr
         </span>
         <button

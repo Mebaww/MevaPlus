@@ -20,8 +20,8 @@ export default function Sidebar({ visible = true }) {
   ];
 
   return (
-    <aside className=" bg-white h-screen shadow-md flex flex-col justify-between px-3 py-8">
-      {/* Top: Logo */}
+    <aside className=" bg-white h-screen shadow-md flex flex-col justify-between px-2 py-8">
+    
       <div>
         <div className="flex items-center gap-3 mb-10">
           <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center">
@@ -58,6 +58,7 @@ export default function Sidebar({ visible = true }) {
             );
           })}
         </nav>
+        
       </div>
 
       {/* Quick Switch */}

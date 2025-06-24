@@ -13,10 +13,10 @@ const CartDrawer = () => {
   if (items.length === 0) return null;
 
   return (
-    <div className="w-[280px] bg-white h-full border-l border-neutral-200 flex flex-col shadow-lg fixed top-0 right-0 z-40 rounded-l-3xl overflow-hidden">
-      {/* Header */}
+    <div className="fixed bottom-16 right-4 left-4 sm:left-auto sm:bottom-auto sm:top-16 sm:right-0 z-40 bg-white rounded-2xl shadow-xl border border-neutral-200 flex flex-col w-auto sm:w-[260px] max-h-[70vh] overflow-hidden">
+   
       <div className="px-4 py-3 border-b border-neutral-200">
-        <h2 className="text-lg font-semibold text-gray-800">Current Order</h2>
+        <h2 className="text-base font-semibold text-gray-800">Current Order</h2>
       </div>
 
       {/* Order Items */}
@@ -24,30 +24,29 @@ const CartDrawer = () => {
         {items.map((item, idx) => (
           <div
             key={idx}
-            className="flex justify-between items-center bg-neutral-100/70 px-3 py-2 rounded-xl"
+            className="flex justify-between items-center bg-neutral-100 px-3 py-2 rounded-lg"
           >
             <div>
-              <p className="font-medium text-gray-700">{item.name}</p>
+              <p className="font-medium text-gray-700 text-sm">{item.name}</p>
               <p className="text-xs text-gray-500">
                 {item.quantity} × {item.price.toFixed(2)} Birr
               </p>
             </div>
-            <p className="font-semibold text-gray-700">
+            <p className="font-semibold text-gray-700 text-sm">
               {(item.quantity * item.price).toFixed(2)} Br
             </p>
           </div>
         ))}
       </div>
 
-      {/* Footer */}
-      <div className="px-4 py-4 border-t border-neutral-200">
+      <div className="px-4 py-3 border-t border-neutral-200 bg-white">
         <div className="flex justify-between text-sm font-semibold text-gray-800 mb-3">
           <span>Total</span>
           <span>{total.toFixed(2)} Birr</span>
         </div>
         <button
           onClick={() => router.push("/tables")}
-          className="w-full py-2 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition"
+          className="w-full py-2 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary/90 transition"
         >
           Assign Table
         </button>

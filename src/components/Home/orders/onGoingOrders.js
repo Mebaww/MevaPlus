@@ -11,12 +11,12 @@ const OngoingOrders = ({ orders }) => {
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 60000); // update every minute
+    const interval = setInterval(() => setNow(Date.now()), 60000);
     return () => clearInterval(interval);
   }, []);
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex gap-2 items-center">
       {orders.map((order, index) => {
         const minutes = Math.floor((now - new Date(order.time)) / 60000);
         const colorClass = getTimeColor(minutes);
@@ -24,9 +24,9 @@ const OngoingOrders = ({ orders }) => {
         return (
           <div
             key={index}
-            className={`rounded-full px-4 py-2 text-xs font-medium ${colorClass} shadow-sm`}
+            className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${colorClass} border shadow-sm`}
           >
-            🪑 Table {order.table} • 🍽 {order.items.join(", ")} • ⏱ {minutes} min ago
+            🪑 {order.table} • 🍽 {order.items.join(", ")} • ⏱ {minutes} min
           </div>
         );
       })}
