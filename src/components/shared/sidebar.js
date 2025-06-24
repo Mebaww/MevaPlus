@@ -2,7 +2,7 @@
 
 import {
   HandPlatter,
-  TableIcon,
+  Table2,
   Truck,
   LogOut,
   UserCircle2,
@@ -15,12 +15,12 @@ export default function Sidebar({ visible = true }) {
 
   const items = [
     { label: "Menu", icon: HandPlatter },
-    { label: "Table", icon: TableIcon },
+    { label: "Table", icon: Table2 },
     { label: "Delivery", icon: Truck },
   ];
 
   return (
-    <aside className=" bg-white h-screen shadow-md flex flex-col justify-between px-2 py-8">
+    <aside className=" bg-white h-screen shadow-md flex flex-col justify-between px-3 py-8">
     
       <div>
         <div className="flex items-center gap-3 mb-10">

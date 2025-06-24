@@ -1,3 +1,4 @@
+"use client";
 import { useCartStore } from "@/lib/store/cart";
 
 export const MenuCard = ({ name, description, image, price, isFasting }) => {
@@ -32,8 +33,19 @@ export const MenuCard = ({ name, description, image, price, isFasting }) => {
           {price.toFixed(2)} Birr
         </span>
         <button
-          onClick={() => addToCart({ name, image, price })}
-          className="w-full bg-accent text-white text-xs py-1.5 rounded-xl font-medium hover:bg-accent/90 transition"
+          onClick={() => {
+            if (!isSelected) {
+              addToCart({ name, image, price });
+            }
+          }}
+          disabled={isSelected}
+          className={`w-full text-xs py-1.5 rounded-xl font-medium transition cursor-pointer
+    ${
+      isSelected
+        ? "bg-primary text-white cursor-not-allowed"
+        : "bg-accent text-white hover:bg-accent/90"
+    }
+  `}
         >
           {isSelected ? "Added" : "Add to Cart"}
         </button>
