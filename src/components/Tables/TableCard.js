@@ -1,38 +1,33 @@
 import { Users } from "lucide-react";
+import { FaChair } from "react-icons/fa";
 
 const statusColors = {
-  available: "bg-blue-100 text-blue-800",
-  reserved: "bg-green-100 text-green-800",
-  "on-dine": "bg-red-100 text-red-800",
+  available: "bg-green-500",
+  reserved: "bg-blue-500",
+  "on-dine": "bg-red-500",
 };
 
-export const TableCard = ({ id, seats, status }) => {
+export default function TableCard({ id, orderId = null, status = "available", round = false }) {
+
+  const statusColor = statusColors[status] || statusColors.available;
+  const shape = round ? "rounded-full" : "rounded-lg";
+
   return (
-    <div className="flex flex-col items-center relative">
-      {/* Table */}
-      <div className={`w-32 h-20 rounded-md flex items-center justify-center text-sm font-semibold ${statusColors[status]} shadow-md`}>
-        <div className="text-center">
-          <p>Table #{id}</p>
-          <div className="flex items-center justify-center text-xs mt-1 gap-1">
-            <Users size={12} />
-            {seats}
+    <div className="flex flex-col items-center justify-between w-28 sm:w-32 md:w-36 p-2 bg-white rounded-xl shadow border border-gray-200">
+      {/* Table Graphic */}
+      <div className="relative w-20 h-20 flex items-center justify-center bg-gray-100 text-sm font-semibold text-gray-800 shadow-inner">
+        <div className={`w-full h-full ${shape} flex items-center justify-center`}>
+          <div className="text-center">
+            <p className="text-sm font-medium">T{id}</p>
+            {orderId && (
+              <p className="text-xs font-semibold text-gray-700">#{orderId}</p>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Chairs (4 sides) */}
-      <div className="absolute -top-6 flex justify-center w-full">
-        <div className="w-4 h-4 bg-gray-300 rounded" />
-      </div>
-      <div className="absolute -bottom-6 flex justify-center w-full">
-        <div className="w-4 h-4 bg-gray-300 rounded" />
-      </div>
-      <div className="absolute left-0 top-1/2 -translate-y-1/2">
-        <div className="w-4 h-4 bg-gray-300 rounded" />
-      </div>
-      <div className="absolute right-0 top-1/2 -translate-y-1/2">
-        <div className="w-4 h-4 bg-gray-300 rounded" />
-      </div>
+      {/* Status bar */}
+      <div className={`w-full h-2 mt-4 rounded ${statusColor}`} />
     </div>
   );
-};
+}
