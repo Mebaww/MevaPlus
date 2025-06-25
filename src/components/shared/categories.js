@@ -6,6 +6,8 @@ import {
   Drumstick,
   Pizza,
   LayoutGrid,
+  Search,
+  Settings2,
 } from "lucide-react";
 import React, { useState } from "react";
 
@@ -21,8 +23,16 @@ const Categories = () => {
   const [active, setActive] = useState("All");
 
   return (
-    <section className="px-4 md:px-6 mt-2">
-      <h1 className="text-lg font-semibold text-primary mb-3">Categories</h1>
+    <section className="px-6  mt-2">
+      <div className="flex justify-between">
+        <h1 className="text-xl font-semibold text-primary mb-3">Menu</h1>
+        <div className="flex gap-2 ">
+          
+            <Search size={30} className="cursor-pointer p-1.5 border rounded-full border-neutral-400" />
+            <Settings2 size={30} className="cursor-pointer border p-1.5 rounded-full border-neutral-300" />
+         
+        </div>
+      </div>
 
       <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-1">
         {categories.map(({ label, icon: Icon }) => {
@@ -39,7 +49,11 @@ const Categories = () => {
                 }
               `}
             >
-              <Icon className={`w-4 h-4 ${isActive ? "text-white" : "text-primary"}`} />
+              <Icon
+                className={`w-4 h-4 ${
+                  isActive ? "text-white" : "text-primary"
+                }`}
+              />
               <span>{label}</span>
             </button>
           );

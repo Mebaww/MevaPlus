@@ -5,10 +5,9 @@ import Categories from "../shared/categories";
 
 export default function MobileLayout ({children}) {
     return(
-    <div className="flex flex-col h-screen bg-neutral-200/80">
+    <div className="flex flex-col h-screen bg-neutral-50">
         <main className="flex-1 overflow-y-auto p-3">
-            <TopBar/>
-            <Categories />
+         
             {children}
         </main>
         <BottomNavBar />
