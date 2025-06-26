@@ -1,15 +1,17 @@
-import ResponsiveLayout from '@/components/layouts/ResponsiveLayouts'
-import Sidebar from '@/components/shared/sidebar'
-import TableGrid from '@/components/Tables/TableGrid'
-import React from 'react'
+import ResponsiveLayout from "@/components/layouts/ResponsiveLayouts";
+import TableGrid from "@/components/Tables/TableGrid";
 
 const Tables = () => {
   return (
-  <ResponsiveLayout>
+    <ResponsiveLayout>
+      <>
+       
 
-      <TableGrid />
-  </ResponsiveLayout>
-  )
-}
+        {/* Table Cards */}
+        <TableGrid />
+      </>
+    </ResponsiveLayout>
+  );
+};
 
-export default Tables
+export default Tables;

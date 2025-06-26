@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useCartStore } from "@/lib/store/cart";
 import { X, ShoppingCart, Plus, Minus, Trash } from "lucide-react";
 import { useSpring, animated } from "@react-spring/web";
+import { useRouter } from "next/navigation";
 
 export default function MobileCart() {
   const [expanded, setExpanded] = useState(false);
@@ -11,9 +12,13 @@ export default function MobileCart() {
   const increaseQuantity = useCartStore((s) => s.addToCart);
   const decreaseQuantity = useCartStore((s) => s.removeFromCart);
   const clearCart = useCartStore((s) => s.clearCart);
-
+  const selectedTable = useCartStore((state) => state.selectedTable);
+  const router = useRouter();
   const items = Object.values(cart);
-  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const total = items.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0
+  );
 
   const slideUp = useSpring({
     transform: expanded ? `translateY(0%)` : `translateY(100%)`,
@@ -21,6 +26,36 @@ export default function MobileCart() {
 
   if (items.length === 0) return null;
 
+ const handleAssignClick = () => {
+    if (!selectedTable) {
+      router.push("/tables"); // no table selected, go select one
+      return;
+    }
+
+    const items = Object.values(cart);
+    const total = items.reduce(
+      (sum, item) => sum + item.price * item.quantity,
+      0
+    );
+
+    const order = {
+      tableId: selectedTable,
+      items: items.map(({ name, quantity, price, note, addOns }) => ({
+        name,
+        quantity,
+        price,
+        note: note || "",
+        addOns: addOns || [],
+      })),
+      total,
+      createdAt: new Date().toISOString(),
+    };
+
+    console.log("🧾 Order Placed:", order);
+    alert("Order created");
+    router.push("/"); // redirect to home or orders page
+    clearCart(); // clear the cart after placing order
+  };
   return (
     <>
       {/* Floating Cart Button */}
@@ -96,11 +131,9 @@ export default function MobileCart() {
           </div>
           <button
             className="w-full bg-primary text-white py-3 rounded-xl font-semibold text-sm"
-            onClick={() => {
-              // TODO: Add assign table or checkout logic
-            }}
+            onClick={handleAssignClick }
           >
-            Assign Table
+            {selectedTable ? `Table ${selectedTable}` : "Assign Table"}
           </button>
         </div>
       </animated.div>

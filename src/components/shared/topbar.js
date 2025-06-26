@@ -1,56 +1,147 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Bell, CircleUserRound, Menu } from "lucide-react";
+import React, { useEffect, useState, useRef } from "react";
+import { Bell, ChevronDown, Menu, LogOut, Settings, Users, UserCircle } from "lucide-react";
+import { useSession, signOut, signIn } from "next-auth/react"; // Essential client-side hooks
+import { useRouter } from "next/navigation";
 
-const TopBar = ({ toggleSidebar, user }) => {
+const TopBar = ({ toggleSidebar }) => {
+  // Get session data directly using useSession hook
+  const { data: session } = useSession();
+  const user = session?.user; // Access user data
+  const router = useRouter();
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
+  const profileRef = useRef(null);
 
   useEffect(() => {
     const interval = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(interval);
   }, []);
 
-  const time = currentTime.toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  const date = currentTime.toLocaleDateString([], {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (profileRef.current && !profileRef.current.contains(event.target)) {
+        setIsProfileDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  const time = currentTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const date = currentTime.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+
+  const getUserInitials = (name) => {
+    if (!name) return "UN";
+    const parts = name.split(' ').filter(Boolean);
+    if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+    if (parts.length > 1) return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+    return "UN";
+  };
+
+  // If user is not yet loaded by useSession (client-side), render nothing or a loading state
+  if (!user) {
+    return null;
+  }
 
   return (
-    <header className=" px-2 py-3 flex items-center justify-between  shadow-s rounded-b-xl">
-      {/* Left Section */}
-      <div className="flex items-center gap-4">
+    <header className="px-6 py-4 flex items-center justify-between z-20">
+      <div className="flex items-center gap-5">
         <button
           onClick={toggleSidebar}
-          className="text-black shadow-md hover:opacity-90 sm:hidden md:block transition p-2 bg-white rounded-full"
+          className="p-3 bg-white rounded-full shadow-md hover:shadow-lg transition-all text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary/50 lg:hidden"
         >
           <Menu className="w-5 h-5" />
         </button>
-        <div className="text-sm text-gray-800 leading-tight">
-          <p className="font-semibold">Welcome back 👋</p>
-          <p className="text-xs text-gray-500">
+        <div className="text-gray-800 leading-tight">
+          <p className="font-semibold text-xl">Welcome back 👋</p>
+          <p className="text-sm text-gray-500">
             {date} • {time}
           </p>
         </div>
       </div>
 
-      {/* Right Section */}
       <div className="flex items-center gap-4">
-        <button className="relative p-2 bg-white  rounded-full shadow-md hover:bg-gray-100 transition">
+        <button className="relative p-3 bg-white rounded-full shadow-md hover:shadow-lg transition-all focus:outline-none focus:ring-2 focus:ring-primary/50">
           <Bell className="w-5 h-5 text-gray-700" />
-          {/* You can add notification badge here */}
+          <span className="absolute top-1 right-1 h-2 w-2 bg-red-500 rounded-full animate-pulse"></span>
         </button>
-        <div className="flex items-center gap-2 bg-white  rounded-xl px-3 py-1 shadow-md hover:bg-gray-50 transition">
-          <CircleUserRound className="w-6 h-6 text-primary" />
-          <div className="text-sm leading-tight">
-            <p className="font-medium text-gray-800">{user.name || "N/A"}</p>
-            <p className="text-xs text-gray-500">{user.role || "N/A"}</p>
-          </div>
+
+        <div className="relative" ref={profileRef}>
+          <button
+            onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
+            className="flex items-center gap-2 bg-white rounded-full pl-2 pr-4 py-2 shadow-md hover:shadow-lg transition-all focus:outline-none focus:ring-2 focus:ring-primary/50 cursor-pointer"
+          >
+            {user.image ? (
+              <img
+                src={user.image}
+                alt="User Avatar"
+                className="w-9 h-9 rounded-full object-cover border-2 border-white shadow-sm"
+              />
+            ) : (
+              <div className="w-9 h-9 rounded-full bg-primary-100 flex items-center justify-center text-primary-700 font-bold text-base border-2 border-primary-200 shadow-sm">
+                {getUserInitials(user.name)}
+              </div>
+            )}
+            <div className="text-sm leading-tight text-left hidden sm:block">
+              <p className="font-medium text-gray-800 line-clamp-1 max-w-[120px]">{user.name || "User"}</p>
+              <p className="text-xs text-gray-500 capitalize">{user.role || "Employee"}</p>
+            </div>
+            <ChevronDown className={`w-4 h-4 text-gray-500 transition-transform duration-200 ${isProfileDropdownOpen ? 'rotate-180' : ''}`} />
+          </button>
+
+          {isProfileDropdownOpen && (
+            <div className="absolute top-full right-0 mt-2 w-60 bg-white rounded-lg shadow-xl py-2 animate-fade-in z-30">
+              <div className="flex items-center gap-3 px-4 py-2 border-b border-gray-100 mb-1">
+                 {user.image ? (
+                    <img
+                        src={user.image}
+                        alt="User Avatar"
+                        className="w-10 h-10 rounded-full object-cover border-2 border-white shadow"
+                    />
+                    ) : (
+                    <div className="w-10 h-10 rounded-full bg-primary-100 flex items-center justify-center text-primary-700 font-bold text-lg border-2 border-primary-200 shadow">
+                        {getUserInitials(user.name)}
+                    </div>
+                )}
+                <div>
+                    <p className="font-semibold text-gray-800 truncate">{user.name || "User"}</p>
+                    <p className="text-xs text-gray-500 truncate">{user.email || "No Email"}</p>
+                </div>
+              </div>
+
+              <button
+                className="flex items-center w-full px-4 py-2 text-gray-700 hover:bg-gray-100 transition rounded-md text-sm"
+                onClick={() => {
+                  // Handle settings logic
+                  setIsProfileDropdownOpen(false);
+                }}
+              >
+                <Settings className="w-4 h-4 mr-2" /> Settings
+              </button>
+              <button
+                  className="flex items-center w-full px-4 py-2 text-gray-700 hover:bg-gray-100 transition rounded-md text-sm"
+                  onClick={() => {
+                      signOut({ redirect: false }).then(() => router.push("/login"));
+                      setIsProfileDropdownOpen(false);
+                  }}
+              >
+                  <Users className="w-4 h-4 mr-2" /> Switch Account
+              </button>
+              <button
+                className="flex items-center w-full px-4 py-2 text-red-600 hover:bg-red-50 hover:text-red-700 transition rounded-md text-sm border-t border-gray-100 mt-1 pt-2"
+                onClick={() => {
+                  signOut();
+                  setIsProfileDropdownOpen(false);
+                }}
+              >
+                <LogOut className="w-4 h-4 mr-2" /> Log Out
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </header>

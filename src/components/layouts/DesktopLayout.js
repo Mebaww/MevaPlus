@@ -26,7 +26,7 @@ export default function DesktopLayout({ children }) {
           {/* Main Page Content */}
           <div
             className={`overflow-y-auto scrollbar-hide mx-4 ${
-              hasItems ? "w-3/4" : "w-full"
+              hasItems ? "w-4/5" : "w-full"
             }`}
           >
             {children}

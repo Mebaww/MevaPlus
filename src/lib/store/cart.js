@@ -43,4 +43,12 @@ export const useCartStore = create((set) => ({
     }),
 
   clearCart: () => set({ cart: {} }),
+
+  selectedTable: null,
+
+  // ✅ NEW ACTION: set selected table
+  setSelectedTable: (tableId) => set({ selectedTable: tableId }),
+ assignTable: (table) => set({ selectedTable: table }),
+  // Optional: clear
+  clearSelectedTable: () => set({ selectedTable: null }),
 }));

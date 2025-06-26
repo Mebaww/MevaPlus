@@ -5,10 +5,18 @@ import Categories from "@/components/shared/categories";
 import TopBar from "@/components/shared/topbar";
 import { authOptions } from "@/lib/authOptions";
 import { getServerSession } from "next-auth";
+import { redirect } from "next/navigation"; // Import redirect from Next.js
+
 export default async function POSDashboard() {
-   const session = await getServerSession(authOptions);    
-   const orders = [
-     {
+  const session = await getServerSession(authOptions);
+
+  if (!session || !session.user) {
+   redirect("/login")
+  }
+
+
+  const orders = [
+    {
       table: 3,
       items: ["Doro Wat", "Kitfo"],
       time: new Date(Date.now() - 3 * 60000),
@@ -26,10 +34,12 @@ export default async function POSDashboard() {
       time: new Date(Date.now() - 12 * 60000),
       status: "Completed"
     },
-  ]; 
+  ];
+
   return (
     <ResponsiveLayout>
-      <TopBar user={session?.user} />
+      {/* user will always be present here because of the redirect above */}
+      <TopBar />
       <OngoingOrders orders={orders} />
       <Categories />
       <MenuGrid />

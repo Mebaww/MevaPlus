@@ -4,20 +4,56 @@ import { useCartStore } from "@/lib/store/cart";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 import { Minus, Plus, StickyNote, ChevronDown } from "lucide-react";
-import Modal from "./Modal"; // Create this component separately
+import Modal from "./Modal";
 
 const CartDrawer = () => {
   const cart = useCartStore((state) => state.cart);
   const addToCart = useCartStore((state) => state.addToCart);
   const removeFromCart = useCartStore((state) => state.removeFromCart);
-  const updateNote = useCartStore((state) => state.updateNote); // You should implement this in your store
+  const updateNote = useCartStore((state) => state.updateNote);
+  const selectedTable = useCartStore((state) => state.selectedTable);
+  const clearCart = useCartStore((state) => state.clearCart);
   const items = Object.values(cart);
-  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const total = items.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0
+  );
   const router = useRouter();
 
   const [noteModalItem, setNoteModalItem] = useState(null);
 
   if (items.length === 0) return null;
+  const handleAssignClick = () => {
+    if (!selectedTable) {
+      router.push("/tables"); // no table selected, go select one
+      return;
+    }
+
+    const items = Object.values(cart);
+    const total = items.reduce(
+      (sum, item) => sum + item.price * item.quantity,
+      0
+    );
+
+    const order = {
+      tableId: selectedTable,
+      items: items.map(({ name, quantity, price, note, addOns }) => ({
+        name,
+        quantity,
+        price,
+        note: note || "",
+        addOns: addOns || [],
+      })),
+      total,
+      createdAt: new Date().toISOString(),
+    };
+
+    console.log("🧾 Order Placed:", order);
+    alert("Order created");
+    router.push("/"); // redirect to home or orders page
+    clearCart(); // clear the cart after placing order
+    // optionally clearCart or show confirmation here
+  };
 
   return (
     <>
@@ -51,7 +87,6 @@ const CartDrawer = () => {
                 </div>
               </div>
 
-              {/* Quantity & Actions */}
               <div className="flex justify-between items-center">
                 <div className="flex gap-2">
                   <button
@@ -95,10 +130,14 @@ const CartDrawer = () => {
             <span>{total.toFixed(2)} Birr</span>
           </div>
           <button
-            onClick={() => router.push("/tables")}
-            className="w-full py-2.5 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition"
+            onClick={handleAssignClick}
+            className={`w-full py-2.5 rounded-xl font-semibold text-sm transition ${
+              selectedTable
+                ? "bg-green-600 hover:bg-green-700 text-white"
+                : "bg-primary hover:bg-primary/90 text-white"
+            }`}
           >
-            Assign Table
+            {selectedTable ? `Table ${selectedTable}` : "Assign Table"}
           </button>
         </div>
       </aside>
