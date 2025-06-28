@@ -1,4 +1,3 @@
-
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
@@ -8,23 +7,24 @@ generator client {
   provider = "prisma-client-js"
 }
 
-
 enum Role {
   owner
   manager
   waiter
   kitchen
 }
+
 enum OrderType {
   delivery
   dine_in
 }
+
 model User {
-  id         Int       @id @default(autoincrement())
-  name       String
-  email      String    @unique
-  password   String
-  phone      String
+  id       Int    @id @default(autoincrement())
+  name     String
+  email    String @unique
+  password String
+  phone    String
 
   role       Role
   businessId Int?
@@ -35,32 +35,32 @@ model User {
 }
 
 model Business {
-  id       Int     @id @default(autoincrement())
-  business_name     String
-  phone1   String
-  phone2   String?
-  logo     String?
-  address  String?
-  
-  ownerId  Int     @unique
-  owner    User    @relation("Owner", fields: [ownerId], references: [id])
+  id            Int     @id @default(autoincrement())
+  business_name String
+  phone1        String
+  phone2        String?
+  logo          String?
+  address       String?
 
-  users    User[]  @relation("Employees")
-  tables   Table[]
-  orders   Order[]
+  ownerId Int  @unique
+  owner   User @relation("Owner", fields: [ownerId], references: [id])
+
+  users  User[]  @relation("Employees")
+  tables Table[]
+  orders Order[]
 }
 
 model Table {
-  id         Int       @id @default(autoincrement())
+  id         Int      @id @default(autoincrement())
   name       String
   seats      Int
   shape      String? // e.g., "round", "square"
-  status     String  @default("Available")   // e.g., "available", "reserved", "on-dine"
-  orderId    Int?     // Nullable if the table is not currently assigned to an order
+  status     String   @default("Available") // e.g., "available", "reserved", "on-dine"
+  orderId    Int? // Nullable if the table is not currently assigned to an order
   businessId Int
-  business   Business  @relation(fields: [businessId], references: [id])
+  business   Business @relation(fields: [businessId], references: [id])
 
-  orders     Order[]
+  orders Order[]
 }
 
 model Order {
@@ -71,20 +71,52 @@ model Order {
   guests      Int
   userId      Int
   user        User        @relation(fields: [userId], references: [id])
-  tableId     Int
-  table       Table       @relation(fields: [tableId], references: [id])
+  tableId     Int?
+  table       Table?      @relation(fields: [tableId], references: [id])
   businessId  Int
   business    Business    @relation(fields: [businessId], references: [id])
   total       Float
-  items       OrderItem[] // 👈 relation to items
+  items       OrderItem[] // relation to items
 }
+model Dish {
+  id          Int         @id @default(autoincrement())
+  name        String
+  description String?
+  image       String
+  price       Float
+  isFasting   Boolean     @default(false)
+  categoryId  Int?
+  category    Category?   @relation(fields: [categoryId], references: [id])
+  addOns      AddOn[]
+  OrderItem   OrderItem[]
+}
+
+model Category {
+  id     Int    @id @default(autoincrement())
+  name   String @unique
+  dishes Dish[]
+}
+
 model OrderItem {
   id        Int      @id @default(autoincrement())
   orderId   Int
   order     Order    @relation(fields: [orderId], references: [id])
+  dishId    Int
+  dish      Dish     @relation(fields: [dishId], references: [id])
   name      String
   quantity  Int
   price     Float
   note      String?
-  addOns    Json?    // Or a separate AddOn model
+  addOns    Json?
+  createdAt DateTime @default(now()) // ⬅️ Automatically tracks time ordered
 }
+
+model AddOn {
+  id     Int    @id @default(autoincrement())
+  name   String
+  price  Float
+  dishId Int
+  dish   Dish   @relation(fields: [dishId], references: [id])
+}
+
+

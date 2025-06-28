@@ -1,7 +1,6 @@
-"use client";
 import { useCartStore } from "@/lib/store/cart";
 
-export const MenuCard = ({ name, addOns, image, price, isFasting }) => {
+export const MenuCard = ({ name, addOns, image, price, isFasting, category, dishId }) => {
   const addToCart = useCartStore((s) => s.addToCart);
   const cart = useCartStore((s) => s.cart);
   const isSelected = !!cart[name];
@@ -16,7 +15,7 @@ export const MenuCard = ({ name, addOns, image, price, isFasting }) => {
       <div className="px-3 py-2 flex flex-col gap-[2px] flex-grow">
         <h2 className="font-semibold text-primary text-sm">{name}</h2>
         <div className="flex justify-between">
-          <p className="text-[10px] text-gray-500">Cultural</p>
+          <p className="text-[10px] text-gray-500">{category}</p>
           <span
             className={`text-[10px] w-max px-2 py-[1px] rounded-full font-medium ${
               isFasting
@@ -35,7 +34,7 @@ export const MenuCard = ({ name, addOns, image, price, isFasting }) => {
         <button
           onClick={() => {
             if (!isSelected) {
-              addToCart({ name, image, price, addOns });
+              addToCart({ name, image, price, addOns, dishId });
             }
           }}
           disabled={isSelected}

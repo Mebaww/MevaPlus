@@ -1,15 +1,22 @@
-import MenuGrid from '@/components/Home/menu/MenuGrid'
+import Menu from '@/components/Home/menu/Menu'
 import ResponsiveLayout from '@/components/layouts/ResponsiveLayouts'
-import Categories from '@/components/shared/categories'
+
+import prisma from '@/lib/prisma'
 import React from 'react'
 
-const page = () => {
+const DeliveryPage = async () => {
+  const categories = await prisma.category.findMany()
+  const getAllDishes = await prisma.dish.findMany({
+    include: {
+      category: true,
+      addOns: true,
+    },
+  })
   return (
    <ResponsiveLayout>
-    <Categories />
-    <MenuGrid />
+    <Menu categories={categories} allDishes={getAllDishes} />
    </ResponsiveLayout>
   )
 }
 
-export default page
+export default DeliveryPage

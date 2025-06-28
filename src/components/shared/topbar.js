@@ -1,17 +1,27 @@
 "use client";
 
 import React, { useEffect, useState, useRef } from "react";
-import { Bell, ChevronDown, Menu, LogOut, Settings, Users, UserCircle, UserPen } from "lucide-react";
-import { useSession, signOut, signIn } from "next-auth/react"; // Essential client-side hooks
+import {
+  Bell,
+  ChevronDown,
+  Expand,
+  Minimize,
+  LogOut,
+  Settings,
+  Users,
+  UserCircle,
+  UserPen,
+} from "lucide-react";
+import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 
-const TopBar = ({ toggleSidebar }) => {
-  // Get session data directly using useSession hook
+const TopBar = () => {
   const { data: session } = useSession();
-  const user = session?.user; // Access user data
+  const user = session?.user;
   const router = useRouter();
   const [currentTime, setCurrentTime] = useState(new Date());
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const profileRef = useRef(null);
 
   useEffect(() => {
@@ -25,52 +35,86 @@ const TopBar = ({ toggleSidebar }) => {
         setIsProfileDropdownOpen(false);
       }
     };
+
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+
     document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
     };
   }, []);
 
+const toggleFullscreen = () => {
+  const elem = document.documentElement;
+
+  const isFullscreenSupported =
+    elem.requestFullscreen || elem.webkitRequestFullscreen;
+
+  if (!isFullscreenSupported) {
+    alert("Fullscreen is not supported on this device/browser.");
+    return;
+  }
+
+  const isInFullscreen =
+    document.fullscreenElement || document.webkitFullscreenElement;
+
+  if (!isInFullscreen) {
+    if (elem.requestFullscreen) {
+      elem.requestFullscreen();
+    } else if (elem.webkitRequestFullscreen) {
+      elem.webkitRequestFullscreen();
+    }
+  } else {
+    if (document.exitFullscreen) {
+      document.exitFullscreen();
+    } else if (document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
+    }
+  }
+};
   const time = currentTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const date = currentTime.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
 
   const getUserInitials = (name) => {
     if (!name) return "N/A";
-    const parts = name.split(' ').filter(Boolean);
+    const parts = name.split(" ").filter(Boolean);
     if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
     if (parts.length > 1) return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
     return "N/A";
   };
 
-  // If user is not yet loaded by useSession (client-side), render nothing or a loading state
-  if (!user) {
-    return null;
-  }
+  if (!user) return null;
 
   return (
     <header className="px-6 py-4 flex items-center justify-between z-20">
       <div className="flex items-center gap-5">
         <button
-          onClick={toggleSidebar}
-          className="p-3 bg-white rounded-full shadow-md hover:shadow-lg transition-all text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary/50 lg:hidden"
+          onClick={toggleFullscreen}
+          className="p-3 bg-white rounded-full shadow-lg cursor-pointer lg:hidden hover:shadow-lg transition-all text-primary focus:outline-none focus:ring-2 focus:ring-primary"
         >
-          <Menu className="w-5 h-5" />
+          {isFullscreen ? <Minimize className="w-5 h-5" /> : <Expand className="w-5 h-5" />}
         </button>
+
         <div className="flex items-center gap-3">
-  {user.logo && (
-    <img
-      src={user.logo}
-      alt="Business Logo"
-      className="w-10 h-10 rounded-full object-cover border"
-    />
-  )}
-  <div className="text-gray-800 leading-tight">
-    <p className="font-semibold text-xl">{user.businessName || "Business"}</p>
-    <p className="text-sm text-gray-500">
-      {date} • {time}
-    </p>
-  </div>
-</div>
+          {user.logo && (
+            <img
+              src={user.logo}
+              alt="Business Logo"
+              className="w-10 h-10 rounded-full object-cover  border-2 border-neutral-400"
+            />
+          )}
+          <div className="text-gray-800 leading-tight">
+            <p className="font-semibold text-xl">{user.businessName || "Business"}</p>
+            <p className="text-sm text-gray-500">
+              {date} • {time}
+            </p>
+          </div>
+        </div>
       </div>
 
       <div className="flex items-center gap-4">
@@ -79,6 +123,7 @@ const TopBar = ({ toggleSidebar }) => {
           <span className="absolute top-1 right-1 h-2 w-2 bg-red-500 rounded-full animate-pulse"></span>
         </button>
 
+        {/* Profile Dropdown (unchanged) */}
         <div className="relative" ref={profileRef}>
           <button
             onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
@@ -91,7 +136,7 @@ const TopBar = ({ toggleSidebar }) => {
                 className="w-9 h-9 rounded-full object-cover border-2 border-white shadow-sm"
               />
             ) : (
-              <div className="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center text-primary font-bold text-base border-2 border-primary shadow-sm">
+              <div className="w-8 h-8 rounded-full  flex items-center justify-center text-primary font-bold text-base border-2 border-primary shadow-sm">
                 {getUserInitials(user.name)}
               </div>
             )}
@@ -99,46 +144,42 @@ const TopBar = ({ toggleSidebar }) => {
               <p className="font-medium text-gray-800 line-clamp-1 max-w-[120px]">{user.name || "User"}</p>
               <p className="text-xs text-gray-500 capitalize">{user.role || "Employee"}</p>
             </div>
-            <ChevronDown className={`w-4 h-4 text-gray-500 transition-transform duration-200 ${isProfileDropdownOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`w-4 h-4 text-gray-500 transition-transform duration-200 ${isProfileDropdownOpen ? "rotate-180" : ""}`} />
           </button>
 
+          {/* Dropdown content unchanged */}
           {isProfileDropdownOpen && (
             <div className="absolute top-full right-0 mt-2 w-60 bg-white rounded-lg shadow-xl py-2 animate-fade-in z-30">
               <div className="flex items-center gap-3 px-4 py-2 border-b border-gray-100 mb-1">
-                 {user.image ? (
-                    <img
-                        src={user.image}
-                        alt="User Avatar"
-                        className="w-10 h-10 rounded-full object-cover border-2 border-white shadow"
-                    />
-                    ) : (
-                    <div className="w-10 h-10 rounded-full bg-primary-100 flex items-center justify-center text-primary-700 font-bold text-lg border-2 border-primary-200 shadow">
-                        {getUserInitials(user.name)}
-                    </div>
+                {user.image ? (
+                  <img
+                    src={user.image}
+                    alt="User Avatar"
+                    className="w-10 h-10 rounded-full object-cover border-2 border-white shadow"
+                  />
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-primary-100 flex items-center justify-center text-primary-700 font-bold text-lg border-2 border-primary-200 shadow">
+                    {getUserInitials(user.name)}
+                  </div>
                 )}
                 <div>
-                    <p className="font-semibold text-gray-800 truncate">{user.name || "User"}</p>
-                    <p className="text-xs text-gray-500 truncate">{user.email || "No Email"}</p>
+                  <p className="font-semibold text-gray-800 truncate">{user.name || "User"}</p>
+                  <p className="text-xs text-gray-500 truncate">{user.email || "No Email"}</p>
                 </div>
               </div>
-
               <button
                 className="flex items-center w-full px-4 py-2 text-gray-700 hover:bg-gray-100 transition rounded-md text-sm"
-                onClick={() => {
-                  // Handle settings logic
-                  setIsProfileDropdownOpen(false);
-                }}
               >
                 <UserPen className="w-4 h-4 mr-2" /> Profile
               </button>
               <button
-                  className="flex items-center w-full px-4 py-2 text-gray-700 hover:bg-gray-100 transition rounded-md text-sm"
-                  onClick={() => {
-                      signOut({ redirect: false }).then(() => router.push("/login"));
-                      setIsProfileDropdownOpen(false);
-                  }}
+                className="flex items-center w-full px-4 py-2 text-gray-700 hover:bg-gray-100 transition rounded-md text-sm"
+                onClick={() => {
+                  signOut({ redirect: false }).then(() => router.push("/login"));
+                  setIsProfileDropdownOpen(false);
+                }}
               >
-                  <Users className="w-4 h-4 mr-2" /> Switch Account
+                <Users className="w-4 h-4 mr-2" /> Switch Account
               </button>
               <button
                 className="flex items-center w-full px-4 py-2 text-red-600 hover:bg-red-50 hover:text-red-700 transition rounded-md text-sm border-t border-gray-100 mt-1 pt-2"

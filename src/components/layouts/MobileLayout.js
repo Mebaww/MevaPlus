@@ -1,6 +1,5 @@
 import BottomNavBar from "../mobile/BottomNavBar";
 import TopBar from "../shared/topbar";
-import Categories from "../shared/categories";
 import MobileCart from "../mobile/mobileCart";
 
 export default function MobileLayout({ children }) {
@@ -10,7 +9,7 @@ export default function MobileLayout({ children }) {
         {children}
       </main>
 
-      {/* Move floating UI out of scrollable area */}
+   
       <MobileCart />
 
       <BottomNavBar />

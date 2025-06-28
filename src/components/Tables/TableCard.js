@@ -3,14 +3,15 @@
 import React from 'react';
 
 export default function TableCard({
-  id,
+   id,
   orderId = null,
-  status = "available", // 'available', 'reserved', 'on-dine', 'needs-cleaning'
-  shape, // 'rounded-lg' for square/rectangle, 'rounded-full' for round
-  capacity = null, // Optional: number of seats
+  status = "available",
+  shape = "square",
+  capacity = null,
   onSelect,
   selectedTableId,
 }) {
+    const normalizedStatus = (status || "available").toLowerCase();
   const isSelected = selectedTableId === id;
 
   const statusColors = {
@@ -24,19 +25,20 @@ export default function TableCard({
     available: "border-green-400",
     reserved: "border-red-400",
     "on-dine": "border-blue-400",
+
   };
 
-  const clickable = status === "available" ? "cursor-pointer hover:shadow-xl hover:-translate-y-1 transition-all duration-300" : "opacity-70 cursor-not-allowed";
-  const borderHighlight = isSelected ? `border-2 ${statusBorderColors[status] || 'border-primary-400'}  ${statusColors[status].replace('bg', 'ring')} ` : ""; // Border and subtle ring for selection
-  const tableShapeClass = shape === "round" ? "rounded-full" : "rounded-xl";
+  const clickable = normalizedStatus === "available" ? "cursor-pointer hover:shadow-xl hover:-translate-y-1 transition-all duration-300" : "opacity-70 cursor-not-allowed";
+  const borderHighlight = isSelected ? `border-2 ${statusBorderColors[normalizedStatus] || 'border-primary-400'} ring-2 ring-offset-1 ${statusColors[normalizedStatus].replace('bg', 'ring')} ` : ""; // Border and subtle ring for selection
+  const tableShapeClass = shape === "round" ? "rounded-full" : "rounded-lg";
 
   return (
     <div
-      onClick={() => status === "available" && onSelect?.(id)}
+      onClick={() => normalizedStatus === "available" && onSelect?.(id)}
       className={`relative flex flex-col items-center justify-start w-36 h-48 sm:w-40 sm:h-52 md:w-44 md:h-56 p-2 bg-gray-50 shadow-lg ${tableShapeClass} ${clickable} ${borderHighlight} transition-all duration-200`}
     >
       {/* Table Top (The main surface) */}
-      <div className={`relative w-28 h-28 sm:w-32 sm:h-28 bg-gray-300  shadow-inner flex items-center justify-center p-2 ${tableShapeClass} border border-gray-400`}>
+      <div className={`relative w-28 h-28 sm:w-32 sm:h-32 bg-gray-300  shadow-inner flex items-center justify-center p-2 ${tableShapeClass} border border-gray-400`}>
         {/* Subtle tabletop details (e.g., wood grain overlay or slight gradient) */}
         <div className={`absolute inset-0 bg-gradient-to-br from-gray-200 to-gray-400 opacity-80 ${tableShapeClass}`}></div>
         <div className={`absolute inset-0 bg-[url('/path/to/subtle-wood-texture.png')] bg-cover opacity-10 ${tableShapeClass}`}></div> {/* Add your texture here */}
@@ -62,14 +64,14 @@ export default function TableCard({
 
       {/* Status Indicator at the bottom */}
       <div className="absolute bottom-3 w-full flex flex-col items-center justify-center">
-        <div className={`w-4 h-4 ${statusColors[status]} ${tableShapeClass} shadow-md mb-1`} />
+        <div className={`w-4 h-4 ${statusColors[normalizedStatus]} ${tableShapeClass} shadow-md mb-1`} />
         <span className="text-xs font-medium text-gray-700 capitalize">
-          {status.replace('-', ' ')}
+          {normalizedStatus.replace('-', ' ')}
         </span>
       </div>
 
       {/* Optional: Order ID Overlay for "on-dine" */}
-      {status === "on-dine" && orderId && (
+      {normalizedStatus === "on-dine" && orderId && (
         <div className="absolute top-1 right-1 bg-blue-600 text-white text-[10px] px-2 py-0.5 rounded-full shadow-md z-20">
           #{orderId}
         </div>

@@ -8,6 +8,9 @@ import Modal from "./Modal";
 import { useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import AddonControl from "./addOnControl";
+import prisma from "@/lib/prisma";
+import axios from "axios";
+
 
 const CartDrawer = () => {
   const cart = useCartStore((state) => state.cart);
@@ -19,6 +22,7 @@ const CartDrawer = () => {
   const clearCart = useCartStore((state) => state.clearCart);
   const { data: session } = useSession();
   const user = session?.user;
+  
   const items = Object.values(cart);
   const pathname = usePathname();
   const isDelivery = pathname === "/delivery"
@@ -46,13 +50,14 @@ const CartDrawer = () => {
     }));
   };
 
-  const handleAssignClick = () => {
+  const handleAssignClick = async () => {
 
 if(!selectedTable && !isDelivery){
       router.push("/tables");
       return;
     }
-    const orderItems = items.map(({ name, quantity, price, note, addOns }) => ({
+    const orderItems = items.map(({ name, quantity, price, note, addOns, dishId }) => ({
+      dishId,
       name,
       quantity,
       price,
@@ -61,24 +66,37 @@ if(!selectedTable && !isDelivery){
     }));
 
     const order = {
-      type: isDelivery ? "delivery" : "dine-in",
+      type: isDelivery ? "delivery" : "dine_in",
       tableId: isDelivery ? null : selectedTable,
       businessId: user.businessId,
       status: "pending",
       guests: 1,
+      userId: user.id,
       total,
       items: orderItems,
     };
 
-    console.log("Order to submit:", order);
+    try{
 
+      const {data} = await axios.post("/api/order", order)
+      if(data.success) {
+        clearCart()
+        router.push("/"
+
+        ) 
+      }else{
+          console.error("Axios Error", data.error)
+        }
+    } catch(error) {
+      console.error("Axios Error", error)
+    }
+   
     clearCart();
     router.push("/");
   };
-
   return (
     <>
-      <aside className="md:w-[240px] h-screen lg:w-[270px] bg-white border-l border-gray-200 shadow-xl fixed top-0 right-0 z-50 flex flex-col rounded-l-3xl overflow-hidden">
+      <aside className="md:w-[240px] md:h-[calc(100vh-1rem)] lg:h-screen lg:w-[270px] bg-white border-l border-gray-200 shadow-xl fixed top-0 right-0 z-50 flex flex-col rounded-l-3xl overflow-hidden">
         {/* Header */}
         <div className="px-5 py-4 border-b border-gray-200 bg-white">
           <h2 className="text-lg font-semibold text-primary">Current Order</h2>

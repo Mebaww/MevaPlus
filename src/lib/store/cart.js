@@ -4,47 +4,49 @@ export const useCartStore = create((set) => ({
   cart: {},
 
   addToCart: (item) =>
-    set((state) => {
-      if (
-        !item ||
-        typeof item.name !== "string" ||
-        typeof item.price !== "number" ||
-        isNaN(item.price)
-      ) {
-        console.warn("Invalid item for cart:", item);
-        return state;
-      }
+  set((state) => {
+    if (
+      !item ||
+      typeof item.name !== "string" ||
+      typeof item.price !== "number" ||
+      isNaN(item.price) ||
+      typeof item.dishId !== "number"
+    ) {
+      console.warn("Invalid item for cart:", item);
+      return state;
+    }
 
-      const existingItem = state.cart[item.name];
+    const existingItem = state.cart[item.name];
 
-      if (existingItem) {
-        return {
-          cart: {
-            ...state.cart,
-            [item.name]: {
-              ...existingItem,
-              quantity: existingItem.quantity + 1,
-            },
+    if (existingItem) {
+      return {
+        cart: {
+          ...state.cart,
+          [item.name]: {
+            ...existingItem,
+            quantity: existingItem.quantity + 1,
           },
-        };
-      } else {
-        const initializedAddOns = (item.addOns || []).map((a) => ({
-          ...a,
-          quantity: 0,
-        }));
+        },
+      };
+    } else {
+      const initializedAddOns = (item.addOns || []).map((a) => ({
+        ...a,
+        quantity: 0,
+      }));
 
-        return {
-          cart: {
-            ...state.cart,
-            [item.name]: {
-              ...item,
-              quantity: 1,
-              addOns: initializedAddOns,
-            },
+      return {
+        cart: {
+          ...state.cart,
+          [item.name]: {
+            ...item,
+            quantity: 1,
+            addOns: initializedAddOns,
           },
-        };
-      }
-    }),
+        },
+      };
+    }
+  }),
+
 
   removeFromCart: (name) =>
     set((state) => {
