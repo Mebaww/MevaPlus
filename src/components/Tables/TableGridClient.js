@@ -2,19 +2,12 @@
 
 import TableCard from "./TableCard";
 import { useCartStore } from "@/lib/store/cart";
+import prisma from "@/lib/prisma";
 
-const tables = [
-  { id: "43", status: "available" },
-  { id: "45", status: "reserved", orderId: "457841", round: true },
-  { id: "47", status: "on-dine", orderId: "457875" },
-  { id: "52", status: "available" },
-  { id: "53", status: "available", round: true },
-];
+export default  function TableGridClient({tables}) {
 
-export default function TableGrid() {
   const assignTable = useCartStore((s) => s.assignTable);
   const selectedTable = useCartStore((s) => s.selectedTable);
-
   const handleSelect = (table) => {
     if (selectedTable === table.id) {
       assignTable(null); // unselect if same table tapped

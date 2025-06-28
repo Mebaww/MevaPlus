@@ -1,7 +1,7 @@
 "use client";
 import { useCartStore } from "@/lib/store/cart";
 
-export const MenuCard = ({ name, description, image, price, isFasting }) => {
+export const MenuCard = ({ name, addOns, image, price, isFasting }) => {
   const addToCart = useCartStore((s) => s.addToCart);
   const cart = useCartStore((s) => s.cart);
   const isSelected = !!cart[name];
@@ -35,7 +35,7 @@ export const MenuCard = ({ name, description, image, price, isFasting }) => {
         <button
           onClick={() => {
             if (!isSelected) {
-              addToCart({ name, image, price });
+              addToCart({ name, image, price, addOns });
             }
           }}
           disabled={isSelected}

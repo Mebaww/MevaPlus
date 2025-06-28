@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useRef } from "react";
-import { Bell, ChevronDown, Menu, LogOut, Settings, Users, UserCircle } from "lucide-react";
+import { Bell, ChevronDown, Menu, LogOut, Settings, Users, UserCircle, UserPen } from "lucide-react";
 import { useSession, signOut, signIn } from "next-auth/react"; // Essential client-side hooks
 import { useRouter } from "next/navigation";
 
@@ -35,11 +35,11 @@ const TopBar = ({ toggleSidebar }) => {
   const date = currentTime.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
 
   const getUserInitials = (name) => {
-    if (!name) return "UN";
+    if (!name) return "N/A";
     const parts = name.split(' ').filter(Boolean);
     if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
     if (parts.length > 1) return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
-    return "UN";
+    return "N/A";
   };
 
   // If user is not yet loaded by useSession (client-side), render nothing or a loading state
@@ -56,12 +56,21 @@ const TopBar = ({ toggleSidebar }) => {
         >
           <Menu className="w-5 h-5" />
         </button>
-        <div className="text-gray-800 leading-tight">
-          <p className="font-semibold text-xl">Welcome back 👋</p>
-          <p className="text-sm text-gray-500">
-            {date} • {time}
-          </p>
-        </div>
+        <div className="flex items-center gap-3">
+  {user.logo && (
+    <img
+      src={user.logo}
+      alt="Business Logo"
+      className="w-10 h-10 rounded-full object-cover border"
+    />
+  )}
+  <div className="text-gray-800 leading-tight">
+    <p className="font-semibold text-xl">{user.businessName || "Business"}</p>
+    <p className="text-sm text-gray-500">
+      {date} • {time}
+    </p>
+  </div>
+</div>
       </div>
 
       <div className="flex items-center gap-4">
@@ -82,7 +91,7 @@ const TopBar = ({ toggleSidebar }) => {
                 className="w-9 h-9 rounded-full object-cover border-2 border-white shadow-sm"
               />
             ) : (
-              <div className="w-9 h-9 rounded-full bg-primary-100 flex items-center justify-center text-primary-700 font-bold text-base border-2 border-primary-200 shadow-sm">
+              <div className="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center text-primary font-bold text-base border-2 border-primary shadow-sm">
                 {getUserInitials(user.name)}
               </div>
             )}
@@ -120,7 +129,7 @@ const TopBar = ({ toggleSidebar }) => {
                   setIsProfileDropdownOpen(false);
                 }}
               >
-                <Settings className="w-4 h-4 mr-2" /> Settings
+                <UserPen className="w-4 h-4 mr-2" /> Profile
               </button>
               <button
                   className="flex items-center w-full px-4 py-2 text-gray-700 hover:bg-gray-100 transition rounded-md text-sm"

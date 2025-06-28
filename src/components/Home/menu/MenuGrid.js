@@ -13,6 +13,7 @@ export default function MenuGrid() {
           description={item.description}
           image={item.image}
           price={item.price}
+          addOns={item.addOns} 
         />
       ))}
     </div>

@@ -8,29 +8,48 @@ export const useCartStore = create((set) => ({
       if (
         !item ||
         typeof item.name !== "string" ||
-        typeof item.price !== "number" || // must be number (even if 0)
+        typeof item.price !== "number" ||
         isNaN(item.price)
       ) {
         console.warn("Invalid item for cart:", item);
-        return state; // no update
+        return state;
       }
 
       const existingItem = state.cart[item.name];
-      const quantity = existingItem ? existingItem.quantity + 1 : 1;
 
-      return {
-        cart: {
-          ...state.cart,
-          [item.name]: { ...item, quantity },
-        },
-      };
+      if (existingItem) {
+        return {
+          cart: {
+            ...state.cart,
+            [item.name]: {
+              ...existingItem,
+              quantity: existingItem.quantity + 1,
+            },
+          },
+        };
+      } else {
+        const initializedAddOns = (item.addOns || []).map((a) => ({
+          ...a,
+          quantity: 0,
+        }));
+
+        return {
+          cart: {
+            ...state.cart,
+            [item.name]: {
+              ...item,
+              quantity: 1,
+              addOns: initializedAddOns,
+            },
+          },
+        };
+      }
     }),
 
   removeFromCart: (name) =>
     set((state) => {
       const updated = { ...state.cart };
       const existing = updated[name];
-
       if (!existing) return state;
 
       if (existing.quantity <= 1) {
@@ -42,13 +61,46 @@ export const useCartStore = create((set) => ({
       return { cart: updated };
     }),
 
+  updateAddOnQuantity: (itemName, addonName, quantity) =>
+    set((state) => {
+      const item = state.cart[itemName];
+      if (!item) return state;
+
+      const updatedAddOns = (item.addOns || []).map((a) =>
+        a.name === addonName ? { ...a, quantity } : a
+      );
+
+      return {
+        cart: {
+          ...state.cart,
+          [itemName]: {
+            ...item,
+            addOns: updatedAddOns,
+          },
+        },
+      };
+    }),
+
+  updateNote: (itemName, note) =>
+    set((state) => {
+      const item = state.cart[itemName];
+      if (!item) return state;
+
+      return {
+        cart: {
+          ...state.cart,
+          [itemName]: {
+            ...item,
+            note,
+          },
+        },
+      };
+    }),
+
   clearCart: () => set({ cart: {} }),
 
   selectedTable: null,
-
-  // ✅ NEW ACTION: set selected table
   setSelectedTable: (tableId) => set({ selectedTable: tableId }),
- assignTable: (table) => set({ selectedTable: table }),
-  // Optional: clear
+  assignTable: (table) => set({ selectedTable: table }),
   clearSelectedTable: () => set({ selectedTable: null }),
 }));

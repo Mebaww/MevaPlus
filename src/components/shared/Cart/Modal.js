@@ -1,30 +1,34 @@
-export default function TableCard({
-  id,
-  orderId = null,
-  status = "available",
-  round = false,
-  onSelect,
-}) {
-  const statusColor = statusColors[status] || statusColors.available;
-  const shape = round ? "rounded-full" : "rounded-md";
+"use client";
+import React, { useState } from "react";
+export default function Modal({ title, onClose, onSave, initialNote }) {
+  const [note, setNote] = useState(initialNote || "");
 
   return (
-    <div
-      onClick={() => onSelect && onSelect({ id, orderId })}
-      className="cursor-pointer flex flex-col items-center justify-between w-24 sm:w-28 md:w-32 p-2 bg-white rounded-xl shadow border border-gray-200 hover:shadow-md transition"
-    >
-      <div className={`w-20 h-20 bg-gray-200 ${shape} flex items-center justify-center`}>
-        <div className="text-center text-sm font-semibold text-gray-800">
-          <p>T{id}</p>
-          {orderId && <p className="text-xs font-semibold text-gray-700">#{orderId}</p>}
+    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
+      <div className="bg-white rounded-xl w-full max-w-sm p-5 shadow-lg">
+        <h2 className="text-lg font-semibold mb-3">{title}</h2>
+        <textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          rows={4}
+          placeholder="Enter note..."
+          className="w-full border border-gray-300 rounded-md p-2 text-sm"
+        />
+        <div className="mt-4 flex justify-end gap-2">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 text-sm bg-gray-200 rounded-md"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={() => onSave(note)}
+            className="px-4 py-2 text-sm bg-primary text-white rounded-md"
+          >
+            Save
+          </button>
         </div>
       </div>
-      <div className={`w-full h-2 mt-3 rounded ${statusColor}`} />
     </div>
   );
 }
-const statusColors = {
-  available: "bg-green-500",
-  reserved: "bg-blue-500",
-  "on-dine": "bg-red-500",
-};

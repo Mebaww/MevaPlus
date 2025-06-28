@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 
 export default function BottomNavBar({ visible = true }) {
-  const [active, setActive] = useState("Menu");
   const [showNav, setShowNav] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
   const router = useRouter();
@@ -21,7 +20,7 @@ export default function BottomNavBar({ visible = true }) {
   useEffect(() => {
     const handleScroll = () => {
       const currentY = window.scrollY;
-      setShowNav(currentY < lastScrollY || currentY < 10); // Show if scrolling up or near top
+      setShowNav(currentY < lastScrollY || currentY < 10);
       setLastScrollY(currentY);
     };
 
@@ -29,17 +28,16 @@ export default function BottomNavBar({ visible = true }) {
     return () => window.removeEventListener("scroll", handleScroll);
   }, [lastScrollY]);
 
- useEffect(() => {
-  const matched = items.find((item) => pathname === item.path);
-  if (matched) setActive(matched.label);
-}, [pathname]);
-
   if (!visible || !showNav) return null;
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t shadow-md flex justify-around items-center py-2 px-3 transition-transform duration-300">
       {items.map(({ label, icon: Icon, path }) => {
-        const isActive = active === label;
+        const isActive =
+          path === "/"
+            ? pathname === "/"
+            : pathname.startsWith(path);
+
         return (
           <button
             key={label}

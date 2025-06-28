@@ -5,54 +5,75 @@ import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 import { Minus, Plus, StickyNote, ChevronDown } from "lucide-react";
 import Modal from "./Modal";
+import { useSession } from "next-auth/react";
+import { usePathname } from "next/navigation";
+import AddonControl from "./addOnControl";
 
 const CartDrawer = () => {
   const cart = useCartStore((state) => state.cart);
   const addToCart = useCartStore((state) => state.addToCart);
   const removeFromCart = useCartStore((state) => state.removeFromCart);
   const updateNote = useCartStore((state) => state.updateNote);
+  const updateAddOnQuantity = useCartStore((state) => state.updateAddOnQuantity);
   const selectedTable = useCartStore((state) => state.selectedTable);
   const clearCart = useCartStore((state) => state.clearCart);
+  const { data: session } = useSession();
+  const user = session?.user;
   const items = Object.values(cart);
-  const total = items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0
-  );
+  const pathname = usePathname();
+  const isDelivery = pathname === "/delivery"
+
+
+  const total = items.reduce((sum, item) => {
+    const addOnsTotal = (item.addOns || []).reduce(
+      (a, addon) => a + addon.price * (addon.quantity || 0),
+      0
+    );
+    return sum + item.price * item.quantity + addOnsTotal;
+  }, 0);
+
   const router = useRouter();
 
   const [noteModalItem, setNoteModalItem] = useState(null);
+  const [expandedItems, setExpandedItems] = useState({});
 
   if (items.length === 0) return null;
+
+  const toggleExpand = (itemName) => {
+    setExpandedItems((prev) => ({
+      ...prev,
+      [itemName]: !prev[itemName],
+    }));
+  };
+
   const handleAssignClick = () => {
-    if (!selectedTable) {
-      router.push("/tables"); // no table selected, go select one
+
+if(!selectedTable && !isDelivery){
+      router.push("/tables");
       return;
     }
-
-    const items = Object.values(cart);
-    const total = items.reduce(
-      (sum, item) => sum + item.price * item.quantity,
-      0
-    );
+    const orderItems = items.map(({ name, quantity, price, note, addOns }) => ({
+      name,
+      quantity,
+      price,
+      ...(isDelivery? {} :  {note: note || ""}),
+      addOns: (addOns || []).filter((a) => a.quantity > 0),
+    }));
 
     const order = {
-      tableId: selectedTable,
-      items: items.map(({ name, quantity, price, note, addOns }) => ({
-        name,
-        quantity,
-        price,
-        note: note || "",
-        addOns: addOns || [],
-      })),
+      type: isDelivery ? "delivery" : "dine-in",
+      tableId: isDelivery ? null : selectedTable,
+      businessId: user.businessId,
+      status: "pending",
+      guests: 1,
       total,
-      createdAt: new Date().toISOString(),
+      items: orderItems,
     };
 
-    console.log("🧾 Order Placed:", order);
-    alert("Order created");
-    router.push("/"); // redirect to home or orders page
-    clearCart(); // clear the cart after placing order
-    // optionally clearCart or show confirmation here
+    console.log("Order to submit:", order);
+
+    clearCart();
+    router.push("/");
   };
 
   return (
@@ -68,7 +89,7 @@ const CartDrawer = () => {
           {items.map((item, idx) => (
             <div
               key={idx}
-              className="bg-white border border-neutral-200 p-3 rounded-xl shadow-sm space-y-2"
+              className="bg-white border border-neutral-200 p-3 rounded-xl shadow-sm space-y-2 relative"
             >
               <div className="flex justify-between items-center">
                 <div>
@@ -77,9 +98,7 @@ const CartDrawer = () => {
                     {item.quantity} × {item.price.toFixed(2)} Birr
                   </p>
                   {item.note && (
-                    <p className="text-[11px] text-gray-600 italic mt-1">
-                      📝 {item.note}
-                    </p>
+                    <p className="text-[11px] text-gray-600 italic mt-1">📝 {item.note}</p>
                   )}
                 </div>
                 <div className="text-sm font-semibold text-gray-700">
@@ -103,7 +122,7 @@ const CartDrawer = () => {
                     <Plus size={14} />
                   </button>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 items-center relative">
                   <button
                     onClick={() => setNoteModalItem(item)}
                     className="text-xs text-primary flex items-center gap-1"
@@ -112,13 +131,35 @@ const CartDrawer = () => {
                     Add Note
                   </button>
                   {item.addOns && item.addOns.length > 0 && (
-                    <button className="text-xs text-primary flex items-center gap-1">
-                      <ChevronDown size={14} />
+                    <button
+                      onClick={() => toggleExpand(item.name)}
+                      className="text-xs text-primary flex items-center gap-1"
+                    >
+                      <ChevronDown
+                        size={14}
+                        className={expandedItems[item.name] ? "rotate-180" : ""}
+                      />
                       Add-ons
                     </button>
                   )}
                 </div>
               </div>
+
+              {/* Add-ons list when expanded */}
+              {expandedItems[item.name] && item.addOns && (
+                <div className="mt-2 space-y-2 border-t border-gray-200 pt-2">
+                  {item.addOns.map((addon, i) => (
+                    <AddonControl
+                      key={i}
+                      itemName={item.name}
+                      addon={addon}
+                      onAddonChange={(addonName, quantity) =>
+                        updateAddOnQuantity(item.name, addonName, quantity)
+                      }
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -137,7 +178,7 @@ const CartDrawer = () => {
                 : "bg-primary hover:bg-primary/90 text-white"
             }`}
           >
-            {selectedTable ? `Table ${selectedTable}` : "Assign Table"}
+            {isDelivery ? "Place Order" : selectedTable ? `Submit Order for Table: ${selectedTable}` : "Assign Table"}
           </button>
         </div>
       </aside>

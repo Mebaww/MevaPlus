@@ -15,7 +15,10 @@ enum Role {
   waiter
   kitchen
 }
-
+enum OrderType {
+  delivery
+  dine_in
+}
 model User {
   id         Int       @id @default(autoincrement())
   name       String
@@ -37,7 +40,8 @@ model Business {
   phone1   String
   phone2   String?
   logo     String?
-
+  address  String?
+  
   ownerId  Int     @unique
   owner    User    @relation("Owner", fields: [ownerId], references: [id])
 
@@ -50,7 +54,9 @@ model Table {
   id         Int       @id @default(autoincrement())
   name       String
   seats      Int
-
+  shape      String? // e.g., "round", "square"
+  status     String  @default("Available")   // e.g., "available", "reserved", "on-dine"
+  orderId    Int?     // Nullable if the table is not currently assigned to an order
   businessId Int
   business   Business  @relation(fields: [businessId], references: [id])
 
@@ -58,18 +64,27 @@ model Table {
 }
 
 model Order {
-  id          Int       @id @default(autoincrement())
-  createdAt   DateTime  @default(now())
+  id          Int         @id @default(autoincrement())
+  createdAt   DateTime    @default(now())
   status      String
+  type        OrderType
   guests      Int
-
   userId      Int
-  user        User      @relation(fields: [userId], references: [id])
-
+  user        User        @relation(fields: [userId], references: [id])
   tableId     Int
-  table       Table     @relation(fields: [tableId], references: [id])
-
+  table       Table       @relation(fields: [tableId], references: [id])
   businessId  Int
-  business    Business  @relation(fields: [businessId], references: [id])
+  business    Business    @relation(fields: [businessId], references: [id])
+  total       Float
+  items       OrderItem[] // 👈 relation to items
 }
-
+model OrderItem {
+  id        Int      @id @default(autoincrement())
+  orderId   Int
+  order     Order    @relation(fields: [orderId], references: [id])
+  name      String
+  quantity  Int
+  price     Float
+  note      String?
+  addOns    Json?    // Or a separate AddOn model
+}

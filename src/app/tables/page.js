@@ -1,5 +1,6 @@
 import ResponsiveLayout from "@/components/layouts/ResponsiveLayouts";
-import TableGrid from "@/components/Tables/TableGrid";
+import TopBar from "@/components/shared/topbar";
+import TableGrid from "@/components/Tables/TableGridServer";
 
 const Tables = () => {
   return (
@@ -7,7 +8,7 @@ const Tables = () => {
       <>
        
 
-        {/* Table Cards */}
+        <TopBar />
         <TableGrid />
       </>
     </ResponsiveLayout>
