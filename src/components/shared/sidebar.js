@@ -8,6 +8,7 @@ import {
   Truck,
   UserCircle2,
 } from "lucide-react";
+import { MdDeliveryDining } from "react-icons/md";
 
 export default function Sidebar({ visible = true }) {
   const pathname = usePathname();
@@ -15,8 +16,8 @@ export default function Sidebar({ visible = true }) {
   const navItems = [
     { label: "Menu", icon: HandPlatter, path: "/" },
     { label: "Tables", icon: Table2, path: "/tables" },
-    { label: "Delivery", icon: Truck, path: "/delivery" },
-    { label: "settings", icon: UserCircle2, path: "/settings" },
+    { label: "Delivery", icon: MdDeliveryDining, path: "/delivery", isReactIcon: true },
+    { label: "Settings", icon: UserCircle2, path: "/settings" },
   ];
 
   if (!visible) return null;
@@ -24,8 +25,7 @@ export default function Sidebar({ visible = true }) {
   return (
     <div className="bg-white h-screen shadow-md rounded-2xl flex flex-col justify-between px-3 py-8 w-22">
       <nav className="flex flex-col gap-6 items-center">
-        {navItems.map(({ label, icon: Icon, path }) => {
-          // Special case: Menu should only be active if pathname is exactly "/"
+        {navItems.map(({ label, icon: Icon, path, isReactIcon }) => {
           const isActive = path === "/"
             ? pathname === "/"
             : pathname.startsWith(path);
@@ -41,7 +41,7 @@ export default function Sidebar({ visible = true }) {
               }`}
             >
               <Icon
-                className={`w-5 h-5 ${
+                className={`${isReactIcon ? "w-6 h-6" : "w-5 h-5"} ${
                   isActive ? "text-white" : "text-gray-600"
                 }`}
               />

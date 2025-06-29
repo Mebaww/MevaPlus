@@ -1,8 +1,10 @@
 # MevaPlus - Resturant POS SYSTEM
 
-<pre> __ __ ______ __ ______ _ _ _ _ _ _ | \/ | ____|\ \ / / __ \ | | | | | \ | || | | \ / | |__ \ \ / / | | | | | | | | \| || | | |\/| | __| \ \/ /| | | | | | | | | . ` || | | | | | |____ \ / | |__| | |__| | |____| |\ || |____ |_| |_|______| \/ \____/ \____/|______|_| \_||______| </pre>
+
 
 ## Known bugs
+### Prisma
+- The category and dishes are not specific to the business. They don't have relation with business id
 
 ### Authentication
 - It doesn't show snackbar on error handling
@@ -12,4 +14,4 @@
 - The tables UI is a mess
 - The category filter needs some work
 - The selected in menu are also selected into cart drawer
-- 
+- There is no joint order [If a group of people want a joint table]

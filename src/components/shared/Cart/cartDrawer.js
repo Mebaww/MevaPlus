@@ -8,25 +8,24 @@ import Modal from "./Modal";
 import { useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import AddonControl from "./addOnControl";
-import prisma from "@/lib/prisma";
 import axios from "axios";
-
 
 const CartDrawer = () => {
   const cart = useCartStore((state) => state.cart);
   const addToCart = useCartStore((state) => state.addToCart);
   const removeFromCart = useCartStore((state) => state.removeFromCart);
   const updateNote = useCartStore((state) => state.updateNote);
-  const updateAddOnQuantity = useCartStore((state) => state.updateAddOnQuantity);
+  const updateAddOnQuantity = useCartStore(
+    (state) => state.updateAddOnQuantity
+  );
   const selectedTable = useCartStore((state) => state.selectedTable);
   const clearCart = useCartStore((state) => state.clearCart);
   const { data: session } = useSession();
   const user = session?.user;
-  
+
   const items = Object.values(cart);
   const pathname = usePathname();
-  const isDelivery = pathname === "/delivery"
-
+  const isDelivery = pathname === "/delivery";
 
   const total = items.reduce((sum, item) => {
     const addOnsTotal = (item.addOns || []).reduce(
@@ -51,46 +50,44 @@ const CartDrawer = () => {
   };
 
   const handleAssignClick = async () => {
-
-if(!selectedTable && !isDelivery){
+    if (!selectedTable && !isDelivery) {
       router.push("/tables");
       return;
     }
-    const orderItems = items.map(({ name, quantity, price, note, addOns, dishId }) => ({
-      dishId,
-      name,
-      quantity,
-      price,
-      ...(isDelivery? {} :  {note: note || ""}),
-      addOns: (addOns || []).filter((a) => a.quantity > 0),
-    }));
+    const orderItems = items.map(
+      ({ name, quantity, price, note, addOns, dishId }) => ({
+        dishId,
+        name,
+        quantity,
+        price,
+        ...(isDelivery ? {} : { note: note || "" }),
+        addOns: (addOns || []).filter((a) => a.quantity > 0),
+      })
+    );
 
     const order = {
       type: isDelivery ? "delivery" : "dine_in",
       tableId: isDelivery ? null : selectedTable,
       businessId: user.businessId,
-      status: "pending",
+      status: "Pending",
       guests: 1,
       userId: user.id,
       total,
       items: orderItems,
     };
 
-    try{
-
-      const {data} = await axios.post("/api/order", order)
-      if(data.success) {
-        clearCart()
-        router.push("/"
-
-        ) 
-      }else{
-          console.error("Axios Error", data.error)
-        }
-    } catch(error) {
-      console.error("Axios Error", error)
+    try {
+      const { data } = await axios.post("/api/order/create", order);
+      if (data.success) {
+        clearCart();
+        router.push("/");
+      } else {
+        console.error("Axios Error", data.error);
+      }
+    } catch (error) {
+      console.error("Axios Error", error);
     }
-   
+
     clearCart();
     router.push("/");
   };
@@ -103,24 +100,54 @@ if(!selectedTable && !isDelivery){
         </div>
 
         {/* Order Items */}
-        <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 bg-neutral-50">
+        <div className="flex-1 overflow-y-auto px-2 py-3 space-y-3 bg-neutral-50">
           {items.map((item, idx) => (
             <div
               key={idx}
-              className="bg-white border border-neutral-200 p-3 rounded-xl shadow-sm space-y-2 relative"
+              className="bg-white border border-neutral-200 p-3 rounded-xl shadow-md space-y-2 relative"
             >
-              <div className="flex justify-between items-center">
-                <div>
+              <div className="flex justify-between items-start gap-4">
+                {/* Left Column: Dish & Add-ons */}
+                <div className="flex-1">
                   <p className="font-medium text-gray-800">{item.name}</p>
                   <p className="text-xs text-gray-500">
                     {item.quantity} × {item.price.toFixed(2)} Birr
                   </p>
+
+                  {/* Add-ons List */}
+                  {item.addOns?.some((a) => a.quantity > 0) && (
+                    <div className="mt-1 text-xs text-gray-600 space-y-1">
+                      {item.addOns
+                        .filter((a) => a.quantity > 0)
+                        .map((a, idx) => (
+                          <p key={idx}>
+                            ↳ {a.name} x{a.quantity} (
+                            {(a.price * a.quantity).toFixed(2)} Br)
+                          </p>
+                        ))}
+                    </div>
+                  )}
+
+                  {/* Note */}
                   {item.note && (
-                    <p className="text-[11px] text-gray-600 italic mt-1">📝 {item.note}</p>
+                    <p className="text-[11px] text-gray-500 italic mt-1">
+                      📝 {item.note}
+                    </p>
                   )}
                 </div>
-                <div className="text-sm font-semibold text-gray-700">
-                  {(item.quantity * item.price).toFixed(2)} Br
+
+                {/* Right Column: Price */}
+                <div className="text-right text-sm font-semibold text-gray-800 whitespace-nowrap">
+                  <p>{(item.price * item.quantity).toFixed(2)} Br</p>
+                  {item.addOns?.some((a) => a.quantity > 0) && (
+                    <p className="text-xs text-accent font-medium">
+                      +{" "}
+                      {item.addOns
+                        .reduce((sum, a) => sum + a.price * a.quantity, 0)
+                        .toFixed(2)}{" "}
+                      Br
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -196,7 +223,11 @@ if(!selectedTable && !isDelivery){
                 : "bg-primary hover:bg-primary/90 text-white"
             }`}
           >
-            {isDelivery ? "Place Order" : selectedTable ? `Submit Order for Table: ${selectedTable}` : "Assign Table"}
+            {isDelivery
+              ? "Place Order"
+              : selectedTable
+              ? `Submit Order for Table: ${selectedTable}`
+              : "Assign Table"}
           </button>
         </div>
       </aside>

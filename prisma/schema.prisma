@@ -19,6 +19,16 @@ enum OrderType {
   dine_in
 }
 
+enum OrderStatus {
+  pending      // Initial state, waiting on cashier
+  confirmed    // Accepted by cashier, sent to kitchen
+  preparing    // Kitchen is working on it
+  ready        // Done, ready to serve
+  on_dine      // Waiter has served it
+  completed    // Fully done, table free
+  cancelled    // Cancelled at any stage
+}
+
 model User {
   id       Int    @id @default(autoincrement())
   name     String
@@ -41,7 +51,6 @@ model Business {
   phone2        String?
   logo          String?
   address       String?
-
   ownerId Int  @unique
   owner   User @relation("Owner", fields: [ownerId], references: [id])
 

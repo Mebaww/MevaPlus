@@ -4,7 +4,7 @@ export default function Modal({ title, onClose, onSave, initialNote }) {
   const [note, setNote] = useState(initialNote || "");
 
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
+    <div className="fixed inset-0 bg-black/40 z-[2000] flex items-center justify-center">
       <div className="bg-white rounded-xl w-full max-w-sm p-5 shadow-lg">
         <h2 className="text-lg font-semibold mb-3">{title}</h2>
         <textarea

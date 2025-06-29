@@ -7,9 +7,10 @@ import {
   Clock,
   ChevronRight,
 } from "lucide-react";
-
+import { MdDeliveryDining } from "react-icons/md";
 const getTimeColor = (minutes) => {
-  if (minutes < 5) return "bg-emerald-50 text-emerald-700 border border-emerald-200";
+  if (minutes < 5)
+    return "bg-emerald-50 text-emerald-700 border border-emerald-200";
   if (minutes < 10) return "bg-amber-50 text-amber-700 border border-amber-200";
   return "bg-red-50 text-red-700 border border-red-200";
 };
@@ -56,10 +57,18 @@ const OngoingOrders = ({ orders }) => {
             >
               {/* Top: Status + Time */}
               <div className="flex justify-between items-center mb-2">
-                <span className={`px-2 py-0.5 text-[11px] font-medium rounded-full ${getStatusColor(order.status)}`}>
+                <span
+                  className={`px-2 py-0.5 text-[11px] font-medium rounded-full ${getStatusColor(
+                    order.status
+                  )}`}
+                >
                   {order.status}
                 </span>
-                <div className={`flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full ${getTimeColor(minutes)}`}>
+                <div
+                  className={`flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full ${getTimeColor(
+                    minutes
+                  )}`}
+                >
                   <Clock className="w-3.5 h-3.5 mr-1" />
                   {minutes}m
                 </div>
@@ -68,12 +77,22 @@ const OngoingOrders = ({ orders }) => {
               {/* Info */}
               <div className="space-y-1">
                 <div className="flex items-center text-gray-800 font-semibold text-base">
-                  <UtensilsCrossed className="w-4 h-4 mr-1 text-primary" />
-                  Table #{order?.table?.name}
+                  {order.type == "dine_in" ? (
+                    <div className="flex items-center">
+                      <UtensilsCrossed className="w-4 h-4 mr-1 text-primary" />
+                      Table #{order?.table?.name}
+                    </div>
+                  ) : (
+                    <div className="flex items-center">
+                     
+                      <MdDeliveryDining size={22} className=" mr-1 text-primary" />
+                      Delivery
+                    </div>
+                  )}
                 </div>
                 <div className="flex items-center text-gray-600 text-xs">
                   <ListOrdered className="w-3.5 h-3.5 mr-1 text-gray-400" />
-               Items: {order._count?.items ?? order.items?.length ?? 0}
+                  Items: {order._count?.items ?? order.items?.length ?? 0}
                 </div>
               </div>
             </div>

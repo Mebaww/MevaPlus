@@ -7,7 +7,6 @@ export async function POST(req) {
     const body = await req.json();
     const { type, status, tableId, businessId, guests, total, items, userId } =
       body;
-
     const newOrder = await prisma.$transaction(async (tx)=>{
       const createdOrder = await tx.order.create({
       data: {
@@ -37,9 +36,7 @@ export async function POST(req) {
       await tx.table.update({where: {id: tableId}, data: {status: "on-dine", orderId: createdOrder.id}})
     }
     return createdOrder;
-  });
-
-
+  });``
     return NextResponse.json({ success: true, order: newOrder });
   } catch (err) {
     console.error("Order create error", err);

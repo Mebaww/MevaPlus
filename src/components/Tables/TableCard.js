@@ -1,81 +1,79 @@
 "use client";
 
-import React from 'react';
+import React, { useState } from "react";
+import { MoreVertical } from "lucide-react";
+import TableActionModal from "./TableActionModal";
 
 export default function TableCard({
-   id,
+  id,
   orderId = null,
   status = "available",
   shape = "square",
   capacity = null,
-  onSelect,
   selectedTableId,
+  onSelect,
 }) {
-    const normalizedStatus = (status || "available").toLowerCase();
+  const [showModal, setShowModal] = useState(false);
   const isSelected = selectedTableId === id;
 
-  const statusColors = {
-    available: "bg-green-500",
-    reserved: "bg-red-500",
-    "on-dine": "bg-blue-500",
-    "needs-cleaning": "bg-yellow-500",
-  };
-
-  const statusBorderColors = {
-    available: "border-green-400",
-    reserved: "border-red-400",
-    "on-dine": "border-blue-400",
-
-  };
-
-  const clickable = normalizedStatus === "available" ? "cursor-pointer hover:shadow-xl hover:-translate-y-1 transition-all duration-300" : "opacity-70 cursor-not-allowed";
-  const borderHighlight = isSelected ? `border-2 ${statusBorderColors[normalizedStatus] || 'border-primary-400'} ring-2 ring-offset-1 ${statusColors[normalizedStatus].replace('bg', 'ring')} ` : ""; // Border and subtle ring for selection
-  const tableShapeClass = shape === "round" ? "rounded-full" : "rounded-lg";
+  const statusColor = {
+    available: "bg-green-100 text-green-700",
+    reserved: "bg-red-100 text-red-700",
+    "on-dine": "bg-blue-100 text-blue-700",
+  }[status] || "bg-gray-100 text-gray-600";
 
   return (
-    <div
-      onClick={() => normalizedStatus === "available" && onSelect?.(id)}
-      className={`relative flex flex-col items-center justify-start w-36 h-48 sm:w-40 sm:h-52 md:w-44 md:h-56 p-2 bg-gray-50 shadow-lg ${tableShapeClass} ${clickable} ${borderHighlight} transition-all duration-200`}
-    >
-      {/* Table Top (The main surface) */}
-      <div className={`relative w-28 h-28 sm:w-32 sm:h-32 bg-gray-300  shadow-inner flex items-center justify-center p-2 ${tableShapeClass} border border-gray-400`}>
-        {/* Subtle tabletop details (e.g., wood grain overlay or slight gradient) */}
-        <div className={`absolute inset-0 bg-gradient-to-br from-gray-200 to-gray-400 opacity-80 ${tableShapeClass}`}></div>
-        <div className={`absolute inset-0 bg-[url('/path/to/subtle-wood-texture.png')] bg-cover opacity-10 ${tableShapeClass}`}></div> {/* Add your texture here */}
+    <>
+      <div
+        onClick={() => status === "available" && onSelect?.(id)}
+        className={`relative p-4 rounded-xl shadow-sm hover:shadow-md transition cursor-pointer bg-white border ${isSelected ? "ring-2 ring-primary" : "border-gray-200"}`}
+      >
+        {/* Manage icon */}
+        {status === "on-dine" && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowModal(true);
+            }}
+            className="absolute top-2 right-2 text-gray-500 hover:text-gray-700"
+          >
+            <MoreVertical size={18} />
+          </button>
+        )}
 
-        {/* Table ID and Capacity */}
-        <div className="relative z-10 text-center text-sm font-semibold text-gray-800 leading-tight">
-          <p className="text-xl font-extrabold">T{id}</p>
-          {capacity && <p className="text-xs text-gray-600 mt-1">Seats: {capacity}</p>}
+        {/* Order Tag */}
+        {orderId && (
+          <span className="absolute top-2 left-2 text-xs font-medium text-white bg-primary px-2 py-0.5 rounded-full shadow-sm">
+            #{orderId}
+          </span>
+        )}
+        {/* Table Shape */}
+        <div
+          className={`w-20 h-20 mx-auto flex items-center justify-center text-center shadow-inner ${
+            shape === "round" ? "rounded-full" : "rounded-lg"
+          } bg-gradient-to-br from-gray-100 to-gray-200`}
+        >
+          <div>
+            <p className="font-bold text-lg text-gray-700">T{id}</p>
+            {capacity && <p className="text-xs text-gray-500">Seats {capacity}</p>}
+          </div>
+        </div>
+
+        {/* Status Label */}
+        <div className="mt-2 text-center">
+          <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${statusColor}`}>
+            {status === "on-dine" ? "In Use" : status.charAt(0).toUpperCase() + status.slice(1)}
+          </span>
         </div>
       </div>
 
-      {/* Table Legs (simplified, but gives a 3D feel) */}
-      <div className="relative w-full h-1/3 flex justify-around items-end pt-2">
-        {/* Front Legs */}
-        <div className="absolute bottom-0 left-4 w-2 h-1/2 bg-gray-400 shadow-md rounded-b-sm"></div>
-        <div className="absolute bottom-0 right-4 w-2 h-1/2 bg-gray-400 shadow-md rounded-b-sm"></div>
-        
-        {/* Back Legs (slightly recessed or darker to imply depth) */}
-        <div className="absolute bottom-0 left-8 w-2 h-1/3 bg-gray-500 shadow-md rounded-b-sm opacity-80 z-0"></div>
-        <div className="absolute bottom-0 right-8 w-2 h-1/3 bg-gray-500 shadow-md rounded-b-sm opacity-80 z-0"></div>
-      </div>
-
-
-      {/* Status Indicator at the bottom */}
-      <div className="absolute bottom-3 w-full flex flex-col items-center justify-center">
-        <div className={`w-4 h-4 ${statusColors[normalizedStatus]} ${tableShapeClass} shadow-md mb-1`} />
-        <span className="text-xs font-medium text-gray-700 capitalize">
-          {normalizedStatus.replace('-', ' ')}
-        </span>
-      </div>
-
-      {/* Optional: Order ID Overlay for "on-dine" */}
-      {normalizedStatus === "on-dine" && orderId && (
-        <div className="absolute top-1 right-1 bg-blue-600 text-white text-[10px] px-2 py-0.5 rounded-full shadow-md z-20">
-          #{orderId}
-        </div>
+      {showModal && (
+        <TableActionModal
+          tableId={id}
+          orderId={orderId}
+          onClose={() => setShowModal(false)}
+        />
       )}
-    </div>
+    </>
   );
 }
