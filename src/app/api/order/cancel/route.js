@@ -17,7 +17,7 @@ export async function POST(req) {
 
         const cancelledOrder = await tx.order.update({
             where: {id: orderId},
-            data: {status: "Canceled"}
+            data: {status: "cancelled"}
         })
 
         await tx.table.updateMany({

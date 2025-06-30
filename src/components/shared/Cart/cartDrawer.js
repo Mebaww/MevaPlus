@@ -67,9 +67,9 @@ const CartDrawer = () => {
 
     const order = {
       type: isDelivery ? "delivery" : "dine_in",
-      tableId: isDelivery ? null : selectedTable,
+      tableId: isDelivery ? null : selectedTable?.id,
       businessId: user.businessId,
-      status: "Pending",
+
       guests: 1,
       userId: user.id,
       total,
@@ -226,7 +226,7 @@ const CartDrawer = () => {
             {isDelivery
               ? "Place Order"
               : selectedTable
-              ? `Submit Order for Table: ${selectedTable}`
+              ? `Submit Order for Table: ${selectedTable.name}`
               : "Assign Table"}
           </button>
         </div>

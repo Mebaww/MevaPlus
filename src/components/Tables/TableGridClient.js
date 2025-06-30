@@ -8,27 +8,31 @@ export default function TableGridClient({ tables }) {
   const selectedTable = useCartStore((s) => s.selectedTable);
 
   const handleSelect = (table) => {
-    if (selectedTable === table.id) {
-      assignTable(null); // unselect if same table tapped
+    if (selectedTable?.id === table.id) {
+      assignTable(null); 
     } else {
-      assignTable(table.id);
+      assignTable(table);
     }
   };
-
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 gap-4 mt-4 px-4">
-      {tables.map((table) => (
-        <TableCard
-          key={table.id}
-          id={table.id}
-          orderId={table.orderId}
-          status={table.status || "available"}
-          shape={table.shape || "square"}
-          capacity={table.capacity}
-          selectedTableId={selectedTable}
-          onSelect={() => handleSelect(table)}
-        />
-      ))}
+    <div className="grid grid-cols-2 sm:grid-cols-3  md:grid-cols-4 gap-6 mt-6 px-4">
+      {tables.map((table) => {
+  const dish = table.orders?.[0]?.items?.[0]?.dish ?? null;
+  return (
+    <TableCard
+      key={table.id}
+      id={table.id}
+      name={table.name}
+      orderId={table.orderId}
+      status={table.status || "available"}
+      shape={table.shape || "square"}
+      capacity={table.seats}
+      selectedTableId={selectedTable}
+      dish={dish}
+      onSelect={() => handleSelect(table)}
+    />
+  );
+})}
     </div>
   );
 }

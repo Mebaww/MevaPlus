@@ -7,29 +7,31 @@ import TableActionModal from "./TableActionModal";
 export default function TableCard({
   id,
   orderId = null,
+  name,
   status = "available",
   shape = "square",
   capacity = null,
   selectedTableId,
+  dish,
   onSelect,
 }) {
   const [showModal, setShowModal] = useState(false);
-  const isSelected = selectedTableId === id;
+  const isSelected = selectedTableId?.id === id;
 
   const statusColor = {
     available: "bg-green-100 text-green-700",
     reserved: "bg-red-100 text-red-700",
-    "on-dine": "bg-blue-100 text-blue-700",
+    "on_dine": "bg-blue-100 text-blue-700",
   }[status] || "bg-gray-100 text-gray-600";
 
   return (
     <>
       <div
         onClick={() => status === "available" && onSelect?.(id)}
-        className={`relative p-4 rounded-xl shadow-sm hover:shadow-md transition cursor-pointer bg-white border ${isSelected ? "ring-2 ring-primary" : "border-gray-200"}`}
+        className={`relative p-2 rounded-xl shadow-sm max-w-[200px] hover:shadow-md transition cursor-pointer bg-white border ${isSelected ? "ring-2 ring-primary" : "border-gray-200"}`}
       >
         {/* Manage icon */}
-        {status === "on-dine" && (
+        {status === "on_dine" && (
           <button
             onClick={(e) => {
               e.stopPropagation();
@@ -54,7 +56,7 @@ export default function TableCard({
           } bg-gradient-to-br from-gray-100 to-gray-200`}
         >
           <div>
-            <p className="font-bold text-lg text-gray-700">T{id}</p>
+            <p className="font-bold text-lg text-gray-700">{name}</p>
             {capacity && <p className="text-xs text-gray-500">Seats {capacity}</p>}
           </div>
         </div>
@@ -70,7 +72,9 @@ export default function TableCard({
       {showModal && (
         <TableActionModal
           tableId={id}
+          tableName= {name}
           orderId={orderId}
+          dish={dish}
           onClose={() => setShowModal(false)}
         />
       )}

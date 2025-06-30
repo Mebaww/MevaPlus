@@ -15,3 +15,7 @@
 - The category filter needs some work
 - The selected in menu are also selected into cart drawer
 - There is no joint order [If a group of people want a joint table]
+
+
+## Things to change on production
+ - When creating the order the defualt must be pending but for the sake of testing the addOns feature I made it dine_in 

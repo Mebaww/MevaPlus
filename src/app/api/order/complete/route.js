@@ -16,7 +16,7 @@ export async function POST(req) {
         const result = await prisma.$transaction(async (tx)=>{
             const updatedOrder = await tx.order.update({
                 where: {id: orderId},
-                data: {status: "Completed"}
+                data: {status: "completed"}
             })
 
 

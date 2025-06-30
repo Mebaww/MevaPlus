@@ -17,13 +17,13 @@ const getTimeColor = (minutes) => {
 
 const getStatusColor = (status) => {
   switch (status) {
-    case "Completed":
+    case "completed":
       return "bg-emerald-100 text-emerald-800 border border-emerald-200";
-    case "Pending":
+    case "pending":
       return "bg-amber-100 text-amber-800 border border-amber-200";
-    case "Cancelled":
+    case "cancelled":
       return "bg-gray-100 text-gray-600 border border-gray-200";
-    case "In Progress":
+    case "preparing":
       return "bg-blue-100 text-blue-800 border border-blue-200";
     default:
       return "bg-gray-100 text-gray-700 border border-gray-200";
@@ -33,10 +33,13 @@ const getStatusColor = (status) => {
 const OngoingOrders = ({ orders }) => {
   const [now, setNow] = useState(Date.now());
 
-  useEffect(() => {
+ useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(interval);
   }, []);
+
+  // ✅ If no ongoing orders, hide the component entirely
+  if (!orders || orders.length === 0) return null;
 
   return (
     <div className="px-4 py-2">
@@ -84,8 +87,10 @@ const OngoingOrders = ({ orders }) => {
                     </div>
                   ) : (
                     <div className="flex items-center">
-                     
-                      <MdDeliveryDining size={22} className=" mr-1 text-primary" />
+                      <MdDeliveryDining
+                        size={22}
+                        className=" mr-1 text-primary"
+                      />
                       Delivery
                     </div>
                   )}

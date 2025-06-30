@@ -28,6 +28,11 @@ enum OrderStatus {
   completed    // Fully done, table free
   cancelled    // Cancelled at any stage
 }
+enum TableStatus {
+  available
+  reserved
+  on_dine
+}
 
 model User {
   id       Int    @id @default(autoincrement())
@@ -64,7 +69,7 @@ model Table {
   name       String
   seats      Int
   shape      String? // e.g., "round", "square"
-  status     String   @default("Available") // e.g., "available", "reserved", "on-dine"
+  status     TableStatus @default(available)
   orderId    Int? // Nullable if the table is not currently assigned to an order
   businessId Int
   business   Business @relation(fields: [businessId], references: [id])
@@ -75,7 +80,7 @@ model Table {
 model Order {
   id          Int         @id @default(autoincrement())
   createdAt   DateTime    @default(now())
-  status      String
+  status      OrderStatus @default(on_dine)
   type        OrderType
   guests      Int
   userId      Int

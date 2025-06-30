@@ -25,7 +25,7 @@ export default async function POSDashboard() {
     {
       where: {businessId,
         status: {
-          notIn: ["Completed", "Cancelled"]
+          notIn: ["completed", "cancelled", "on_dine"]
         }
        },
       include: {

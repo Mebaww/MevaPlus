@@ -33,7 +33,7 @@ export async function POST(req) {
       },
     });
     if(type === "dine_in" && tableId){
-      await tx.table.update({where: {id: tableId}, data: {status: "on-dine", orderId: createdOrder.id}})
+      await tx.table.update({where: {id: tableId}, data: {status: "on_dine", orderId: createdOrder.id}})
     }
     return createdOrder;
   });``
