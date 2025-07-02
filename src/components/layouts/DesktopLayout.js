@@ -6,7 +6,7 @@ import Sidebar from "../shared/sidebar";
 import TopBar from "../shared/topbar";
 import CartDrawer from "../shared/Cart/cartDrawer";
 import { useCartStore } from "@/lib/store/cart";
-import SmartBoard from "../Home/Smart Board/SmartBoard";
+import SmartBoard from "../waiter/Smart Board/SmartBoard";
 export default function DesktopLayout({ children }) {
   
   const cart = useCartStore((state) => state.cart);

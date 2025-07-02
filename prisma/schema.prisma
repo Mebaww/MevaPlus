@@ -62,7 +62,18 @@ model Business {
   users  User[]  @relation("Employees")
   tables Table[]
   orders Order[]
+  invites Invite[]
 }
+model Invite {
+  id          Int      @id @default(autoincrement())
+  email       String   @unique
+  role        Role
+  businessId  Int
+  createdAt   DateTime @default(now())
+  accepted    Boolean  @default(false)
+  business    Business @relation(fields: [businessId], references: [id])
+}
+
 
 model Table {
   id         Int      @id @default(autoincrement())

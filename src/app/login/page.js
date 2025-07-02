@@ -1,17 +1,16 @@
-import LoginForm from '@/components/auth/LoginForm/LoginForm';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/authOptions';
-import { redirect } from 'next/navigation';
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/authOptions";
+import { redirect } from "next/navigation";
+import dynamic from "next/dynamic";
+import LoginWrapper from "./LoginWrapper";
 
-const LoginPage = async () => {
-     
-  const session = await getServerSession(authOptions)
-  
-  if(session){
-  redirect("/")
+
+export default async function LoginPage() {
+  const session = await getServerSession(authOptions);
+
+  if (session) {
+    redirect("/");
   }
 
-  return <LoginForm />
-};
-
-export default LoginPage;
+  return <LoginWrapper />;
+}

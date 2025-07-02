@@ -1,4 +1,4 @@
-import Menu from '@/components/Home/menu/Menu'
+import Menu from '@/components/waiter/menu/Menu'
 import ResponsiveLayout from '@/components/layouts/ResponsiveLayouts'
 
 import prisma from '@/lib/prisma'

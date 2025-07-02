@@ -25,7 +25,7 @@ const CartDrawer = () => {
 
   const items = Object.values(cart);
   const pathname = usePathname();
-  const isDelivery = pathname === "/delivery";
+  const isDelivery = pathname === "/dashboard/waiter/delivery";
 
   const total = items.reduce((sum, item) => {
     const addOnsTotal = (item.addOns || []).reduce(
@@ -51,7 +51,7 @@ const CartDrawer = () => {
 
   const handleAssignClick = async () => {
     if (!selectedTable && !isDelivery) {
-      router.push("/tables");
+      router.push("/dashboard/waiter/tables");
       return;
     }
     const orderItems = items.map(
@@ -80,7 +80,7 @@ const CartDrawer = () => {
       const { data } = await axios.post("/api/order/create", order);
       if (data.success) {
         clearCart();
-        router.push("/");
+        router.push("/dashboard/waiter");
       } else {
         console.error("Axios Error", data.error);
       }
@@ -89,7 +89,7 @@ const CartDrawer = () => {
     }
 
     clearCart();
-    router.push("/");
+    router.push("/dashboard/waiter");
   };
   return (
     <>
