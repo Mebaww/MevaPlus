@@ -2,50 +2,88 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { sendEmail } from "@/lib/email";
+import InviteEmployeeEmail from "@/components/email/InviteEmployeeEmail";
 
+export async function POST(req) {
+  const session = await getServerSession(authOptions);
 
-export async function POST(req){
+  if (!session?.user || session.user.role !== "owner") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
-    const session = await getServerSession(authOptions)
+  const { email, role } = await req.json();
 
-    if (!session?.user || session.user.role !== "owner"){
-        return NextResponse.json({error: "Unauthorized"}, {status: 401})
+  const validRoles = ["waiter", "kitchen", "manager"];
+  if (!validRoles.includes(role)) {
+    return NextResponse.json({ error: "Invalid role" }, { status: 400 });
+  }
+
+  const businessId = session.user.businessId;
+  if (!businessId) {
+    return NextResponse.json({ error: "Missing Business ID" }, { status: 400 });
+  }
+
+  try {
+    const existingUser = await prisma.user.findUnique({ where: { email } });
+    if (existingUser) {
+      return NextResponse.json({ error: "User already exists" }, { status: 409 });
     }
 
-    const {email, role} = await req.json()
+    const latestInvite = await prisma.invite.findFirst({
+      where: { email, businessId },
+      orderBy: { createdAt: "desc" },
+    });
 
-    if(!["waiter", "kitchen", "manager"].includes(role)){
+    const now = new Date();
 
-        return NextResponse.json({error: "Invalid role"}, {status: 400})
+    if (latestInvite) {
+      const isExpired = latestInvite.expiresAt && now > latestInvite.expiresAt;
+
+      if (latestInvite.accepted) {
+        return NextResponse.json({ error: "This invite has already been accepted." }, { status: 409 });
+      }
+
+      if (!isExpired) {
+        return NextResponse.json({
+          error: "An active invite already exists for this user.",
+          inviteId: latestInvite.id,
+        }, { status: 409 });
+      }
     }
 
-    const businessId = session.user.businessId;
+    const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
-    if(!businessId){
-        return NextResponse.json({error: "Missing Business Id"}, {status: 400})
-    }
+    const newInvite = await prisma.invite.create({
+      data: {
+        email,
+        role,
+        businessId,
+        expiresAt,
+      },
+    });
 
-    try{
-        const existingUser = await prisma.user.findUnique({
-            where: {email}
-        })
+    const inviteLink = `${process.env.NEXT_PUBLIC_APP_URL}/invite/register?token=${newInvite.id}`;
 
-        if(existingUser){
-            return NextResponse.json({error: "User already exists"}, {status: 409})
-        }
+    const emailComponent = InviteEmployeeEmail({
+      email,
+      role,
+      restaurantName: session.user.businessName || "Your Restaurant",
+      inviteLink,
+      logoUrl:
+        session.user.logo ||
+        `${process.env.NEXT_PUBLIC_APP_URL}/default-logo.png`,
+    });
 
-        const invite = await prisma.invite.create({
-            data: {
-                email,
-                role,
-                businessId
-            }
-        })
+    await sendEmail({
+      to: email,
+      subject: "You’ve been invited to MevaPlus!",
+      react: emailComponent,
+    });
 
-        return NextResponse.json({sucess: true, invite}, {status: 201})
-
-    }catch(err){
-        console.error(err)
-        return NextResponse.json({error: "Server error"}, {status: 500})
-    }
+    return NextResponse.json({ success: true, invite: newInvite }, { status: 201 });
+  } catch (error) {
+    console.error("Invite creation error:", error);
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  }
 }

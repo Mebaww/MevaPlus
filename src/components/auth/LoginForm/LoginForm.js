@@ -3,9 +3,9 @@ import { useSnackbar } from "notistack";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 
-import { Ring2 } from "ldrs/react";
-import "ldrs/react/Ring2.css";
+
 import React, { useState } from "react";
+import { MdLocalDining } from "react-icons/md";
 
 const LoginForm = () => {
   const { enqueueSnackbar } = useSnackbar();
@@ -104,7 +104,7 @@ const LoginForm = () => {
             className="w-full bg-accent text-primary font-semibold py-2 rounded-lg hover:bg-yellow-400 transition"
           >
             {isLoading ? (
-              <Ring2
+              <MdLocalDining
                 size="20"
                 stroke="5"
                 strokeLength="0.25"

@@ -1,4 +1,3 @@
-// layout.js
 import { Geist, Geist_Mono, Poppins } from "next/font/google";
 import "./globals.css";
 import AuthProvider from "@/components/auth/authProvider";
@@ -16,7 +15,7 @@ const geistMono = Geist_Mono({
 const poppins = Poppins({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-poppins", // Make sure this is consistent
+  variable: "--font-poppins", 
   display: "swap",
 });
 

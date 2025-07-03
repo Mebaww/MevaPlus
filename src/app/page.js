@@ -22,6 +22,8 @@ export default async function HomePage() {
       redirect("/dashboard/kitchen");
     case "platform":
       redirect("/dashboard/platform");
+      case "manager":
+        redirect("/dashboard/manager")
     default:
       redirect("/login"); // fallback for unknown roles
   }

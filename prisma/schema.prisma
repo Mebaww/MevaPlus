@@ -71,6 +71,7 @@ model Invite {
   businessId  Int
   createdAt   DateTime @default(now())
   accepted    Boolean  @default(false)
+  expiresAt   DateTime
   business    Business @relation(fields: [businessId], references: [id])
 }
 
