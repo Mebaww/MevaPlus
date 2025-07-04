@@ -1,6 +1,7 @@
 import { Geist, Geist_Mono, Poppins } from "next/font/google";
 import "./globals.css";
 import AuthProvider from "@/components/auth/authProvider";
+import { Toaster } from "react-hot-toast";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -31,6 +32,31 @@ export default function RootLayout({ children }) {
         className={`${geistSans.variable} ${geistMono.variable} ${poppins.variable} antialiased`} // <-- ADD poppins.variable HERE
       >
         <AuthProvider>{children}</AuthProvider>
+          <Toaster
+        position="bottom-center"
+        toastOptions={{
+          // Default options
+          duration: 4000,
+          style: {
+            fontWeight: '600',
+            borderRadius: '8px',
+            background: '#03513e',  //  primary color
+            color: '#F0B949',       //  accent color
+          },
+          success: {
+            iconTheme: {
+              primary: '#F0B949',
+              secondary: '#03513e',
+            },
+          },
+          error: {
+            iconTheme: {
+              primary: '#dc2626', // red error color
+              secondary: '#fff',
+            },
+          },
+        }}
+      />
       </body>
     </html>
   );

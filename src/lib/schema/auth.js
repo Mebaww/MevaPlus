@@ -1,87 +1,94 @@
 
-import { z } from 'zod';
+import { z } from "zod";
 
+/**  Shared field validators */
+const name = z.string()
+  .min(2, "Name must be at least 2 characters.")
+  .max(50, "Name cannot exceed 50 characters.")
+  .trim();
+
+const email = z.string()
+  .email("Invalid email address.")
+  .max(100, "Email cannot exceed 100 characters.")
+  .toLowerCase()
+  .trim();
+
+const password = z.string()
+  .min(8, "Password must be at least 8 characters.")
+  .max(50, "Password cannot exceed 50 characters.")
+  .regex(/[A-Z]/, "Password must contain at least one uppercase letter.")
+  .regex(/[0-9]/, "Password must contain at least one number.")
+  .regex(/[^a-zA-Z0-9]/, "Password must contain at least one special character."); // This is important!
+
+const phone = z.string()
+  .min(10, "Phone number must be at least 10 digits.")
+  .max(15, "Phone number cannot exceed 15 digits.")
+  .regex(/^\+?[0-9]+$/, "Invalid phone number format. Only digits and optional '+' allowed.");
+
+const phoneOptional = z.string()
+  .max(15, "Business Phone 2 cannot exceed 15 digits.")
+  .regex(/^\+?[0-9]*$/, "Invalid phone2 format. Only digits and optional '+' allowed.")
+  .optional()
+  .or(z.literal(""));
+
+/**  Frontend Registration Schema (includes confirmPassword) */
 export const registrationSchema = z.object({
-  name: z.string()
-    .min(2, "Name must be at least 2 characters.")
-    .max(50, "Name cannot exceed 50 characters.")
-    .trim(),
-
-  email: z.string()
-    .email("Invalid email address.")
-    .max(100, "Email cannot exceed 100 characters.")
-    .toLowerCase()
-    .trim(),
-
-  password: z.string()
-    .min(8, "Password must be at least 8 characters.")
-    .max(50, "Password cannot exceed 50 characters.")
-    .regex(/[a-z]/, "Password must contain at least one lowercase letter.")
-    .regex(/[A-Z]/, "Password must contain at least one uppercase letter.")
-    .regex(/[0-9]/, "Password must contain at least one number."),
-
-  confirmPassword: z.string() // ADDED THIS FIELD
-    .min(1, "Confirm Password is required."),
-
-  phone: z.string()
-    .min(10, "Phone number must be at least 10 digits.") // Keep 10 or adjust as needed for your region
-    .max(15, "Phone number cannot exceed 15 digits.")
-    .regex(/^\+?[0-9]+$/, "Invalid phone number format. Only digits and optional '+' allowed."),
-
+  name,
+  email,
+  password,
+  confirmPassword: z.string().min(1, "Confirm Password is required."),
+  phone,
   business_name: z.string()
     .min(2, "Business name must be at least 2 characters.")
     .max(100, "Business name cannot exceed 100 characters.")
     .trim(),
-
-  phone1: z.string()
-    .min(10, "Business Phone 1 must be at least 10 digits.") // <-- Changed from 7 to 10 for consistency
-    .max(15, "Business Phone 1 cannot exceed 15 digits.")
-    .regex(/^\+?[0-9]+$/, "Invalid phone1 format. Only digits and optional '+' allowed."),
-
-  phone2: z.string()
-    .max(15, "Business Phone 2 cannot exceed 15 digits.")
-    .regex(/^\+?[0-9]*$/, "Invalid phone2 format. Only digits and optional '+' allowed.")
-    .optional()
-    .or(z.literal("")),
-})
-
-//confirm password
-.refine((data) => data.password === data.confirmPassword, {
+  phone1: phone, // Reusing the 'phone' validator
+  phone2: phoneOptional,
+}).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords do not match.",
   path: ["confirmPassword"],
 });
 
-export const loginSchema = z.object({
-  email: z.string()
-    .email("Invalid email address.")
-    .max(100, "Email cannot exceed 100 characters.")
-    .toLowerCase()
+/**  Backend Registration Schema (NO confirmPassword) */
+
+export const backendRegistrationSchema = z.object({
+  name,
+  email,
+  password,
+  phone,
+  business_name: z.string()
+    .min(2, "Business name must be at least 2 characters.")
+    .max(100, "Business name cannot exceed 100 characters.")
     .trim(),
-  password: z.string()
-    .min(1, "Password is required."), // Basic check for presence
+  phone1: phone, // Reusing the 'phone' validator
+  phone2: phoneOptional,
 });
 
-export const inviteRegistrationSchema = z.object({
-  name: z.string()
+/**  Login Schema */
+export const loginSchema = z.object({
+  email,
+  password: z.string().min(1, "Password is required."),
+});
+
+/**  Invite Schema */
+export const inviteSignupSchema = z.object({
+  name: z
+    .string()
     .min(2, "Name must be at least 2 characters.")
-    .max(50, "Name cannot exceed 50 characters.")
-    .trim(),
-
-  phone: z.string()
-    .min(10, "Phone number must be at least 10 digits.") // Keep 10 or adjust as needed for your region
-    .max(15, "Phone number cannot exceed 15 digits.")
-    .regex(/^\+?[0-9]+$/, "Invalid phone number format. Only digits and optional '+' allowed."),
-
-  password: z.string()
+    .max(50, "Name cannot exceed 50 characters."),
+  phone: z
+    .string()
+    .min(10, "Phone must be at least 10 digits.")
+    .max(15, "Phone cannot exceed 15 digits.")
+    .regex(/^\+?[0-9]+$/, "Invalid phone format"),
+  password: z
+    .string()
     .min(8, "Password must be at least 8 characters.")
     .max(50, "Password cannot exceed 50 characters.")
-    .regex(/[a-z]/, "Password must contain at least one lowercase letter.")
-    .regex(/[A-Z]/, "Password must contain at least one uppercase letter.")
-    .regex(/[0-9]/, "Password must contain at least one number."),
-
-  email: z.string()
-    .email("Invalid email address.")
-    .max(100, "Email cannot exceed 100 characters.")
-    .toLowerCase()
-    .trim(),
+    .regex(/[a-z]/, "At least one lowercase letter required")
+    .regex(/[A-Z]/, "At least one uppercase letter required")
+    .regex(/[0-9]/, "At least one number required"),
+  confirmInfo: z.literal(true, {
+    errorMap: () => ({ message: "You must confirm the phone number is accurate." }),
+  }),
 });

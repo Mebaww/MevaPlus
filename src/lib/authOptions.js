@@ -11,43 +11,44 @@ export const authOptions = {
         password: {},
       },
       async authorize(credentials) {
-        const user = await prisma.user.findUnique({
-            
-          where: { email: credentials.email },
-          select: {
-            
-            id: true,
-            name: true,
-            email: true,
-            password: true,
-            role: true,
-            businessId: true,
-            business: {
-              select: {
-                business_name: true,
-                logo: true,
-              },
-            },
-        
-          },
-
-        });
-
-        if (!user) return null;
-
-        const valid = await bcrypt.compare(credentials.password, user.password);
-        if (!valid) return null;
-
-        return {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          businessId: user.businessId,
-          businessName: user.business.business_name, // ✅ pass business name
-          logo: user.business.logo,                 // ✅ pass logo
-        };
+  const user = await prisma.user.findUnique({
+    where: { email: credentials.email },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      password: true,
+      role: true,
+      businessId: true,
+      business: {
+        select: {
+          business_name: true,
+          logo: true,
+        },
       },
+    },
+  });
+
+  if (!user) {
+    throw new Error("No user found with this email.");
+  }
+
+  const valid = await bcrypt.compare(credentials.password, user.password);
+  if (!valid) {
+    throw new Error("Incorrect password.");
+  }
+
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    businessId: user.businessId,
+    businessName: user.business.business_name,
+    logo: user.business.logo,
+  };
+},
+
     }),
   ],
   pages: {

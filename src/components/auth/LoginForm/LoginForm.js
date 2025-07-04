@@ -1,54 +1,52 @@
 "use client";
-import { useSnackbar } from "notistack";
-import { useRouter } from "next/navigation";
-import { signIn } from "next-auth/react";
-
 
 import React, { useState } from "react";
-import { MdLocalDining } from "react-icons/md";
+import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { loginSchema } from "@/lib/schema/auth";
+import toast from "react-hot-toast";
 
 const LoginForm = () => {
-  const { enqueueSnackbar } = useSnackbar();
   const router = useRouter();
   const [isLoading, setLoading] = useState(false);
-  const [formData, setFormData] = useState({
-    email: "",
-    password: "",
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(loginSchema),
+    mode: "onSubmit",
   });
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const { email, password } = formData;
-
+  const onSubmit = async (data) => {
     try {
       setLoading(true);
+
       const res = await signIn("credentials", {
-        email,
-        password,
+        email: data.email,
+        password: data.password,
         redirect: false,
       });
 
       if (res?.error) {
-        enqueueSnackbar("Invalid email or password.", { variant: "error" });
-      } else {
-        enqueueSnackbar("Login successful!", { variant: "success" });
-        router.push("/");
+        toast.error(res.error || "Invalid email or password.");
+        return;
       }
+
+      toast.success("Login successful!");
+      router.push("/");
+
     } catch (err) {
       console.error(err);
-      enqueueSnackbar(err.message || "Login failed.", { variant: "error" });
+      toast.error(typeof err === "string" ? err : err?.message || "Login failed.");
     } finally {
       setLoading(false);
     }
   };
+
   return (
     <div className="min-h-screen bg-neutral-100 flex items-center justify-center px-4">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 space-y-6">
@@ -57,7 +55,7 @@ const LoginForm = () => {
         </h2>
         <p className="text-gray-600 text-center">Login to your account</p>
 
-        <form className="space-y-4" onSubmit={handleSubmit}>
+        <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
           <div>
             <label
               htmlFor="email"
@@ -67,15 +65,17 @@ const LoginForm = () => {
             </label>
             <input
               id="email"
-              name="email"
               type="email"
               autoComplete="email"
-              required
-              value={formData.email}
-              onChange={handleChange}
-              className="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent"
+              {...register("email")}
+              className={`mt-1 w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-accent ${
+                errors.email ? "border-red-500" : "border-gray-300"
+              }`}
               placeholder="you@example.com"
             />
+            {errors.email && (
+              <p className="text-red-500 text-sm mt-1">{errors.email.message}</p>
+            )}
           </div>
 
           <div>
@@ -87,15 +87,17 @@ const LoginForm = () => {
             </label>
             <input
               id="password"
-              name="password"
               type="password"
               autoComplete="current-password"
-              required
-              value={formData.password}
-              onChange={handleChange}
-              className="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent"
+              {...register("password")}
+              className={`mt-1 w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-accent ${
+                errors.password ? "border-red-500" : "border-gray-300"
+              }`}
               placeholder="••••••••"
             />
+            {errors.password && (
+              <p className="text-red-500 text-sm mt-1">{errors.password.message}</p>
+            )}
           </div>
 
           <button
@@ -103,23 +105,12 @@ const LoginForm = () => {
             disabled={isLoading}
             className="w-full bg-accent text-primary font-semibold py-2 rounded-lg hover:bg-yellow-400 transition"
           >
-            {isLoading ? (
-              <MdLocalDining
-                size="20"
-                stroke="5"
-                strokeLength="0.25"
-                bgOpacity="0.1"
-                speed="0.8"
-                color="black"
-              />
-            ) : (
-              "Login"
-            )}
+            {isLoading ? "Loading..." : "Login"}
           </button>
         </form>
 
         <p className="text-sm text-center text-gray-500">
-        {"  Don't have an account? "}
+          {"Don't have an account? "}
           <a href="/register" className="text-accent font-medium">
             Sign up
           </a>
@@ -130,5 +121,3 @@ const LoginForm = () => {
 };
 
 export default LoginForm;
-
-

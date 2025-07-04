@@ -1,8 +1,8 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { redirect } from "next/navigation";
-import dynamic from "next/dynamic";
-import LoginWrapper from "./loginWrapper";
+import LoginForm from "@/components/auth/LoginForm/LoginForm";
+
 
 
 export default async function LoginPage() {
@@ -12,5 +12,5 @@ export default async function LoginPage() {
     redirect("/");
   }
 
-  return <LoginWrapper />;
+  return <LoginForm />;
 }

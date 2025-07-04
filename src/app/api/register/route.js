@@ -1,27 +1,41 @@
 import prisma from "@/lib/prisma";
 import bcrypt from "bcrypt";
+import { backendRegistrationSchema } from "@/lib/schema/auth";
+import { NextResponse } from "next/server";
 
 export async function POST(req) {
   try {
     const body = await req.json();
-    const { name, email, password, phone, business_name, phone1, phone2 } = body;
+    // Use the backend-specific schema which does NOT include confirmPassword
+    const validationResult = backendRegistrationSchema.safeParse(body);
 
-    if (!email || !name || !password || !phone || !business_name || !phone1) {
-      return new Response(JSON.stringify({ message: "Missing Fields" }), {
-        status: "400",
-     
-      });
+    if (!validationResult.success) {
+      // If validation fails, return a 400 Bad Request with detailed errors
+      return NextResponse.json(
+        {
+          message: "Validation failed",
+          errors: validationResult.error.flatten().fieldErrors, // Provides errors per field
+        },
+        {
+          status: 400,
+        }
+      );
     }
+    // Destructure validated data (confirmPassword is not in validationResult.data)
+    const { name, email, password, phone, business_name, phone1, phone2 } =
+      validationResult.data;
 
     const existingUser = await prisma.user.findUnique({
       where: { email },
     });
 
     if (existingUser) {
-      return new Response(JSON.stringify({ message: "Email already exists" }), {
-        status: 409,
-      });
+      return NextResponse.json(
+        { message: "Email already exists" },
+        { status: 409 }
+      );
     }
+
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const result = await prisma.$transaction(async (tx) => {
@@ -47,33 +61,36 @@ export async function POST(req) {
       });
 
       const updatedUser = await tx.user.update({
-        where: {id: newUser.id},
+        where: { id: newUser.id },
         data: {
-            businessId: business.id
-        }
-      })
-      return {user: updatedUser, business}
+          businessId: business.id,
+        },
+      });
+      return { user: updatedUser, business };
     });
 
-    return new Response(JSON.stringify({
+    return NextResponse.json(
+      {
         message: "User Registered",
-        user : {
-            id: result.user.id,
-            name: result.user.name,
-            email: result.user.email,
-            phone: result.user.phone,
-            role: result.user.role,
-            businessId: result.business.id
+        user: {
+          id: result.user.id,
+          name: result.user.name,
+          email: result.user.email,
+          phone: result.user.phone,
+          role: result.user.role,
+          businessId: result.business.id,
         },
-        business: result.business
-    }),
-    {
+        business: result.business,
+      },
+      {
         status: 201,
-        headers: {"Content-Type" : "application/json"}
-    }
-)
+      }
+    );
   } catch (err) {
-    console.error(err)
-    return new Response("Server Error", {status: 500})
+    console.error("Registration error:", err);
+    return NextResponse.json(
+      { message: "Server Error" },
+      { status: 500 }
+    );
   }
 }
