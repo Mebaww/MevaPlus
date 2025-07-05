@@ -5,7 +5,7 @@ import { X, Check, Plus, AlertCircle, Utensils } from "lucide-react";
 import axios from "axios";
 import { useRouter } from "next/navigation";
 import { useCartStore } from "@/lib/store/cart";
-import AddOnModal from "../shared/Cart/addOnModal";
+import AddOnModal from "../../shared/Cart/addOnModal";
 
 export default function TableActionModal({ tableId,tableName, orderId, dish, onClose }) {
   const router = useRouter();

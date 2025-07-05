@@ -6,7 +6,6 @@ export default async function HomePage() {
   const session = await getServerSession(authOptions);
 
   if (!session) {
-    // Not logged in, send to login page or show landing page here
     redirect("/login");
   }
 
@@ -15,15 +14,15 @@ export default async function HomePage() {
 
   switch (role) {
     case "waiter":
-      redirect("/dashboard/waiter");
+      redirect("/waiter");
     case "owner":
-      redirect("/dashboard/owner");
+      redirect("/owner");
     case "kitchen":
-      redirect("/dashboard/kitchen");
+      redirect("/kitchen");
     case "platform":
-      redirect("/dashboard/platform");
+      redirect("/platform");
       case "manager":
-        redirect("/dashboard/manager")
+        redirect("/manager")
     default:
       redirect("/login"); // fallback for unknown roles
   }

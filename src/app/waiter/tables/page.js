@@ -1,6 +1,6 @@
 import ResponsiveLayout from "@/components/layouts/ResponsiveLayouts";
 import TopBar from "@/components/shared/topbar";
-import TableGrid from "@/components/Tables/TableGridServer";
+import TableGrid from "@/components/waiter/Tables/TableGridServer";
 
 const Tables = () => {
   return (

@@ -14,10 +14,10 @@ export default function Sidebar({ visible = true }) {
   const pathname = usePathname();
 
   const navItems = [
-    { label: "Menu", icon: HandPlatter, path: "/dashboard/waiter" },
-    { label: "Tables", icon: Table2, path: "/dashboard/waiter/tables" },
-    { label: "Delivery", icon: MdDeliveryDining, path: "/dashboard/waiter/delivery", isReactIcon: true },
-    { label: "Settings", icon: UserCircle2, path: "/dashboard/waiter/settings" },
+    { label: "Menu", icon: HandPlatter, path: "/waiter" },
+    { label: "Tables", icon: Table2, path: "/waiter/tables" },
+    { label: "Delivery", icon: MdDeliveryDining, path: "/waiter/delivery", isReactIcon: true },
+    { label: "Settings", icon: UserCircle2, path: "/waiter/settings" },
   ];
 
   if (!visible) return null;
