@@ -1,64 +1,130 @@
-"use client";
-
-import { useRouter } from "next/navigation";
 import {
   LayoutDashboard,
+  BarChart3,
+  PieChart,
+  Settings,
   Users,
-  Package,
+  TrendingUp,
+  Clock,
   DollarSign,
   Utensils,
-  BadgePercent,
-  ClipboardList,
-  BarChart2,
-  Settings,
 } from "lucide-react";
+
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+import {
+  ResponsiveContainer,
+  BarChart,
+  LineChart,
+  XAxis,
+  YAxis,
+  Tooltip,
+  Bar,
+  Line,
+  CartesianGrid,
+  Legend,
+} from "recharts";
+import { ChartAreaInteractive } from "@/components/owner/charts/ChartArea";
+import { ChartTooltipAdvanced } from "@/components/owner/charts/chart-tooltip-advanced";
+import { ChartBarMixed } from "@/components/owner/charts/BarChart";
+import { ChartLineDefault } from "@/components/owner/charts/chartLine";
 import TopBar from "@/components/owner/topBarOwner";
 
-const cards = [
-  { label: "Dashboard", icon: LayoutDashboard, href: "/owner/overview" },
-  { label: "HR", icon: Users, href: "/owner/hr" },
-  { label: "Inventory", icon: Package, href: "/owner/inventory" },
-  { label: "Finance", icon: DollarSign, href: "/owner/finance" },
-  { label: "Menu", icon: Utensils, href: "/owner/menu" },
-  { label: "Discounts", icon: BadgePercent, href: "/owner/discounts" },
-  { label: "Reports", icon: BarChart2, href: "/owner/reports" },
-  { label: "Orders", icon: ClipboardList, href: "/owner/orders" },
-  { label: "Settings", icon: Settings, href: "/owner/settings" },
+
+
+const topDishes = [
+  { name: "Pasta", quantity: 120 },
+  { name: "Burger", quantity: 110 },
+  { name: "Injera", quantity: 95 },
+  { name: "Pizza", quantity: 88 },
+  { name: "Shiro", quantity: 77 },
 ];
 
-export default function OwnerDashboardPage() {
-  const router = useRouter();
+const chartData = [
+  { label: "Cheese Burger", quantity: 320 },
+  { label: "Veggie Pizza", quantity: 280 },
+  { label: "Shawarma", quantity: 260 },
+  { label: "Steak", quantity: 240 },
+  { label: "Spaghetti", quantity: 210 },
+  { label: "Club Sandwich", quantity: 180 },
+]
+
+
+export default function OverviewDashboard() {
+
 
   return (
-    <div className="min-h-screen bg-neutral-50 flex flex-col">
-      {/* Sticky TopBar */}
-      <TopBar />
+    <div className=" min-h-screen bg-neutral-50">
 
-      {/* Page content */}
-      <main className="flex-1 flex flex-col items-center px-4 py-6 sm:py-10">
-        <h1 className="text-3xl sm:text-4xl font-bold text-primary mb-8 text-center">
-         
-        </h1>
+      {/* Main Content */}
+      <main className="flex-1 px-5">
+    
+        {/* Summary Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+          <Card className="bg-primary border-primary shadow-sm ">
+            <CardHeader className="flex items-center justify-between pb-2">
+              <CardTitle className="text-sm font-semibold text-white">
+                Total Revenue {"week"}
+              </CardTitle>
+              <DollarSign className="h-5 w-5 text-accent" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-accent">ETB 34,500 </div>
+              <p className="text-xs text-neutral-200">
+                Includes dine-in and delivery
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="bg-white border  shadow-sm">
+            <CardHeader className="flex items-center justify-between pb-2">
+              <CardTitle className="text-sm font-semibold text-primary">
+                Revenue Growth
+              </CardTitle>
+              <TrendingUp className="h-5 w-5 text-primary" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-xl font-semibold text-primary">+12.5%</div>
+              <p className="text-xs text-muted-foreground">Compared to last week</p>
+            </CardContent>
+          </Card>
 
-        <div className="w-full max-w-5xl grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6">
-          {cards.map(({ label, icon: Icon, href }) => (
-            <button
-              key={label}
-              onClick={() => router.push(href)}
-              className="bg-white rounded-2xl shadow-md hover:shadow-lg transition-all border border-gray-200 p-5 flex flex-col items-center text-center group cursor-pointer"
-            >
-              <div className="w-14 h-14 mb-3 rounded-full bg-primary text-accent flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
-                <Icon className="w-6 h-6" />
-              </div>
-              <span className="text-sm font-semibold text-primary">
-                {label}
-              </span>
-            </button>
-          ))}
+          <Card className="bg-white border  shadow-sm">
+            <CardHeader className="flex items-center justify-between pb-2">
+              <CardTitle className="text-sm font-semibold text-primary">
+                Peak Ordering Hour
+              </CardTitle>
+              <Clock className="h-5 w-5 text-primary" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-xl font-medium text-primary">1PM - 2PM</div>
+              <p className="text-xs text-muted-foreground">
+                Most active customer window
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-white border border-gray-200 shadow-sm">
+            <CardHeader className="flex items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium text-primary">
+                Most Ordered Dish
+              </CardTitle>
+              <Utensils className="h-5 w-5 text-primary" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-xl font-medium text-primary">Pasta</div>
+              <p className="text-xs text-muted-foreground">120 orders</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        <ChartAreaInteractive />
+
+        {/* Bar Charts */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4 mb-4">
+          <ChartTooltipAdvanced />
+          <ChartBarMixed chartData={chartData} />
         </div>
       </main>
     </div>
   );
 }
-
-// [#F0B949]

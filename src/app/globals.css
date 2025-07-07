@@ -1,15 +1,22 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
 
 @theme {
   --color-primary: #03513e;
   --color-accent: #F0B949;
   --color-dark: #0f0f0f;
   --color--light: #f8f9fa;
-  --font-poppins: var(--font-poppins)
+  --font-poppins: var(--font-poppins);
 }
-body{
+
+/* Apply font globally */
+body {
   font-family: var(--font-poppins);
 }
+
+/* Scrollbar hide utility */
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }
@@ -30,5 +37,130 @@ body{
     to {
       transform: translateY(0);
     }
+  }
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--color--light);
+  --color-foreground: var(--color-dark);
+
+  --color-card: var(--color--light);
+  --color-card-foreground: var(--color-dark);
+
+  --color-popover: var(--color--light);
+  --color-popover-foreground: var(--color-dark);
+
+  --color-primary: var(--color-primary);
+  --color-primary-foreground: var(--color--light);
+
+  --color-secondary: var(--color-accent);
+  --color-secondary-foreground: var(--color-dark);
+
+  --color-muted: #888888; /* customize as you want */
+  --color-muted-foreground: #555555;
+
+  --color-accent: var(--color-accent);
+  --color-accent-foreground: var(--color-dark);
+
+  --color-destructive: #b00020; /* red-ish, or customize */
+
+  --color-border: #ddd;
+  --color-input: #eee;
+  --color-ring: #aaa;
+
+  --color-chart-1: #ccebc5;
+  --color-chart-2: #a8ddb5;
+  --color-chart-3: #7bccc4;
+  --color-chart-4: #43a2ca;
+  --color-chart-5: #0868ac;
+
+  --color-sidebar: var(--color--light);
+  --color-sidebar-foreground: var(--color-dark);
+  --color-sidebar-primary: var(--color-primary);
+  --color-sidebar-primary-foreground: var(--color--light);
+  --color-sidebar-accent: var(--color-accent);
+  --color-sidebar-accent-foreground: var(--color-dark);
+  --color-sidebar-border: #ccc;
+  --color-sidebar-ring: #999;
+}
+
+/* Root variables */
+:root {
+  --radius: 0.625rem;
+  --color--light: #f8f9fa;
+  --color-dark: #0f0f0f;
+  --color-primary: #03513e;
+  --color-accent: #F0B949;
+  --sidebar: hsl(0 0% 98%);
+  --sidebar-foreground: hsl(240 5.3% 26.1%);
+  --sidebar-primary: hsl(240 5.9% 10%);
+  --sidebar-primary-foreground: hsl(0 0% 98%);
+  --sidebar-accent: hsl(240 4.8% 95.9%);
+  --sidebar-accent-foreground: hsl(240 5.9% 10%);
+  --sidebar-border: hsl(220 13% 91%);
+  --sidebar-ring: hsl(217.2 91.2% 59.8%);
+}
+
+/* Dark mode overrides */
+.dark {
+  --color--light: #0f0f0f;
+  --color-dark: #f8f9fa;
+  --color-primary: #7aba9a; /* a lighter green or customize */
+  --color-accent: #f0c54b; /* a lighter yellow */
+
+  /* For backgrounds and text, reverse to dark bg and light text */
+  --color-background: var(--color-dark);
+  --color-foreground: var(--color--light);
+  --color-card: #142a23;
+  --color-card-foreground: var(--color--light);
+  --color-popover: #142a23;
+  --color-popover-foreground: var(--color--light);
+  --color-sidebar: #142a23;
+  --color-sidebar-foreground: var(--color--light);
+  --color-sidebar-primary: #4a7d69;
+  --color-sidebar-primary-foreground: var(--color--light);
+  --color-sidebar-accent: #f0c54b;
+  --color-sidebar-accent-foreground: var(--color--light);
+  --color-border: #222;
+  --color-input: #333;
+  --color-ring: #555;
+  --sidebar: hsl(240 5.9% 10%);
+  --sidebar-foreground: hsl(240 4.8% 95.9%);
+  --sidebar-primary: hsl(224.3 76.3% 48%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-accent: hsl(240 3.7% 15.9%);
+  --sidebar-accent-foreground: hsl(240 4.8% 95.9%);
+  --sidebar-border: hsl(240 3.7% 15.9%);
+  --sidebar-ring: hsl(217.2 91.2% 59.8%);
+}
+
+/* Base layer overrides with your colors and outline */
+@layer base {
+  /* * {
+    @apply border border-border outline-offset-1 outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  } */
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
   }
 }

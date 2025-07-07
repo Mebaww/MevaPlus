@@ -16,7 +16,7 @@ export default function CategorySelector({ categories = [], active, onChange }) 
   const allCategories = [{ id: 0, name: "All" }, ...categories];
 
   return (
-    <section className="px-6 mt-2">
+    <section className=" mt-2">
       <div className="flex justify-between">
         <h1 className="text-xl font-semibold text-primary mb-3">Menu</h1>
         <div className="flex gap-2">

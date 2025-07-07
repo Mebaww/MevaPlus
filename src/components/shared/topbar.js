@@ -91,7 +91,7 @@ const toggleFullscreen = () => {
   if (!user) return null;
 
   return (
-    <header className="px-6 py-4 flex items-center justify-between z-20">
+    <header className="px-2 py-4 flex items-center justify-between z-20">
       <div className="flex items-center gap-5">
         <button
           onClick={toggleFullscreen}

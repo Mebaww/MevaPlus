@@ -112,7 +112,7 @@ export default function TopBar() {
   if (!user) return null;
 
   return (
-    <header className="px-8 py-4 flex items-center justify-between z-20">
+    <header className=" py-4 flex items-center justify-between z-20">
       <div className="flex items-center gap-5">
         <button
           onClick={toggleFullscreen}

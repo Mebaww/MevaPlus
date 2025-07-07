@@ -14,7 +14,7 @@ export default function Menu({ categories, allDishes }) {
   }, [activeCategory, allDishes]);
 
   return (
-    <div className="px-4">
+    <div className="px-2">
       {/* Category Selector with nice icons */}
       <CategorySelector
         categories={categories}
