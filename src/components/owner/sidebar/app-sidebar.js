@@ -1,6 +1,6 @@
-"use client"
+"use client";
 
-import { usePathname } from "next/navigation"
+import { usePathname } from "next/navigation";
 import {
   Box,
   HandPlatter,
@@ -8,7 +8,7 @@ import {
   Search,
   Settings,
   Users,
-} from "lucide-react"
+} from "lucide-react";
 
 import {
   Sidebar,
@@ -19,7 +19,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-} from "@/components/ui/sidebar"
+} from "@/components/ui/sidebar";
 
 const items = [
   { title: "Dashboard", url: "/owner", icon: LayoutDashboard },
@@ -28,10 +28,14 @@ const items = [
   { title: "Inventory", url: "#", icon: Box },
   { title: "Search", url: "#", icon: Search },
   { title: "Settings", url: "#", icon: Settings },
-]
+];
+
+function normalize(path) {
+  return path.replace(/\/+$/, "");
+}
 
 export function AppSidebar() {
-  const pathname = usePathname()
+  const pathname = usePathname();
 
   return (
     <Sidebar>
@@ -41,26 +45,39 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {items.map((item) => {
-                const isActive = pathname.startsWith(item.url)
+                const current = normalize(pathname);
+                const target = normalize(item.url);
+
+                const isActive =
+                  target !== "#" &&
+                  (current === target ||
+                    (current.startsWith(target) && target !== "/owner"));
 
                 return (
                   <SidebarMenuItem key={item.title} data-active={isActive}>
                     <SidebarMenuButton
                       asChild
-                      className={isActive ? "bg-primary/10 text-primary font-semibold" : ""}
+                      className={
+                        isActive
+                          ? "bg-primary/10 text-primary font-semibold"
+                          : ""
+                      }
                     >
-                      <a href={item.url} className="flex items-center space-x-2">
+                      <a
+                        href={item.url}
+                        className="flex items-center space-x-2"
+                      >
                         <item.icon className="h-4 w-4" />
                         <span>{item.title}</span>
                       </a>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
-                )
+                );
               })}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
     </Sidebar>
-  )
+  );
 }
