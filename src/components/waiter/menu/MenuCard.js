@@ -1,4 +1,5 @@
 import { useCartStore } from "@/lib/store/cart";
+import Image from "next/image";
 
 export const MenuCard = ({ name, addOns, image, price, isFasting, category, dishId }) => {
   const addToCart = useCartStore((s) => s.addToCart);
@@ -7,11 +8,15 @@ export const MenuCard = ({ name, addOns, image, price, isFasting, category, dish
 
   return (
     <div className="bg-white rounded-xl shadow-sm hover:shadow-md flex flex-col text-sm">
-      <img
-        src={image}
-        alt={name}
-        className="w-full h-28 sm:h-24 object-cover rounded-t-xl"
-      />
+     <div className="relative w-full h-32 sm:h-24 rounded-t-xl overflow-hidden">
+  <Image
+    src={image}
+    alt={name}
+    fill
+    className="object-cover"
+  />
+</div>
+
       <div className="px-3 py-2 flex flex-col gap-[2px] flex-grow">
         <h2 className="font-semibold text-primary text-sm">{name}</h2>
         <div className="flex justify-between">

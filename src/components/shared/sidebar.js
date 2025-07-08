@@ -34,14 +34,10 @@ export default function Sidebar({ visible = true }) {
           if (isExactMatch) {
             isActive = true;
           } else {
-            // If not an exact match, check if this nav item's path is a prefix
-            // of the current pathname (meaning the current path is a child route).
-            // Example: path='/dashboard/waiter', pathname='/dashboard/waiter/tables'
+          
             const isParentMatch = pathname.startsWith(`${path}/`);
 
-            // If it's a parent match, ensure no *other* explicit nav item
-            // is an exact match for the current pathname. This prevents
-            // both 'Menu' and 'Tables' from being active when on '/dashboard/waiter/tables'.
+            
             if (isParentMatch) {
               const hasSpecificChildMatch = navItems.some(
                 (item) => item.path !== path && pathname.startsWith(item.path) && pathname.length >= item.path.length

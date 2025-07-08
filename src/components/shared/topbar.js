@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 
 const TopBar = () => {
   const { data: session } = useSession();
@@ -49,42 +50,52 @@ const TopBar = () => {
     };
   }, []);
 
-const toggleFullscreen = () => {
-  const elem = document.documentElement;
+  const toggleFullscreen = () => {
+    const elem = document.documentElement;
 
-  const isFullscreenSupported =
-    elem.requestFullscreen || elem.webkitRequestFullscreen;
+    const isFullscreenSupported =
+      elem.requestFullscreen || elem.webkitRequestFullscreen;
 
-  if (!isFullscreenSupported) {
-    alert("Fullscreen is not supported on this device/browser.");
-    return;
-  }
-
-  const isInFullscreen =
-    document.fullscreenElement || document.webkitFullscreenElement;
-
-  if (!isInFullscreen) {
-    if (elem.requestFullscreen) {
-      elem.requestFullscreen();
-    } else if (elem.webkitRequestFullscreen) {
-      elem.webkitRequestFullscreen();
+    if (!isFullscreenSupported) {
+      alert("Fullscreen is not supported on this device/browser.");
+      return;
     }
-  } else {
-    if (document.exitFullscreen) {
-      document.exitFullscreen();
-    } else if (document.webkitExitFullscreen) {
-      document.webkitExitFullscreen();
+
+    const isInFullscreen =
+      document.fullscreenElement || document.webkitFullscreenElement;
+
+    if (!isInFullscreen) {
+      if (elem.requestFullscreen) {
+        elem.requestFullscreen();
+      } else if (elem.webkitRequestFullscreen) {
+        elem.webkitRequestFullscreen();
+      }
+    } else {
+      if (document.exitFullscreen) {
+        document.exitFullscreen();
+      } else if (document.webkitExitFullscreen) {
+        document.webkitExitFullscreen();
+      }
     }
-  }
-};
-  const time = currentTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  const date = currentTime.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  };
+  const time = currentTime.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const date = currentTime.toLocaleDateString([], {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
 
   const getUserInitials = (name) => {
     if (!name) return "N/A";
     const parts = name.split(" ").filter(Boolean);
     if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-    if (parts.length > 1) return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+    if (parts.length > 1)
+      return (
+        parts[0].charAt(0) + parts[parts.length - 1].charAt(0)
+      ).toUpperCase();
     return "N/A";
   };
 
@@ -97,19 +108,28 @@ const toggleFullscreen = () => {
           onClick={toggleFullscreen}
           className="p-3 bg-white rounded-full shadow-lg cursor-pointer lg:hidden hover:shadow-lg transition-all text-primary focus:outline-none focus:ring-2 focus:ring-primary"
         >
-          {isFullscreen ? <Minimize className="w-5 h-5" /> : <Expand className="w-5 h-5" />}
+          {isFullscreen ? (
+            <Minimize className="w-5 h-5" />
+          ) : (
+            <Expand className="w-5 h-5" />
+          )}
         </button>
 
         <div className="flex items-center gap-3">
           {user.logo && (
-            <img
-              src={user.logo}
-              alt="Business Logo"
-              className="w-10 h-10 rounded-full object-cover  border-2 border-neutral-400"
-            />
+            <div className="relative w-10 h-10 rounded-full overflow-hidden border-2 border-neutral-400">
+              <Image
+                src={user.logo}
+                alt="Business Logo"
+                fill
+                className="object-cover"
+              />
+            </div>
           )}
           <div className="text-gray-800 leading-tight">
-            <p className="font-semibold text-xl">{user.businessName || "Business"}</p>
+            <p className="font-semibold text-xl">
+              {user.businessName || "Business"}
+            </p>
             <p className="text-sm text-gray-500">
               {date} • {time}
             </p>
@@ -130,21 +150,30 @@ const toggleFullscreen = () => {
             className="flex items-center gap-2 bg-white rounded-full pl-2 pr-4 py-2 shadow-md hover:shadow-lg transition-all focus:outline-none focus:ring-2 focus:ring-primary/50 cursor-pointer"
           >
             {user.image ? (
-              <img
-                src={user.image}
-                alt="User Avatar"
-                className="w-9 h-9 rounded-full object-cover border-2 border-white shadow-sm"
-              />
+              <div className="relative w-9 h-9 rounded-full overflow-hidden border-2 border-white shadow-sm">
+                <Image
+                  src={user.image}
+                  alt="User Avatar"
+                  fill
+                  className="object-cover"
+                />
+              </div>
             ) : (
               <div className="w-8 h-8 rounded-full  flex items-center justify-center text-primary font-bold text-base border-2 border-primary shadow-sm">
                 {getUserInitials(user.name)}
               </div>
             )}
             <div className="text-sm leading-tight text-left hidden sm:block">
-              <p className="font-medium text-gray-800 line-clamp-1 max-w-[120px]">{user.name || "User"}</p>
-              <p className="text-xs text-gray-500 capitalize">{user.role || "Employee"}</p>
+              <p className="font-medium text-gray-800 line-clamp-1 max-w-[120px]">
+                {user.name || "User"}
+              </p>
+              <p className="text-xs text-gray-500 capitalize">
+                {user.role || "Employee"}
+              </p>
             </div>
-            <ChevronDown className={`w-4 h-4 text-gray-500 transition-transform duration-200 ${isProfileDropdownOpen ? "rotate-180" : ""}`} />
+            <ChevronDown
+              className={`w-4 h-4 text-gray-500 transition-transform duration-200 ${isProfileDropdownOpen ? "rotate-180" : ""}`}
+            />
           </button>
 
           {/* Dropdown content unchanged */}
@@ -163,19 +192,23 @@ const toggleFullscreen = () => {
                   </div>
                 )}
                 <div>
-                  <p className="font-semibold text-gray-800 truncate">{user.name || "User"}</p>
-                  <p className="text-xs text-gray-500 truncate">{user.email || "No Email"}</p>
+                  <p className="font-semibold text-gray-800 truncate">
+                    {user.name || "User"}
+                  </p>
+                  <p className="text-xs text-gray-500 truncate">
+                    {user.email || "No Email"}
+                  </p>
                 </div>
               </div>
-              <button
-                className="flex items-center w-full px-4 py-2 text-gray-700 hover:bg-gray-100 transition rounded-md text-sm"
-              >
+              <button className="flex items-center w-full px-4 py-2 text-gray-700 hover:bg-gray-100 transition rounded-md text-sm">
                 <UserPen className="w-4 h-4 mr-2" /> Profile
               </button>
               <button
                 className="flex items-center w-full px-4 py-2 text-gray-700 hover:bg-gray-100 transition rounded-md text-sm"
                 onClick={() => {
-                  signOut({ redirect: false }).then(() => router.push("/login"));
+                  signOut({ redirect: false }).then(() =>
+                    router.push("/login")
+                  );
                   setIsProfileDropdownOpen(false);
                 }}
               >
@@ -184,7 +217,9 @@ const toggleFullscreen = () => {
               <button
                 className="flex items-center w-full px-4 py-2 text-red-600 hover:bg-red-50 hover:text-red-700 transition rounded-md text-sm border-t border-gray-100 mt-1 pt-2"
                 onClick={() => {
-                  signOut({ redirect: false }).then(() => router.push("/login"));
+                  signOut({ redirect: false }).then(() =>
+                    router.push("/login")
+                  );
                   setIsProfileDropdownOpen(false);
                 }}
               >

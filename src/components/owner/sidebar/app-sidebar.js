@@ -23,10 +23,9 @@ import {
 
 const items = [
   { title: "Dashboard", url: "/owner", icon: LayoutDashboard },
-  { title: "Menu", url: "#", icon: HandPlatter },
+  { title: "Menu", url: "/owner/menu", icon: HandPlatter },
   { title: "Employees", url: "/owner/hr", icon: Users },
   { title: "Inventory", url: "#", icon: Box },
-  { title: "Search", url: "#", icon: Search },
   { title: "Settings", url: "#", icon: Settings },
 ];
 
