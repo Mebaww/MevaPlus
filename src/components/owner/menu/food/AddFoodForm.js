@@ -1,0 +1,157 @@
+"use client";
+
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { addFoodSchema } from "@/lib/schema/forms";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { toast } from "react-hot-toast";
+import Image from "next/image";
+import axios from "axios";
+
+export default function AddFoodForm({ onClose, categories }) {
+  const [imageFile, setImageFile] = useState(null);
+
+  const {
+    register,
+    handleSubmit,
+    watch,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(addFoodSchema),
+    defaultValues: {
+      name: "",
+      price: "",
+      description: "",
+      categoryId: "",
+      isAvailable: true,
+      isFasting: false,
+      imageUrl: "",
+    },
+  });
+
+  const imageUrl = watch("imageUrl");
+
+  const onSubmit = async (data) => {
+  try {
+  const res = await axios.post("/api/admin/menu/food/add", data);
+  toast.success("Food added successfully");
+  onClose?.();
+} catch (err) {
+
+  if (axios.isAxiosError(err) && err.response) {
+
+    const errorMessage = err.response.data?.error || "Failed to add food";
+    toast.error(errorMessage);
+    console.error("API Error:", err.response.data);
+  } else {
+    toast.error("Failed to add food");
+    console.error("Unknown Error:", err);
+  }
+}
+};
+
+  return (
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className="space-y-4 max-h-[70vh] overflow-y-auto pr-2"
+    >
+      {/* Row: Name + Price */}
+      <div className="flex flex-col sm:flex-row gap-4">
+        <div className="flex-1">
+          <label className="block text-sm font-medium">Food Name</label>
+          <Input {...register("name")} placeholder="e.g. Spaghetti" />
+          {errors.name && (
+            <p className="text-sm text-red-500">{errors.name.message}</p>
+          )}
+        </div>
+        <div className="w-full sm:w-40">
+          <label className="block text-sm font-medium">Price (Birr)</label>
+          <Input type="number" step="0.01" {...register("price")} />
+          {errors.price && (
+            <p className="text-sm text-red-500">{errors.price.message}</p>
+          )}
+        </div>
+      </div>
+
+      {/* Description */}
+      <div>
+        <label className="block text-sm font-medium">Description</label>
+        <textarea
+          {...register("description")}
+          className="w-full mt-1 p-2 border rounded-md"
+          rows={2}
+          placeholder="Short description"
+        />
+      </div>
+
+      {/* Category + Availability + Fasting */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+        {/* Category */}
+        <div className="sm:flex-1">
+          <label className="block text-sm font-medium">Category</label>
+          <select
+            {...register("categoryId")}
+            className="w-full p-2 border rounded-md mt-1"
+            defaultValue=""
+          >
+            <option value="" disabled>
+              Select category
+            </option>
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.name}
+              </option>
+            ))}
+          </select>
+          {errors.categoryId && (
+            <p className="text-sm text-red-500">{errors.categoryId.message}</p>
+          )}
+        </div>
+
+        {/* Checkboxes */}
+        <div className="flex gap-6 justify-center items-center mt-2 sm:mt-6 sm:ml-auto">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" {...register("isAvailable")} />
+            Available
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" {...register("isFasting")} />
+            Is Fasting
+          </label>
+        </div>
+      </div>
+
+      {/* Image URL */}
+      <div className="flex flex-col sm:flex-row gap-4 items-start">
+        <div className="flex-1">
+          <label className="block text-sm font-medium">Paste Image URL</label>
+          <Input {...register("imageUrl")} placeholder="https://..." />
+          {errors.imageUrl && (
+            <p className="text-sm text-red-500">{errors.imageUrl.message}</p>
+          )}
+        </div>
+      </div>
+
+      {/* Preview */}
+      {imageUrl && (
+        <div className="mt-2">
+          <Image
+            src={imageUrl}
+            alt="Preview"
+            width={128}
+            height={128}
+            className="w-32 h-32 object-cover border rounded-md"
+            onError={(e) => (e.currentTarget.style.display = "none")}
+          />
+        </div>
+      )}
+
+      {/* Submit */}
+      <div className="flex justify-end">
+        <Button type="submit">Add Food</Button>
+      </div>
+    </form>
+  );
+}

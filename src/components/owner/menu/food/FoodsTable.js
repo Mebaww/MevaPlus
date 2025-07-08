@@ -43,12 +43,12 @@ export default function FoodsTable({ foods }) {
   return (
     <div className="space-y-4">
       {selectedRows.length > 0 && (
-        <div className="flex items-center justify-between bg-primary p-3 rounded-md border">
+        <div className="flex items-center justify-between bg-primary border-primary p-3 rounded-lg border-2">
           <p className="text-sm font-medium text-white">
             {selectedRows.length} item{selectedRows.length > 1 ? "s" : ""} selected
           </p>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" className={'bg-blue-600 border-0 text-white'}>Mark Unavailable</Button>
+            <Button variant="outline" size="sm" className={'bg-blue-600 border-0 text-black'}>Mark Unavailable</Button>
             <Button variant="outline" size="sm" className={'bg-accent border-0'}>Set Discount</Button>
             <Button variant="destructive" size="sm">Delete</Button>
           </div>
@@ -56,7 +56,7 @@ export default function FoodsTable({ foods }) {
       )}
       <div className="rounded-md border overflow-auto bg-white shadow-md">
         <Table>
-          <TableHeader>
+          <TableHeader className={'bg-neutral-400'}>
             {table.getHeaderGroups().map((hg) => (
               <TableRow key={hg.id}>
                 {hg.headers.map((header) => (

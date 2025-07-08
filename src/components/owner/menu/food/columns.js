@@ -9,6 +9,7 @@ export const columns = [
     id: "select",
     header: ({ table }) => (
       <Checkbox
+      className={'bg-neutral-200'}
         checked={
           table.getIsAllPageRowsSelected()
             ? true
@@ -22,6 +23,7 @@ export const columns = [
     ),
     cell: ({ row }) => (
       <Checkbox
+      className={'bg-neutral-200 shadow-none'}
         checked={row.getIsSelected()}
         onCheckedChange={(value) => row.toggleSelected(!!value)}
         aria-label="Select row"

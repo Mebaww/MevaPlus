@@ -51,16 +51,12 @@ const chartData = [
 
 
 export default function OverviewDashboard() {
-
-
   return (
     <div className=" min-h-screen bg-neutral-50">
-
       {/* Main Content */}
-      <main className="flex-1 px-5">
-    
+      <main className="flex-1 px-4 md:px-3 lg:px-5">
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 md:gap-2  gap-2 mb-4">
           <Card className="bg-primary border-primary shadow-sm ">
             <CardHeader className="flex items-center justify-between pb-2">
               <CardTitle className="text-sm font-semibold text-white">
@@ -120,7 +116,7 @@ export default function OverviewDashboard() {
         <ChartAreaInteractive />
 
         {/* Bar Charts */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4 mb-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 mt-4 pb-10">
           <ChartTooltipAdvanced />
           <ChartBarMixed chartData={chartData} />
         </div>

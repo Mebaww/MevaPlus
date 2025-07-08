@@ -38,7 +38,7 @@ const OngoingOrders = ({ orders }) => {
     return () => clearInterval(interval);
   }, []);
 
-  // ✅ If no ongoing orders, hide the component entirely
+
   if (!orders || orders.length === 0) return null;
 
   return (

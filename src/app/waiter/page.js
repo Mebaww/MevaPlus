@@ -14,7 +14,9 @@ export default async function POSDashboard() {
    redirect("/login")
   }
   const getAllDishes = await prisma.dish.findMany({
+   
     include: {
+     
       category: true,
       addOns: true,
     },

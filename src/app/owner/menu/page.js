@@ -1,5 +1,5 @@
 import prisma from "@/lib/prisma";
-import MenuClient from "@/components/owner/menu/MenuClient";
+import MenuClient from "@/components/owner/menu/food/MenuClient";
 
 export default async function MenuPage() {
   const categories = await prisma.category.findMany();
@@ -8,7 +8,7 @@ export default async function MenuPage() {
   });
 
   return (
-    <div className="p-6">
+    <div className="px-4">
       
       <MenuClient categories={categories} foods={foods} />
     </div>

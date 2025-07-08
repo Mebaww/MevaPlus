@@ -67,7 +67,7 @@ export const authOptions = {
         token.email = user.email;
         token.role = user.role;
         token.businessId = user.businessId;
-        token.businessName = user.businessName; // ✅ include in JWT
+        token.businessName = user.businessName; //  include in JWT
         token.logo = user.logo;
       }
       return token;
@@ -79,7 +79,7 @@ export const authOptions = {
         session.user.email = token.email;
         session.user.role = token.role;
         session.user.businessId = token.businessId;
-        session.user.businessName = token.businessName; // ✅ add to session
+        session.user.businessName = token.businessName; //  add to session
         session.user.logo = token.logo;
       }
       return session;

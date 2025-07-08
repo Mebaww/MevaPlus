@@ -20,14 +20,15 @@ enum OrderType {
 }
 
 enum OrderStatus {
-  pending      // Initial state, waiting on cashier
-  confirmed    // Accepted by cashier, sent to kitchen
-  preparing    // Kitchen is working on it
-  ready        // Done, ready to serve
-  on_dine      // Waiter has served it
-  completed    // Fully done, table free
-  cancelled    // Cancelled at any stage
+  pending // Initial state, waiting on cashier
+  confirmed // Accepted by cashier, sent to kitchen
+  preparing // Kitchen is working on it
+  ready // Done, ready to serve
+  on_dine // Waiter has served it
+  completed // Fully done, table free
+  cancelled // Cancelled at any stage
 }
+
 enum TableStatus {
   available
   reserved
@@ -56,54 +57,55 @@ model Business {
   phone2        String?
   logo          String?
   address       String?
-  ownerId Int  @unique
-  owner   User @relation("Owner", fields: [ownerId], references: [id])
+  ownerId       Int     @unique
+  owner         User    @relation("Owner", fields: [ownerId], references: [id])
 
-  users  User[]  @relation("Employees")
-  tables Table[]
-  orders Order[]
+  users   User[]   @relation("Employees")
+  tables  Table[]
+  orders  Order[]
   invites Invite[]
 }
+
 model Invite {
-  id          Int      @id @default(autoincrement())
-  email       String   @unique
-  role        Role
-  businessId  Int
-  createdAt   DateTime @default(now())
-  accepted    Boolean  @default(false)
-  expiresAt   DateTime
-  business    Business @relation(fields: [businessId], references: [id])
+  id         Int      @id @default(autoincrement())
+  email      String   @unique
+  role       Role
+  businessId Int
+  createdAt  DateTime @default(now())
+  accepted   Boolean  @default(false)
+  expiresAt  DateTime
+  business   Business @relation(fields: [businessId], references: [id])
 }
 
-
 model Table {
-  id         Int      @id @default(autoincrement())
+  id         Int         @id @default(autoincrement())
   name       String
   seats      Int
   shape      String? // e.g., "round", "square"
   status     TableStatus @default(available)
   orderId    Int? // Nullable if the table is not currently assigned to an order
   businessId Int
-  business   Business @relation(fields: [businessId], references: [id])
+  business   Business    @relation(fields: [businessId], references: [id])
 
   orders Order[]
 }
 
 model Order {
-  id          Int         @id @default(autoincrement())
-  createdAt   DateTime    @default(now())
-  status      OrderStatus @default(on_dine)
-  type        OrderType
-  guests      Int
-  userId      Int
-  user        User        @relation(fields: [userId], references: [id])
-  tableId     Int?
-  table       Table?      @relation(fields: [tableId], references: [id])
-  businessId  Int
-  business    Business    @relation(fields: [businessId], references: [id])
-  total       Float
-  items       OrderItem[] // relation to items
+  id         Int         @id @default(autoincrement())
+  createdAt  DateTime    @default(now())
+  status     OrderStatus @default(on_dine)
+  type       OrderType
+  guests     Int
+  userId     Int
+  user       User        @relation(fields: [userId], references: [id])
+  tableId    Int?
+  table      Table?      @relation(fields: [tableId], references: [id])
+  businessId Int
+  business   Business    @relation(fields: [businessId], references: [id])
+  total      Float
+  items      OrderItem[] // relation to items
 }
+
 model Dish {
   id          Int         @id @default(autoincrement())
   name        String
@@ -111,6 +113,7 @@ model Dish {
   image       String
   price       Float
   isFasting   Boolean     @default(false)
+  available   Boolean     @default(true)
   categoryId  Int?
   category    Category?   @relation(fields: [categoryId], references: [id])
   addOns      AddOn[]
@@ -144,5 +147,3 @@ model AddOn {
   dishId Int
   dish   Dish   @relation(fields: [dishId], references: [id])
 }
-
-
