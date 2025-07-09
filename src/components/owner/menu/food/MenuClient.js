@@ -33,7 +33,7 @@ export default function MenuClient({ categories, foods }) {
           className="flex-grow max-w-full sm:max-w-sm bg-white"
         />
         <div className="flex gap-2">
-         
+
           <Button onClick={() => setAddDialogOpen(true)} className="whitespace-nowrap cursor-pointer">
             Add Food
           </Button>

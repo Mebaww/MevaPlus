@@ -56,7 +56,7 @@ export default function FoodsTable({ foods }) {
       )}
       <div className="rounded-md border overflow-auto bg-white shadow-md">
         <Table>
-          <TableHeader className={'bg-neutral-400'}>
+          <TableHeader className={'bg-accent'}>
             {table.getHeaderGroups().map((hg) => (
               <TableRow key={hg.id}>
                 {hg.headers.map((header) => (
@@ -69,7 +69,7 @@ export default function FoodsTable({ foods }) {
           </TableHeader>
           <TableBody>
             {table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id} className="hover:bg-gray-50">
+              <TableRow key={row.id} className="hover:bg-gray-100">
                 {row.getVisibleCells().map((cell) => (
                   <TableCell key={cell.id} style={{ width: cell.column.getSize() }}>
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}

@@ -7,11 +7,11 @@ import {
   HandPlatter,
   LayoutDashboard,
   Settings,
-  Tags,
+  Table2,
+  TagsIcon,
   Users,
   Utensils,
 } from "lucide-react";
-import { cn } from "@/lib/utils"; // 👈 Import the cn utility
 
 import {
   Sidebar,
@@ -32,6 +32,11 @@ import {
   CollapsibleContent,
 } from "@/components/ui/collapsible";
 
+import { useMounted } from "@/hooks/use-mounted";
+import { cn } from "@/lib/utils";
+import React from "react";
+import Link from "next/link";
+
 // Helper function to handle trailing slashes
 function normalize(path) {
   return path.replace(/\/+$/, "");
@@ -39,20 +44,29 @@ function normalize(path) {
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const mounted = useMounted();
 
-  // This function now correctly checks for an exact match for the dashboard
-  // and partial matches for parent routes like /owner/menu.
   const isActive = (path) => {
+    if (!mounted) return false;
     const normalizedPathname = normalize(pathname);
     const normalizedPath = normalize(path);
+
     if (normalizedPath === "/owner") {
       return normalizedPathname === normalizedPath;
     }
     return normalizedPathname.startsWith(normalizedPath);
   };
 
+  const [isMenuOpen, setIsMenuOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    if (mounted) {
+      setIsMenuOpen(isActive("/owner/menu"));
+    }
+  }, [mounted, pathname]);
+
   return (
-    <Sidebar className={'w-[10rem]'}>
+    <Sidebar className={"w-[10rem]"}>
       <SidebarHeader className="mx-4 text-xl font-bold">Cafe</SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
@@ -61,58 +75,81 @@ export function AppSidebar() {
               {/* Dashboard */}
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
-                  <a
+                  <Link
                     href="/owner"
                     className={cn(
                       "flex w-full items-center gap-2",
-                      isActive("/owner") && "bg-accent text-accent-foreground" // 🎨 Active Style
+                      "hover:bg-[#7aba9a] hover:text-white",
+                      mounted && isActive("/owner") && "bg-[#7aba9a] text-white"
                     )}
                   >
                     <LayoutDashboard className="h-4 w-4" />
                     Dashboard
-                  </a>
+                  </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
 
-              {/* --- Menu Section with Collapsible --- */}
-              <Collapsible defaultOpen={isActive("/owner/menu")} className={'w-[9.2rem]'}>
-                <SidebarMenuItem className={'w-full'}>
+              {/* Menu Section with Collapsible */}
+              <Collapsible open={isMenuOpen} onOpenChange={setIsMenuOpen} className={"w-full"}>
+                <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
-                    {/* Add group class for icon rotation */}
-                    <SidebarMenuButton className="group flex w-full items-center justify-between gap-1">
+                    <SidebarMenuButton
+                      className={cn(
+                        "group flex w-full items-center justify-between gap-1",
+                        "hover:bg-[#7aba9a] hover:text-white",
+                        mounted && isActive("/owner/menu") && "bg-[#7aba9a] text-white"
+                      )}
+                    >
                       <div className="flex items-center gap-2">
                         <HandPlatter className="h-4 w-4" />
                         <span>Menu</span>
                       </div>
-                      {/* 👇 Arrow Icon */}
                       <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
                     </SidebarMenuButton>
                   </CollapsibleTrigger>
                   <CollapsibleContent>
                     <SidebarMenuSub>
-                      <SidebarMenuSubItem className={"my-1 "}>
-                        <a
+                      <SidebarMenuSubItem className={"my-1"}>
+                        <Link
                           href="/owner/menu"
                           className={cn(
-                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5 hover:bg-accent",
-                            isActive("/owner/menu") && !isActive("/owner/menu/categories") && "bg-accent text-accent-foreground" // 🎨 Active Style
+                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
+                            "hover:bg-[#7aba9a] hover:text-white",
+                            mounted &&
+                              isActive("/owner/menu") &&
+                              pathname === "/owner/menu" &&
+                              "bg-[#7aba9a] text-white"
                           )}
                         >
                           <Utensils className="h-4 w-4" />
                           Foods
-                        </a>
+                        </Link>
                       </SidebarMenuSubItem>
                       <SidebarMenuSubItem>
-                        <a
+                        <Link
                           href="/owner/menu/categories"
                           className={cn(
-                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5 hover:bg-accent",
-                            isActive("/owner/menu/categories") && "bg-accent text-accent-foreground" // 🎨 Active Style
+                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
+                            "hover:bg-[#7aba9a] hover:text-white",
+                            mounted && isActive("/owner/menu/categories") && "bg-[#7aba9a] text-white"
                           )}
                         >
-                          <Tags className="h-4 w-4" />
-                          Categories
-                        </a>
+                          <TagsIcon className="w-4 h-4" />
+                          Category
+                        </Link>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <Link
+                          href="/owner/menu/tables"
+                          className={cn(
+                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
+                            "hover:bg-[#7aba9a] hover:text-white",
+                            mounted && isActive("/owner/menu/tables") && "bg-[#7aba9a] text-white"
+                          )}
+                        >
+                          <Table2 className="h-4 w-4" />
+                          Tables
+                        </Link>
                       </SidebarMenuSubItem>
                     </SidebarMenuSub>
                   </CollapsibleContent>
@@ -122,48 +159,51 @@ export function AppSidebar() {
               {/* Employees */}
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
-                  <a
+                  <Link
                     href="/owner/hr"
                     className={cn(
                       "flex w-full items-center gap-2",
-                      isActive("/owner/hr") && "bg-accent text-accent-foreground" // 🎨 Active Style
+                      "hover:bg-[#7aba9a] hover:text-white",
+                      mounted && isActive("/owner/hr") && "bg-[#7aba9a] text-white"
                     )}
                   >
                     <Users className="h-4 w-4" />
                     Employees
-                  </a>
+                  </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
 
               {/* Inventory */}
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
-                  <a
+                  <Link
                     href="/owner/inventory"
                     className={cn(
                       "flex w-full items-center gap-2",
-                      isActive("/owner/inventory") && "bg-accent text-accent-foreground" // 🎨 Active Style
+                      "hover:bg-[#7aba9a] hover:text-white",
+                      mounted && isActive("/owner/inventory") && "bg-[#7aba9a] text-white"
                     )}
                   >
                     <Box className="h-4 w-4" />
                     Inventory
-                  </a>
+                  </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
 
               {/* Settings */}
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
-                  <a
+                  <Link
                     href="/owner/settings"
                     className={cn(
                       "flex w-full items-center gap-2",
-                      isActive("/owner/settings") && "bg-accent text-accent-foreground" // 🎨 Active Style
+                      "hover:bg-[#7aba9a] hover:text-white",
+                      mounted && isActive("/owner/settings") && "bg-[#7aba9a] text-white"
                     )}
                   >
                     <Settings className="h-4 w-4" />
                     Settings
-                  </a>
+                  </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
