@@ -1,8 +1,8 @@
 "use client"
 import { Button } from "@/components/ui/button";
-import AddFoodDialog from "./AddFoodDialog";
+import AddFoodDialog from "./crud/AddFoodDialog";
 import CategoryTabs from "../CategoryTabs";
-import CreateCategoryDialog from "../categories/CreateCategoryDialog";
+import CreateCategoryDialog from "../categories/crud/CreateCategoryDialog";
 import FoodsTable from "./FoodsTable";
 import { Input } from "@/components/ui/input";
 import { useMemo, useState } from "react";
@@ -49,7 +49,7 @@ export default function MenuClient({ categories, foods }) {
         />
       </div>
 
-      <FoodsTable foods={filteredFoods} />
+      <FoodsTable foods={filteredFoods} categories={categories} />
 
       <AddFoodDialog
         open={addDialogOpen}

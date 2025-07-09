@@ -79,8 +79,8 @@ export function AppSidebar() {
                     href="/owner"
                     className={cn(
                       "flex w-full items-center gap-2",
-                      "hover:bg-[#7aba9a] hover:text-white",
-                      mounted && isActive("/owner") && "bg-[#7aba9a] text-white"
+                      "hover:bg-[#7aba9a] hover:text-black",
+                      mounted && isActive("/owner") && "bg-[#7aba9a] text-black"
                     )}
                   >
                     <LayoutDashboard className="h-4 w-4" />
@@ -96,8 +96,8 @@ export function AppSidebar() {
                     <SidebarMenuButton
                       className={cn(
                         "group flex w-full items-center justify-between gap-1",
-                        "hover:bg-[#7aba9a] hover:text-white",
-                        mounted && isActive("/owner/menu") && "bg-[#7aba9a] text-white"
+                        "hover:bg-[#7aba9a] hover:text-black",
+                        mounted && isActive("/owner/menu") && "bg-[#7aba9a] text-black"
                       )}
                     >
                       <div className="flex items-center gap-2">
@@ -114,14 +114,14 @@ export function AppSidebar() {
                           href="/owner/menu"
                           className={cn(
                             "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
-                            "hover:bg-[#7aba9a] hover:text-white",
+                            "hover:bg-[#7aba9a] hover:text-black",
                             mounted &&
                               isActive("/owner/menu") &&
                               pathname === "/owner/menu" &&
-                              "bg-[#7aba9a] text-white"
+                              "bg-[#7aba9a] text-black"
                           )}
                         >
-                          <Utensils className="h-4 w-4" />
+                         
                           Foods
                         </Link>
                       </SidebarMenuSubItem>
@@ -130,11 +130,11 @@ export function AppSidebar() {
                           href="/owner/menu/categories"
                           className={cn(
                             "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
-                            "hover:bg-[#7aba9a] hover:text-white",
-                            mounted && isActive("/owner/menu/categories") && "bg-[#7aba9a] text-white"
+                            "hover:bg-[#7aba9a] hover:text-black",
+                            mounted && isActive("/owner/menu/categories") && "bg-[#7aba9a] text-black"
                           )}
                         >
-                          <TagsIcon className="w-4 h-4" />
+                        
                           Category
                         </Link>
                       </SidebarMenuSubItem>
@@ -143,11 +143,11 @@ export function AppSidebar() {
                           href="/owner/menu/tables"
                           className={cn(
                             "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
-                            "hover:bg-[#7aba9a] hover:text-white",
-                            mounted && isActive("/owner/menu/tables") && "bg-[#7aba9a] text-white"
+                            "hover:bg-[#7aba9a] hover:text-black",
+                            mounted && isActive("/owner/menu/tables") && "bg-[#7aba9a] text-black"
                           )}
                         >
-                          <Table2 className="h-4 w-4" />
+                       
                           Tables
                         </Link>
                       </SidebarMenuSubItem>
@@ -163,8 +163,8 @@ export function AppSidebar() {
                     href="/owner/hr"
                     className={cn(
                       "flex w-full items-center gap-2",
-                      "hover:bg-[#7aba9a] hover:text-white",
-                      mounted && isActive("/owner/hr") && "bg-[#7aba9a] text-white"
+                      "hover:bg-[#7aba9a] hover:text-black",
+                      mounted && isActive("/owner/hr") && "bg-[#7aba9a] text-black"
                     )}
                   >
                     <Users className="h-4 w-4" />
@@ -180,8 +180,8 @@ export function AppSidebar() {
                     href="/owner/inventory"
                     className={cn(
                       "flex w-full items-center gap-2",
-                      "hover:bg-[#7aba9a] hover:text-white",
-                      mounted && isActive("/owner/inventory") && "bg-[#7aba9a] text-white"
+                      "hover:bg-[#7aba9a] hover:text-black",
+                      mounted && isActive("/owner/inventory") && "bg-[#7aba9a] text-black"
                     )}
                   >
                     <Box className="h-4 w-4" />
@@ -197,8 +197,8 @@ export function AppSidebar() {
                     href="/owner/settings"
                     className={cn(
                       "flex w-full items-center gap-2",
-                      "hover:bg-[#7aba9a] hover:text-white",
-                      mounted && isActive("/owner/settings") && "bg-[#7aba9a] text-white"
+                      "hover:bg-[#7aba9a] hover:text-black",
+                      mounted && isActive("/owner/settings") && "bg-[#7aba9a] text-black"
                     )}
                   >
                     <Settings className="h-4 w-4" />

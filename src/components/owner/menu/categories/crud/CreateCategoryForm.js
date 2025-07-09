@@ -8,9 +8,11 @@ import { toast } from "react-hot-toast";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { addCategorySchema } from "@/lib/schema/forms";
+import { useRouter } from "next/navigation";
 
 
 export default function CreateCategoryForm({ onClose }) {
+  const router = useRouter()
   const {
     register,
     handleSubmit,
@@ -25,10 +27,10 @@ export default function CreateCategoryForm({ onClose }) {
 
   const onSubmit = async (data) => {
     try {
-      const res = await axios.post("/api/admin/menu/category/add", data);
+      const res = await axios.post("/api/admin/menu/category/[id]", data);
       toast.success(`Category "${res.data.category.name}" created`);
       reset();
-      onClose?.();
+      onClose?.(router.refresh());
     } catch (err) {
       console.error(err);
       toast.error(err?.response?.data?.error || "Failed to create category");

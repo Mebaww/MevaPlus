@@ -1,16 +1,7 @@
 "use client";
 
-import {
-  useReactTable,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-  getExpandedRowModel,
-  flexRender,
-} from "@tanstack/react-table";
 import { useState } from "react";
-
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -19,37 +10,43 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { EditCategoryDialog } from "./crud/EditCategory";
+import { DeleteCategoryDialog } from "./crud/DeleteCategory";
+import toast from "react-hot-toast";
 
-import { Button } from "@/components/ui/button";
-import {columns} from './column'
 export default function CategoriesTable({ categories }) {
-  const [rowSelection, setRowSelection] = useState({});
+  const [selected, setSelected] = useState([]);
 
-  const table = useReactTable({
-    data: categories,
-    columns,
-    state: { rowSelection },
-    onRowSelectionChange: setRowSelection,
-    enableRowSelection: true,
-    getRowId: (row) => row.id.toString(),
-    getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    getExpandedRowModel: getExpandedRowModel(),
-    getSubRows: (row) => row.subRows,
-  });
+  const isSelected = (id) => selected.includes(id);
 
-  const selectedRows = table.getSelectedRowModel().rows;
+  const toggleSelect = (id) => {
+    setSelected((prev) =>
+      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    if (selected.length === categories.length) {
+      setSelected([]);
+    } else {
+      setSelected(categories.map((cat) => cat.id));
+    }
+  };
+
   return (
     <div className="space-y-4 px-8 mt-6">
-      {selectedRows.length > 0 && (
+      {selected.length > 0 && (
         <div className="flex items-center justify-between bg-primary border-primary p-3 rounded-lg border-2">
           <p className="text-sm font-medium text-white">
-            {selectedRows.length} category{selectedRows.length > 1 ? "ies" : ""} selected
+            {selected.length} categor{selected.length > 1 ? "ies" : "y"}{" "}
+            selected
           </p>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" className="bg-blue-600 border-0 text-white">
+            <Button
+              variant="outline"
+              size="sm"
+              className="bg-blue-600 border-0 text-white"
+            >
               Archive
             </Button>
             <Button variant="destructive" size="sm">
@@ -58,27 +55,61 @@ export default function CategoriesTable({ categories }) {
           </div>
         </div>
       )}
-      <div className="rounded-md border flex justify-center w-full overflow-auto bg-white shadow-md">
+
+      <div className="rounded-md border w-2xl mx-auto justify-center flex items-center bg-white shadow-md">
         <Table>
-          <TableHeader className="bg-neutral-400">
-            {table.getHeaderGroups().map((hg) => (
-              <TableRow key={hg.id}>
-                {hg.headers.map((header) => (
-                  <TableHead key={header.id} style={{ width: header.column.getSize() }}>
-                    {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
+          <TableHeader className="bg-neutral-300">
+            <TableRow>
+              <TableHead>
+                <input
+                  type="checkbox"
+                  onChange={toggleSelectAll}
+                  checked={selected.length === categories.length}
+                  ref={(el) => {
+                    if (el)
+                      el.indeterminate =
+                        selected.length > 0 &&
+                        selected.length < categories.length;
+                  }}
+                />
+              </TableHead>
+              <TableHead>Name</TableHead>
+
+              <TableHead>Actions</TableHead>
+            </TableRow>
           </TableHeader>
           <TableBody>
-            {table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id} className="hover:bg-gray-50">
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id} style={{ width: cell.column.getSize() }}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </TableCell>
-                ))}
+            {categories.map((cat) => (
+              <TableRow
+                key={cat.id}
+                className={`hover:bg-gray-50 ${isSelected(cat.id) ? "bg-gray-100" : ""}`}
+              >
+                <TableCell>
+                  <input
+                    type="checkbox"
+                    checked={isSelected(cat.id)}
+                    onChange={() => toggleSelect(cat.id)}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                </TableCell>
+                <TableCell>{cat.name}</TableCell>
+
+                <TableCell>
+                  <div className="flex gap-2">
+                    <EditCategoryDialog
+                      category={cat}
+                      onUpdate={() => {
+                     
+                      }}
+                    />
+                    <DeleteCategoryDialog
+                      categoryId={cat.id}
+                      onDelete={() => {
+                     
+                      }}
+                    />
+                  </div>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

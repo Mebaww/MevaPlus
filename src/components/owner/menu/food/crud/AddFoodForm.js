@@ -9,10 +9,11 @@ import { Button } from "@/components/ui/button";
 import { toast } from "react-hot-toast";
 import Image from "next/image";
 import axios from "axios";
+import { useRouter } from "next/navigation";
 
 export default function AddFoodForm({ onClose, categories }) {
   const [imageFile, setImageFile] = useState(null);
-
+  const router = useRouter()
   const {
     register,
     handleSubmit,
@@ -35,13 +36,13 @@ export default function AddFoodForm({ onClose, categories }) {
 
   const onSubmit = async (data) => {
   try {
-  const res = await axios.post("/api/admin/menu/food/add", data);
+  const res = await axios.post("/api/admin/menu/food/[id]", data);
   toast.success("Food added successfully");
   onClose?.();
+  router.refresh()
 } catch (err) {
 
   if (axios.isAxiosError(err) && err.response) {
-
     const errorMessage = err.response.data?.error || "Failed to add food";
     toast.error(errorMessage);
     console.error("API Error:", err.response.data);

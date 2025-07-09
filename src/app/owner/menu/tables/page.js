@@ -1,9 +1,20 @@
 import React from 'react'
+import prisma from '@/lib/prisma'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/authOptions'
+import AdminTableGrid from '@/components/owner/tables/AdminTableGrid';
 
-const Tables = () => {
-  return (
-    <div>Tables</div>
-  )
-}
+const Tables = async () => {
+  const session = await getServerSession(authOptions)
+  const getTables = await prisma.table.findMany({
+    where: {businessId: session.user.businessId}
+  })
+ return (
+   <div>
+    <AdminTableGrid tables={getTables}  />
+   </div>
+  );
+};
+
 
 export default Tables

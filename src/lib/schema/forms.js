@@ -14,3 +14,16 @@ export const addFoodSchema = z.object({
 export const addCategorySchema = z.object({
     name: z.string().min(2, "Category name is required")
 })
+export const updateFoodSchema = z.object({
+  name: z.string().min(2, "Name is required").optional(), 
+  price: z.coerce.number().min(0.01, "Price must be greater than 0").optional(),
+  description: z.string().optional(), 
+  categoryId: z.number().min(1, "Category is required").optional(), 
+  isAvailable: z.boolean().optional(),
+  isFasting: z.boolean().optional(), 
+  imageUrl: z.string().url("Must be a valid image url").optional(),
+});
+
+export const updateCategorySchema = z.object({
+  name: z.string().min(2, "Category name is required").optional(),
+});

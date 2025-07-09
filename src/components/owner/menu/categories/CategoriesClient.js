@@ -1,7 +1,7 @@
 "use client";
 import { Button } from "@/components/ui/button";
 import React, { useState } from "react";
-import CreateCategoryDialog from "./CreateCategoryDialog";
+import CreateCategoryDialog from "./crud/CreateCategoryDialog";
 import CategoriesTable from "./CategoriesTable";
 
 const CategoriesClient = ({ getCategories }) => {
