@@ -1,4 +1,4 @@
-// app/components/MobileCart.jsx
+
 "use client";
 
 import { useState } from "react";
@@ -13,7 +13,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
-// Removed: import { useSpring, animated } from "@react-spring/web";
+
 import Modal from "../shared/Cart/Modal";
 import { useRouter, usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -52,10 +52,6 @@ export default function MobileCart() {
     return sum + (item.price * item.quantity) + addOnsTotal;
   }, 0);
 
-  // Removed: useSpring definition
-  // const slideUp = useSpring({
-  //   transform: expanded ? `translateY(0%)` : `translateY(100%)`,
-  // });
 
   const toggleAddOnExpand = (itemName) => {
     setExpandedAddOns((prev) => ({ ...prev, [itemName]: !prev[itemName] }));
@@ -73,7 +69,7 @@ export default function MobileCart() {
     }
 
     if (!isDelivery && !selectedTable) {
-      router.push("/tables");
+      router.push("/waiter/tables");
       return;
     }
 
@@ -111,7 +107,7 @@ export default function MobileCart() {
       if (data.success) {
         console.log("Order created successfully:", data);
         clearCart();
-        router.push("/");
+        router.push("/waiter");
       } else {
         console.error("Axios Error: API reported failure:", data.error);
       }

@@ -20,6 +20,8 @@ import {
 export const description = "A mixed bar chart"
 
 export function ChartBarMixed({ chartData }) {
+
+
   // Optional fallback to avoid undefined crash
   const data = chartData || []
 
@@ -27,7 +29,7 @@ export function ChartBarMixed({ chartData }) {
     <Card className="bg-white dark:bg-card">
       <CardHeader className={'flex justify-between w-full'}>
         <CardTitle>Popular Dishes</CardTitle>
-        <CardDescription>Top-selling items (last 6 months)</CardDescription>
+        <CardDescription>Top-selling items (last 1 months)</CardDescription>
       </CardHeader>
 
       <CardContent className={'px-3'}>
@@ -36,7 +38,7 @@ export function ChartBarMixed({ chartData }) {
             data={data}
             layout="vertical"
             
-            margin={{ left: 0 }}
+            margin={{ left: 20 }}
             height={400}
           >
             <YAxis
@@ -55,7 +57,7 @@ export function ChartBarMixed({ chartData }) {
               {data.map((entry, index) => (
                 <Cell
                   key={`cell-${index}`}
-                  fill="var(--color-primary)" // same color for all
+                  fill="var(--color-primary)" 
                 />
               ))}
             </Bar>

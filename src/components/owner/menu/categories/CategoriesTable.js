@@ -34,12 +34,11 @@ export default function CategoriesTable({ categories }) {
   };
 
   return (
-    <div className="space-y-4 px-8 mt-6">
+    <div className="space-y-4 px-4 sm:px-6 md:px-8 mt-6">
       {selected.length > 0 && (
-        <div className="flex items-center justify-between bg-primary border-primary p-3 rounded-lg border-2">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 bg-primary border-primary p-3 rounded-lg border-2">
           <p className="text-sm font-medium text-white">
-            {selected.length} categor{selected.length > 1 ? "ies" : "y"}{" "}
-            selected
+            {selected.length} categor{selected.length > 1 ? "ies" : "y"} selected
           </p>
           <div className="flex gap-2">
             <Button
@@ -56,11 +55,11 @@ export default function CategoriesTable({ categories }) {
         </div>
       )}
 
-      <div className="rounded-md border w-2xl mx-auto justify-center flex items-center bg-white shadow-md">
-        <Table>
+      <div className="overflow-x-auto rounded-md border bg-white shadow-md">
+        <Table className="min-w-[500px]">
           <TableHeader className="bg-neutral-300">
             <TableRow>
-              <TableHead>
+              <TableHead className="w-10">
                 <input
                   type="checkbox"
                   onChange={toggleSelectAll}
@@ -74,15 +73,16 @@ export default function CategoriesTable({ categories }) {
                 />
               </TableHead>
               <TableHead>Name</TableHead>
-
-              <TableHead>Actions</TableHead>
+              <TableHead className="w-40">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {categories.map((cat) => (
               <TableRow
                 key={cat.id}
-                className={`hover:bg-gray-50 ${isSelected(cat.id) ? "bg-gray-100" : ""}`}
+                className={`hover:bg-gray-50 ${
+                  isSelected(cat.id) ? "bg-gray-100" : ""
+                }`}
               >
                 <TableCell>
                   <input
@@ -93,21 +93,10 @@ export default function CategoriesTable({ categories }) {
                   />
                 </TableCell>
                 <TableCell>{cat.name}</TableCell>
-
                 <TableCell>
                   <div className="flex gap-2">
-                    <EditCategoryDialog
-                      category={cat}
-                      onUpdate={() => {
-                     
-                      }}
-                    />
-                    <DeleteCategoryDialog
-                      categoryId={cat.id}
-                      onDelete={() => {
-                     
-                      }}
-                    />
+                    <EditCategoryDialog category={cat} onUpdate={() => {}} />
+                    <DeleteCategoryDialog categoryId={cat.id} onDelete={() => {}} />
                   </div>
                 </TableCell>
               </TableRow>

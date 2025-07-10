@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { Area, AreaChart, CartesianGrid, XAxis } from "recharts";
-
 import {
   Card,
   CardContent,
@@ -11,7 +10,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
-  ChartConfig,
   ChartContainer,
   ChartLegend,
   ChartLegendContent,
@@ -26,198 +24,142 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-export const description = "An interactive area chart";
-
+// Mock data
 const chartData = [
-  { date: "2024-04-01", desktop: 222, mobile: 150 },
-  { date: "2024-04-02", desktop: 97, mobile: 180 },
-  { date: "2024-04-03", desktop: 167, mobile: 120 },
-  { date: "2024-04-04", desktop: 242, mobile: 260 },
-  { date: "2024-04-05", desktop: 373, mobile: 290 },
-  { date: "2024-04-06", desktop: 301, mobile: 340 },
-  { date: "2024-04-07", desktop: 245, mobile: 180 },
-  { date: "2024-04-08", desktop: 409, mobile: 320 },
-  { date: "2024-04-09", desktop: 59, mobile: 110 },
-  { date: "2024-04-10", desktop: 261, mobile: 190 },
-  { date: "2024-04-11", desktop: 327, mobile: 350 },
-  { date: "2024-04-12", desktop: 292, mobile: 210 },
-  { date: "2024-04-13", desktop: 342, mobile: 380 },
-  { date: "2024-04-14", desktop: 137, mobile: 220 },
-  { date: "2024-04-15", desktop: 120, mobile: 170 },
-  { date: "2024-04-16", desktop: 138, mobile: 190 },
-  { date: "2024-04-17", desktop: 446, mobile: 360 },
-  { date: "2024-04-18", desktop: 364, mobile: 410 },
-  { date: "2024-04-19", desktop: 243, mobile: 180 },
-  { date: "2024-04-20", desktop: 89, mobile: 150 },
-  { date: "2024-04-21", desktop: 137, mobile: 200 },
-  { date: "2024-04-22", desktop: 224, mobile: 170 },
-  { date: "2024-04-23", desktop: 138, mobile: 230 },
-  { date: "2024-04-24", desktop: 387, mobile: 290 },
-  { date: "2024-04-25", desktop: 215, mobile: 250 },
-  { date: "2024-04-26", desktop: 75, mobile: 130 },
-  { date: "2024-04-27", desktop: 383, mobile: 420 },
-  { date: "2024-04-28", desktop: 122, mobile: 180 },
-  { date: "2024-04-29", desktop: 315, mobile: 240 },
-  { date: "2024-04-30", desktop: 454, mobile: 380 },
-  { date: "2024-05-01", desktop: 165, mobile: 220 },
-  { date: "2024-05-02", desktop: 293, mobile: 310 },
-  { date: "2024-05-03", desktop: 247, mobile: 190 },
-  { date: "2024-05-04", desktop: 385, mobile: 420 },
-  { date: "2024-05-05", desktop: 481, mobile: 390 },
-  { date: "2024-05-06", desktop: 498, mobile: 520 },
-  { date: "2024-05-07", desktop: 388, mobile: 300 },
-  { date: "2024-05-08", desktop: 149, mobile: 210 },
-  { date: "2024-05-09", desktop: 227, mobile: 180 },
-  { date: "2024-05-10", desktop: 293, mobile: 330 },
-  { date: "2024-05-11", desktop: 335, mobile: 270 },
-  { date: "2024-05-12", desktop: 197, mobile: 240 },
-  { date: "2024-05-13", desktop: 197, mobile: 160 },
-  { date: "2024-05-14", desktop: 448, mobile: 490 },
-  { date: "2024-05-15", desktop: 473, mobile: 380 },
-  { date: "2024-05-16", desktop: 338, mobile: 400 },
-  { date: "2024-05-17", desktop: 499, mobile: 420 },
-  { date: "2024-05-18", desktop: 315, mobile: 350 },
-  { date: "2024-05-19", desktop: 235, mobile: 180 },
-  { date: "2024-05-20", desktop: 177, mobile: 230 },
-  { date: "2024-05-21", desktop: 82, mobile: 140 },
-  { date: "2024-05-22", desktop: 81, mobile: 120 },
-  { date: "2024-05-23", desktop: 252, mobile: 290 },
-  { date: "2024-05-24", desktop: 294, mobile: 220 },
-  { date: "2024-05-25", desktop: 201, mobile: 250 },
-  { date: "2024-05-26", desktop: 213, mobile: 170 },
-  { date: "2024-05-27", desktop: 420, mobile: 460 },
-  { date: "2024-05-28", desktop: 233, mobile: 190 },
-  { date: "2024-05-29", desktop: 78, mobile: 130 },
-  { date: "2024-05-30", desktop: 340, mobile: 280 },
-  { date: "2024-05-31", desktop: 178, mobile: 230 },
-  { date: "2024-06-01", desktop: 178, mobile: 200 },
-  { date: "2024-06-02", desktop: 470, mobile: 410 },
-  { date: "2024-06-03", desktop: 103, mobile: 160 },
-  { date: "2024-06-04", desktop: 439, mobile: 380 },
-  { date: "2024-06-05", desktop: 88, mobile: 140 },
-  { date: "2024-06-06", desktop: 294, mobile: 250 },
-  { date: "2024-06-07", desktop: 323, mobile: 370 },
-  { date: "2024-06-08", desktop: 385, mobile: 320 },
-  { date: "2024-06-09", desktop: 438, mobile: 480 },
-  { date: "2024-06-10", desktop: 155, mobile: 200 },
-  { date: "2024-06-11", desktop: 92, mobile: 150 },
-  { date: "2024-06-12", desktop: 492, mobile: 420 },
-  { date: "2024-06-13", desktop: 81, mobile: 130 },
-  { date: "2024-06-14", desktop: 426, mobile: 380 },
-  { date: "2024-06-15", desktop: 307, mobile: 350 },
-  { date: "2024-06-16", desktop: 371, mobile: 310 },
-  { date: "2024-06-17", desktop: 475, mobile: 520 },
-  { date: "2024-06-18", desktop: 107, mobile: 170 },
-  { date: "2024-06-19", desktop: 341, mobile: 290 },
-  { date: "2024-06-20", desktop: 408, mobile: 450 },
-  { date: "2024-06-21", desktop: 169, mobile: 210 },
-  { date: "2024-06-22", desktop: 317, mobile: 270 },
-  { date: "2024-06-23", desktop: 480, mobile: 530 },
-  { date: "2024-06-24", desktop: 132, mobile: 180 },
-  { date: "2024-06-25", desktop: 141, mobile: 190 },
-  { date: "2024-06-26", desktop: 434, mobile: 380 },
-  { date: "2024-06-27", desktop: 448, mobile: 490 },
-  { date: "2024-06-28", desktop: 149, mobile: 200 },
-  { date: "2024-06-29", desktop: 103, mobile: 160 },
-  { date: "2024-06-30", desktop: 446, mobile: 400 },
+  { date: "2024-06-01", dineIn: 1200, delivery: 800 },
+  { date: "2024-06-02", dineIn: 1350, delivery: 950 },
+  { date: "2024-06-03", dineIn: 1100, delivery: 700 },
+  { date: "2024-06-04", dineIn: 1450, delivery: 1050 },
+  { date: "2024-06-05", dineIn: 1600, delivery: 1200 },
+  { date: "2024-06-06", dineIn: 1550, delivery: 980 },
+  { date: "2024-06-07", dineIn: 1700, delivery: 1120 },
+  { date: "2024-06-08", dineIn: 1800, delivery: 1300 },
+  { date: "2024-06-09", dineIn: 1250, delivery: 880 },
+  { date: "2024-06-10", dineIn: 1400, delivery: 970 },
+  { date: "2024-06-11", dineIn: 1550, delivery: 1100 },
+  { date: "2024-06-12", dineIn: 1620, delivery: 1080 },
+  { date: "2024-06-13", dineIn: 1750, delivery: 1200 },
+  { date: "2024-06-14", dineIn: 1680, delivery: 950 },
+  { date: "2024-06-15", dineIn: 1850, delivery: 1300 },
+  { date: "2024-06-16", dineIn: 1900, delivery: 1400 },
+  { date: "2024-06-17", dineIn: 1750, delivery: 1250 },
+  { date: "2024-06-18", dineIn: 1600, delivery: 1100 },
+  { date: "2024-06-19", dineIn: 1500, delivery: 1000 },
+  { date: "2024-06-20", dineIn: 1700, delivery: 1050 },
+  { date: "2024-06-21", dineIn: 1650, delivery: 950 },
+  { date: "2024-06-22", dineIn: 1800, delivery: 1200 },
+  { date: "2024-06-23", dineIn: 1950, delivery: 1350 },
+  { date: "2024-06-24", dineIn: 1550, delivery: 980 },
+  { date: "2024-06-25", dineIn: 1720, delivery: 1050 },
+  { date: "2024-06-26", dineIn: 1680, delivery: 990 },
+  { date: "2024-06-27", dineIn: 1850, delivery: 1180 },
+  { date: "2024-06-28", dineIn: 1900, delivery: 1300 },
+  { date: "2024-06-29", dineIn: 2000, delivery: 1400 },
+  { date: "2024-06-30", dineIn: 2100, delivery: 1500 },
 ];
 
 const chartConfig = {
-  visitors: {
-    label: "Visitors",
-  },
-  desktop: {
-    label: "Dine in",
-    color: "var(--color-primary)",
-  },
-  mobile: {
-    label: "delivery",
+  dineIn: {
+    label: "Dine In",
     color: "var(--color-accent)",
   },
+  delivery: {
+    label: "Delivery",
+    color: "var(--color-primary)",
+  },
 };
+
+function groupData(data, range) {
+  const grouped = {};
+  const formatKey = (date) => {
+    const d = new Date(date);
+    if (range === "7d") return d.toISOString().split("T")[0]; // daily
+    if (range === "30d" || range === "90d")
+      return `${d.getFullYear()}-W${getWeekNumber(d)}`; // weekly
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; // monthly
+  };
+
+  for (const item of data) {
+    const key = formatKey(item.date);
+    if (!grouped[key]) {
+      grouped[key] = { date: key, dineIn: 0, delivery: 0 };
+    }
+    grouped[key].dineIn += item.dineIn;
+    grouped[key].delivery += item.delivery;
+  }
+
+  return Object.values(grouped);
+}
+
+function getWeekNumber(date) {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + 4 - (d.getDay() || 7));
+  const yearStart = new Date(d.getFullYear(), 0, 1);
+  const weekNo = Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+  return weekNo;
+}
 
 export function ChartAreaInteractive() {
   const [timeRange, setTimeRange] = React.useState("90d");
 
-  const filteredData = chartData.filter((item) => {
-    const date = new Date(item.date);
-    const referenceDate = new Date("2024-06-30");
-    let daysToSubtract = 90;
-    if (timeRange === "30d") {
-      daysToSubtract = 30;
-    } else if (timeRange === "7d") {
-      daysToSubtract = 7;
-    }
-    const startDate = new Date(referenceDate);
-    startDate.setDate(startDate.getDate() - daysToSubtract);
-    return date >= startDate;
-  });
+  const referenceDate = new Date("2024-06-30");
+  const daysToSubtract = {
+    "7d": 7,
+    "30d": 30,
+    "90d": 90,
+    "180d": 180,
+    "365d": 365,
+  }[timeRange];
+
+  const startDate = new Date(referenceDate);
+  startDate.setDate(startDate.getDate() - daysToSubtract);
+
+  const filtered = chartData.filter(
+    (item) => new Date(item.date) >= startDate
+  );
+
+  const grouped = groupData(filtered, timeRange);
 
   return (
-    <Card className="pt-0 bg-white">
-      <CardHeader className="flex items-center  space-y-0 border-b py-2 sm:flex-row">
+    <Card className="pt-0 bg-white dark:bg-card">
+      <CardHeader className="flex items-center space-y-0 border-b py-2 sm:flex-row">
         <div className="grid flex-1 gap-0.5">
-          <CardTitle>Area Chart - Interactive</CardTitle>
+          <CardTitle>Revenue - Interactive</CardTitle>
           <CardDescription>
-            Showing total visitors for the last 3 months
+            Showing total revenue grouped by{" "}
+            {timeRange === "7d"
+              ? "day"
+              : timeRange === "30d" || timeRange === "90d"
+              ? "week"
+              : "month"}
           </CardDescription>
         </div>
         <Select value={timeRange} onValueChange={setTimeRange}>
-          <SelectTrigger
-            className="hidden w-[160px] rounded-lg sm:ml-auto sm:flex"
-            aria-label="Select a value"
-          >
+          <SelectTrigger className="hidden w-[160px] rounded-lg sm:ml-auto sm:flex">
             <SelectValue placeholder="Last 3 months" />
           </SelectTrigger>
           <SelectContent className="rounded-xl">
-            <SelectItem value="7d" className="rounded-lg">
-              Last 7 days
-            </SelectItem>
-            <SelectItem value="30d" className="rounded-lg">
-              Last 30 days
-            </SelectItem>
-            <SelectItem value="90d" className="rounded-lg">
-              Last 3 months
-            </SelectItem>
-            <SelectItem value="180d" className="rounded-lg">
-              Last 6 months
-            </SelectItem>
-            <SelectItem value="365d" className="rounded-lg">
-              Last 1 year
-            </SelectItem>
+            <SelectItem value="7d">Last 7 days</SelectItem>
+            <SelectItem value="30d">Last 30 days</SelectItem>
+            <SelectItem value="90d">Last 3 months</SelectItem>
+            <SelectItem value="180d">Last 6 months</SelectItem>
+            <SelectItem value="365d">Last 1 year</SelectItem>
           </SelectContent>
         </Select>
       </CardHeader>
+
       <CardContent className="px-2 pt-4 sm:px-6">
-        <ChartContainer
-          config={chartConfig}
-          className="aspect-auto h-[250px] w-full"
-        >
-          <AreaChart data={filteredData}>
+        <ChartContainer config={chartConfig} className="h-[250px] w-full">
+          <AreaChart data={grouped}>
             <defs>
-              <linearGradient id="fillDesktop" x1="0" y1="0" x2="0" y2="1">
-                <stop
-                  offset="5%"
-                  stopColor="var(--color-desktop)"
-                  stopOpacity={0.8}
-                />
-                <stop
-                  offset="95%"
-                  stopColor="var(--color-desktop)"
-                  stopOpacity={0.1}
-                />
+              <linearGradient id="fillDelivery" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="var(--color-primary)" stopOpacity={0.8} />
+                <stop offset="95%" stopColor="var(--color-primary)" stopOpacity={0.1} />
               </linearGradient>
-              <linearGradient id="fillMobile" x1="0" y1="0" x2="0" y2="1">
-                <stop
-                  offset="5%"
-                  stopColor="var(--color-mobile)"
-                  stopOpacity={0.8}
-                />
-                <stop
-                  offset="95%"
-                  stopColor="var(--color-mobile)"
-                  stopOpacity={0.1}
-                />
+              <linearGradient id="fillDineIn" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="var(--color-accent)" stopOpacity={0.8} />
+                <stop offset="95%" stopColor="var(--color-accent)" stopOpacity={0.1} />
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} />
@@ -227,41 +169,30 @@ export function ChartAreaInteractive() {
               axisLine={false}
               tickMargin={8}
               minTickGap={32}
-              tickFormatter={(value) => {
-                const date = new Date(value);
-                return date.toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                });
-              }}
+              tickFormatter={(value) => value}
             />
             <ChartTooltip
               cursor={false}
               content={
                 <ChartTooltipContent
-                  labelFormatter={(value) => {
-                    return new Date(value).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                    });
-                  }}
+                  labelFormatter={(value) => value}
                   indicator="dot"
                 />
               }
             />
             <Area
-              dataKey="mobile"
-              type="natural"
-              fill="url(#fillMobile)"
-              stroke="var(--color-mobile)"
-              stackId="a"
+              dataKey="delivery"
+              type="monotone"
+              fill="url(#fillDelivery)"
+              stroke="var(--color-primary)"
+              strokeWidth={2}
             />
             <Area
-              dataKey="desktop"
-              type="natural"
-              fill="url(#fillDesktop)"
-              stroke="var(--color-desktop)"
-              stackId="a"
+              dataKey="dineIn"
+              type="monotone"
+              fill="url(#fillDineIn)"
+              stroke="var(--color-accent)"
+              strokeWidth={2}
             />
             <ChartLegend content={<ChartLegendContent />} />
           </AreaChart>

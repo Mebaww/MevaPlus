@@ -29,16 +29,13 @@ import { ChartTooltipAdvanced } from "@/components/owner/charts/chart-tooltip-ad
 import { ChartBarMixed } from "@/components/owner/charts/BarChart";
 import { ChartLineDefault } from "@/components/owner/charts/chartLine";
 import TopBar from "@/components/owner/topBarOwner";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/authOptions";
+import { getTopDishesThisMonth } from "@/components/owner/analytics/TopDishes";
 
 
 
-const topDishes = [
-  { name: "Pasta", quantity: 120 },
-  { name: "Burger", quantity: 110 },
-  { name: "Injera", quantity: 95 },
-  { name: "Pizza", quantity: 88 },
-  { name: "Shiro", quantity: 77 },
-];
+
 
 const chartData = [
   { label: "Cheese Burger", quantity: 320 },
@@ -50,7 +47,11 @@ const chartData = [
 ]
 
 
-export default function OverviewDashboard() {
+export default async function OverviewDashboard() {
+   const session = await getServerSession(authOptions);
+  const businessId = session?.user?.businessId;
+
+  const topDishes = await getTopDishesThisMonth(6, businessId);
   return (
     <div className=" min-h-screen bg-neutral-50">
       {/* Main Content */}
@@ -117,8 +118,9 @@ export default function OverviewDashboard() {
 
         {/* Bar Charts */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 mt-4 pb-10">
+          {/* Popular Dishes */}
           <ChartTooltipAdvanced />
-          <ChartBarMixed chartData={chartData} />
+          <ChartBarMixed chartData={topDishes} />
         </div>
       </main>
     </div>
