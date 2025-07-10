@@ -7,10 +7,7 @@ import {
   HandPlatter,
   LayoutDashboard,
   Settings,
-  Table2,
-  TagsIcon,
   Users,
-  Utensils,
 } from "lucide-react";
 
 import {
@@ -24,46 +21,85 @@ import {
   SidebarMenuItem,
   SidebarMenuSub,
   SidebarMenuSubItem,
-} from "@/components/ui/sidebar";
+} from "@/components/ui/sidebar"; // Assuming these components are correctly defined elsewhere
 
 import {
   Collapsible,
   CollapsibleTrigger,
   CollapsibleContent,
-} from "@/components/ui/collapsible";
+} from "@/components/ui/collapsible"; // Assuming these components are correctly defined elsewhere
 
-import { useMounted } from "@/hooks/use-mounted";
-import { cn } from "@/lib/utils";
+import { useMounted } from "@/hooks/use-mounted"; // Assuming this hook is correctly defined elsewhere
+import { cn } from "@/lib/utils"; // Assuming this utility function is correctly defined elsewhere
 import React from "react";
 import Link from "next/link";
 
-// Helper function to handle trailing slashes
-function normalize(path) {
-  return path.replace(/\/+$/, "");
-}
+// Define all routes here as constants for easy management
+const ROUTES = {
+  dashboard: "/owner",
+  menu: "/owner/menu",
+  menuCategories: "/owner/menu/categories",
+  menuTables: "/owner/menu/tables",
+  teamMembers: "/owner/team/",
+  teamPermissions: "/owner/team/permissions",
+  inventory: "/owner/inventory",
+  settings: "/owner/settings",
+};
 
 export function AppSidebar() {
-  const pathname = usePathname();
-  const mounted = useMounted();
+  const pathname = usePathname(); // Get the current pathname from Next.js
+  const mounted = useMounted(); // Custom hook to check if component is mounted client-side
 
-  const isActive = (path) => {
-    if (!mounted) return false;
+  // Helper function to normalize paths by removing trailing slashes
+  // This ensures consistent path comparisons regardless of trailing slashes
+  const normalize = (path) => path.replace(/\/+$/, "");
+
+  // Helper function to determine if a given path is currently active
+  // For individual menu items (leaf nodes), it now checks for an exact match.
+  const isPathActive = (path) => {
+    if (!mounted) return false; // Only check active state after component has mounted
     const normalizedPathname = normalize(pathname);
     const normalizedPath = normalize(path);
 
-    if (normalizedPath === "/owner") {
-      return normalizedPathname === normalizedPath;
-    }
-    return normalizedPathname.startsWith(normalizedPath);
+    // For all specific links within the sidebar, we want an exact match
+    return normalizedPathname === normalizedPath;
   };
 
+  // State to control the open/closed state of the "Menu" collapsible section
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
+  // State to control the open/closed state of the "Team" collapsible section
+  const [isTeamOpen, setIsTeamOpen] = React.useState(false); // Renamed from isEmployeesOpen for clarity
 
+  // useEffect hook to automatically open collapsible sections based on the current URL
   React.useEffect(() => {
     if (mounted) {
-      setIsMenuOpen(isActive("/owner/menu"));
+      // Determine if the "Menu" section should be open
+      // It should be open if any of its sub-routes are active
+      const shouldMenuBeOpen =
+        isPathActive(ROUTES.menu) ||
+        isPathActive(ROUTES.menuCategories) ||
+        isPathActive(ROUTES.menuTables);
+      setIsMenuOpen(shouldMenuBeOpen);
+
+      // Determine if the "Team" section should be open
+      // It should be open if any of its sub-routes are active
+      const shouldTeamBeOpen =
+        isPathActive(ROUTES.teamMembers) ||
+        isPathActive(ROUTES.teamPermissions);
+      setIsTeamOpen(shouldTeamBeOpen);
     }
-  }, [mounted, pathname]);
+  }, [mounted, pathname]); // Re-run this effect whenever the component mounts or the pathname changes
+
+  // Helper function to determine if a parent collapsible button should be highlighted
+  // This is used to apply the 'text-black' class to the parent trigger when any of its children are active.
+  const isParentActive = (parentRoute, subRoutes) => {
+    if (!mounted) return false;
+    const normalizedPathname = normalize(pathname);
+
+    // Check if the parent route itself is active (e.g., /owner/menu) or if any of its sub-routes are active
+    return normalizedPathname.startsWith(normalize(parentRoute)) ||
+           subRoutes.some(route => normalizedPathname.startsWith(normalize(route)));
+  };
 
   return (
     <Sidebar className={"w-[10rem]"}>
@@ -72,15 +108,16 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {/* Dashboard */}
+              {/* Dashboard Link */}
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
                   <Link
-                    href="/owner"
+                    href={ROUTES.dashboard}
                     className={cn(
                       "flex w-full items-center gap-2",
-                      "hover:bg-[#7aba9a] hover:text-black",
-                      mounted && isActive("/owner") && "bg-[#7aba9a] text-black"
+                      "hover:bg-[#7aba9a] hover:text-black", // Hover styles
+                      // Apply active background and text color if dashboard route is active
+                      mounted && isPathActive(ROUTES.dashboard) && "bg-[#7aba9a] text-black"
                     )}
                   >
                     <LayoutDashboard className="h-4 w-4" />
@@ -96,58 +133,58 @@ export function AppSidebar() {
                     <SidebarMenuButton
                       className={cn(
                         "group flex w-full items-center justify-between gap-1",
-                        "hover:bg-[#7aba9a] hover:text-black",
-                        mounted && isActive("/owner/menu") && "bg-[#7aba9a] text-black"
+                        "hover:bg-[#7aba9a] hover:text-black", // Hover styles
+                        // Apply active text color to the parent trigger if any menu-related path is active
+                        mounted && isParentActive(ROUTES.menu, [ROUTES.menu, ROUTES.menuCategories, ROUTES.menuTables]) && "text-black"
                       )}
                     >
                       <div className="flex items-center gap-2">
                         <HandPlatter className="h-4 w-4" />
                         <span>Menu</span>
                       </div>
+                      {/* Chevron icon rotates when the collapsible is open */}
                       <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
                     </SidebarMenuButton>
                   </CollapsibleTrigger>
                   <CollapsibleContent>
                     <SidebarMenuSub>
+                      {/* Dishes Sub-item */}
                       <SidebarMenuSubItem className={"my-1"}>
                         <Link
-                          href="/owner/menu"
+                          href={ROUTES.menu}
                           className={cn(
                             "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
                             "hover:bg-[#7aba9a] hover:text-black",
-                            mounted &&
-                              isActive("/owner/menu") &&
-                              pathname === "/owner/menu" &&
-                              "bg-[#7aba9a] text-black"
+                            // Apply active background and text color if this specific sub-route is active
+                            mounted && isPathActive(ROUTES.menu) && "bg-[#7aba9a] text-black"
                           )}
                         >
-                         
-                          Foods
+                          Dishes
                         </Link>
                       </SidebarMenuSubItem>
+                      {/* Categories Sub-item */}
                       <SidebarMenuSubItem>
                         <Link
-                          href="/owner/menu/categories"
+                          href={ROUTES.menuCategories}
                           className={cn(
                             "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
                             "hover:bg-[#7aba9a] hover:text-black",
-                            mounted && isActive("/owner/menu/categories") && "bg-[#7aba9a] text-black"
+                            mounted && isPathActive(ROUTES.menuCategories) && "bg-[#7aba9a] text-black"
                           )}
                         >
-                        
-                          Category
+                          Categories
                         </Link>
                       </SidebarMenuSubItem>
+                      {/* Tables Sub-item */}
                       <SidebarMenuSubItem>
                         <Link
-                          href="/owner/menu/tables"
+                          href={ROUTES.menuTables}
                           className={cn(
                             "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
                             "hover:bg-[#7aba9a] hover:text-black",
-                            mounted && isActive("/owner/menu/tables") && "bg-[#7aba9a] text-black"
+                            mounted && isPathActive(ROUTES.menuTables) && "bg-[#7aba9a] text-black"
                           )}
                         >
-                       
                           Tables
                         </Link>
                       </SidebarMenuSubItem>
@@ -156,32 +193,67 @@ export function AppSidebar() {
                 </SidebarMenuItem>
               </Collapsible>
 
-              {/* Employees */}
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild>
-                  <Link
-                    href="/owner/hr"
-                    className={cn(
-                      "flex w-full items-center gap-2",
-                      "hover:bg-[#7aba9a] hover:text-black",
-                      mounted && isActive("/owner/hr") && "bg-[#7aba9a] text-black"
-                    )}
-                  >
-                    <Users className="h-4 w-4" />
-                    Employees
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+              {/* Team Section with Collapsible */}
+              <Collapsible open={isTeamOpen} onOpenChange={setIsTeamOpen} className={"w-full"}>
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton
+                      className={cn(
+                        "group flex w-full items-center justify-between gap-1",
+                        "hover:bg-[#7aba9a] hover:text-black", // Hover styles
+                        // Apply active text color to the parent trigger if any team-related path is active
+                        mounted && isParentActive(ROUTES.teamMembers, [ROUTES.teamMembers, ROUTES.teamPermissions]) && "text-black"
+                      )}
+                    >
+                      <div className="flex items-center gap-2">
+                        <Users className="h-4 w-4" />
+                        <span>Team</span>
+                      </div>
+                      <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      {/* Members Sub-item */}
+                      <SidebarMenuSubItem className="my-1">
+                        <Link
+                          href={ROUTES.teamMembers}
+                          className={cn(
+                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
+                            "hover:bg-[#7aba9a] hover:text-black",
+                            mounted && isPathActive(ROUTES.teamMembers) && "bg-[#7aba9a] text-black"
+                          )}
+                        >
+                          Members
+                        </Link>
+                      </SidebarMenuSubItem>
+                      {/* Permissions Sub-item */}
+                      <SidebarMenuSubItem>
+                        <Link
+                          href={ROUTES.teamPermissions}
+                          className={cn(
+                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
+                            "hover:bg-[#7aba9a] hover:text-black",
+                            mounted && isPathActive(ROUTES.teamPermissions) && "bg-[#7aba9a] text-black"
+                          )}
+                        >
+                          Permissions
+                        </Link>
+                      </SidebarMenuSubItem>
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
 
-              {/* Inventory */}
+              {/* Inventory Link */}
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
                   <Link
-                    href="/owner/inventory"
+                    href={ROUTES.inventory}
                     className={cn(
                       "flex w-full items-center gap-2",
                       "hover:bg-[#7aba9a] hover:text-black",
-                      mounted && isActive("/owner/inventory") && "bg-[#7aba9a] text-black"
+                      mounted && isPathActive(ROUTES.inventory) && "bg-[#7aba9a] text-black"
                     )}
                   >
                     <Box className="h-4 w-4" />
@@ -190,15 +262,15 @@ export function AppSidebar() {
                 </SidebarMenuButton>
               </SidebarMenuItem>
 
-              {/* Settings */}
+              {/* Settings Link */}
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
                   <Link
-                    href="/owner/settings"
+                    href={ROUTES.settings}
                     className={cn(
                       "flex w-full items-center gap-2",
                       "hover:bg-[#7aba9a] hover:text-black",
-                      mounted && isActive("/owner/settings") && "bg-[#7aba9a] text-black"
+                      mounted && isPathActive(ROUTES.settings) && "bg-[#7aba9a] text-black"
                     )}
                   >
                     <Settings className="h-4 w-4" />

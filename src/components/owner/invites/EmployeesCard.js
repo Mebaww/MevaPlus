@@ -1,0 +1,84 @@
+'use client'
+
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from '@/components/ui/dropdown-menu'
+import { Button } from '@/components/ui/button'
+import { MoreVertical } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+
+// Utility to get initials for avatar
+const getInitials = (name = '') => {
+  const parts = name.trim().split(' ')
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0][0].toUpperCase()
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+}
+
+// Utility to color avatars deterministically
+const getColorForId = (id = '') => {
+  const colors = ['#03513e', '#F0B949', '#8A2BE2', '#32CD32', '#FF4500']
+  const hash = id.toString().split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
+  return colors[hash % colors.length]
+}
+
+export default function EmployeesCard({ member, onEdit, onRemove, onChangeRole }) {
+  const initials = getInitials(member.name || member.email)
+  const avatarColor = getColorForId(member.id)
+  const name = member.name || 'No Name'
+  const email = member.email || '—'
+  const phone = member.phone || '—'
+  const role = member.role || '—'
+
+  return (
+    <div className="p-4 bg-white border rounded-lg shadow-sm hover:bg-gray-50 transition">
+      {/* Avatar and Name */}
+      <div className="flex items-center gap-4 mb-4">
+        <div
+          className="w-12 h-12 rounded-full flex items-center justify-center text-white font-semibold text-lg"
+          style={{ backgroundColor: avatarColor }}
+        >
+          {initials}
+        </div>
+        <h3 className="text-lg font-semibold text-gray-900">{name}</h3>
+      </div>
+
+      {/* Info Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-sm text-gray-700">
+        <div>
+          <span className="block font-medium text-gray-500 mb-1">Email</span>
+          <span className="break-words">{email}</span>
+        </div>
+        <div>
+          <span className="block font-medium text-gray-500 mb-1">Phone</span>
+          <span>{phone}</span>
+        </div>
+        <div>
+          <span className="block font-medium text-gray-500 mb-1">Role</span>
+          <Badge variant="secondary" className="uppercase">{role}</Badge>
+        </div>
+
+        {/* Actions Dropdown */}
+        <div className="flex items-center justify-end">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="text-gray-500 hover:text-gray-900">
+                <MoreVertical className="w-5 h-5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => onEdit?.(member.id)}>Edit</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onChangeRole?.(member.id)}>Change Role</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onRemove?.(member.id)} className="text-red-600">
+                Remove
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+    </div>
+  )
+}

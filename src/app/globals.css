@@ -71,7 +71,7 @@ body {
 
   --color-border: #ddd;
   --color-input: #eee;
-  --color-ring: #aaa;
+  --color-ring: var(--color-primary);
 
   --color-chart-1: #ccebc5;
   --color-chart-2: #a8ddb5;
@@ -127,7 +127,7 @@ body {
   --color-sidebar-accent: #f0c54b;
   --color-sidebar-accent-foreground: var(--color--light);
   --color-border: #222;
-  --color-input: #333;
+  --color-input: #fff;
   --color-ring: #555;
   --sidebar: hsl(240 5.9% 10%);
   --sidebar-foreground: hsl(240 4.8% 95.9%);

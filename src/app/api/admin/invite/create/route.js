@@ -14,7 +14,7 @@ export async function POST(req) {
 
   const { email, role } = await req.json();
 
-  const validRoles = ["waiter", "kitchen", "manager"];
+  const validRoles = ["waiter", "kitchen", "manager", "cashier"];
   if (!validRoles.includes(role)) {
     return NextResponse.json({ error: "Invalid role" }, { status: 400 });
   }

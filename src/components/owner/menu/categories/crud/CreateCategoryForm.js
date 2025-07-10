@@ -27,7 +27,7 @@ export default function CreateCategoryForm({ onClose }) {
 
   const onSubmit = async (data) => {
     try {
-      const res = await axios.post("/api/admin/menu/category/[id]", data);
+      const res = await axios.post("/api/admin/menu/categories/[id]", data);
       toast.success(`Category "${res.data.category.name}" created`);
       reset();
       onClose?.(router.refresh());

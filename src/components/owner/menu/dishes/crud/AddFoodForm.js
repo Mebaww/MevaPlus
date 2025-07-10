@@ -36,7 +36,7 @@ export default function AddFoodForm({ onClose, categories }) {
 
   const onSubmit = async (data) => {
   try {
-  const res = await axios.post("/api/admin/menu/food/[id]", data);
+  const res = await axios.post("/api/admin/menu/dishes/[id]", data);
   toast.success("Food added successfully");
   onClose?.();
   router.refresh()

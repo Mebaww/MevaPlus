@@ -40,20 +40,20 @@ const chartConfig = {
 
 export function ChartTooltipAdvanced() {
   return (
-    <Card className={'bg-white'}>
+    <Card className={'bg-white '}>
       <CardHeader>
         <CardTitle>Tooltip - Advanced</CardTitle>
         <CardDescription>
           Tooltip with custom formatter and total.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className={'px-3'}>
         <ChartContainer config={chartConfig}>
           <BarChart accessibilityLayer data={chartData}>
             <XAxis
               dataKey="date"
               tickLine={false}
-              tickMargin={10}
+              tickMargin={20}
               axisLine={false}
               tickFormatter={(value) => {
                 return new Date(value).toLocaleDateString("en-US", {
@@ -64,6 +64,7 @@ export function ChartTooltipAdvanced() {
             <Bar
               dataKey="dine_In"
               stackId="a"
+              barSize={40}
               fill="var(--color-dine_In)"
               radius={[0, 0, 4, 4]}
             />
@@ -81,7 +82,7 @@ export function ChartTooltipAdvanced() {
                   formatter={(value, name, item, index) => (
                     <>
                       <div
-                        className="h-2.5 w-2.5 shrink-0 rounded-[2px] bg-(--color-bg)"
+                        className="h-2 w-2 shrink-0 rounded-[2px] bg-(--color-bg)"
                         style={
                           {
                             "--color-bg": `var(--color-${name})`,

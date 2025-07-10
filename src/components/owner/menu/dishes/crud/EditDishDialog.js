@@ -80,7 +80,7 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
     }
 
     try {
-      await axios.put(`/api/admin/menu/food/${dish.id}`, dataToSend);
+      await axios.put(`/api/admin/menu/dishes/${dish.id}`, dataToSend);
 
       toast.success("Dish updated!");
       router.refresh();

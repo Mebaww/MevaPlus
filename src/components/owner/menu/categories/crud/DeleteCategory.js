@@ -20,7 +20,7 @@ export function DeleteCategoryDialog({ categoryId, onDelete }) {
   const handleDelete = async () => {
     setLoading(true);
     try {
-      await axios.delete(`/api/admin/menu/category/${categoryId}`);
+      await axios.delete(`/api/admin/menu/categories/${categoryId}`);
       toast.success("Category deleted");
       setOpen(false);  
       router.refresh()

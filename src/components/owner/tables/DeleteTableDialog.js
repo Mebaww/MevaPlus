@@ -6,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  DialogClose, // Add this
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import axios from "axios";
@@ -15,7 +16,8 @@ import { useRouter } from "next/navigation";
 
 export default function DeleteTableDialog({ tableId, onDelete }) {
   const [loading, setLoading] = useState(false);
-  const router = useRouter()
+  const router = useRouter();
+
   const handleDelete = async () => {
     setLoading(true);
     try {
@@ -40,8 +42,14 @@ export default function DeleteTableDialog({ tableId, onDelete }) {
         </DialogHeader>
         <p>Are you sure you want to delete this table?</p>
         <div className="flex justify-end gap-2">
-          <Button variant="outline">Cancel</Button>
-          <Button variant="destructive" onClick={handleDelete} disabled={loading}>
+          <DialogClose asChild>
+            <Button variant="outline">Cancel</Button>
+          </DialogClose>
+          <Button
+            variant="destructive"
+            onClick={handleDelete}
+            disabled={loading}
+          >
             {loading ? "Deleting..." : "Delete"}
           </Button>
         </div>

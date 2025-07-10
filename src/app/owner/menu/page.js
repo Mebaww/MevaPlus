@@ -1,5 +1,5 @@
 import prisma from "@/lib/prisma";
-import MenuClient from "@/components/owner/menu/food/MenuClient";
+import MenuClient from "@/components/owner/menu/dishes/MenuClient";
 
 export default async function MenuPage() {
   const categories = await prisma.category.findMany();

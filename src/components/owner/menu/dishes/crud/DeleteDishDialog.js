@@ -25,7 +25,7 @@ export function DeleteDishDialog({ dishId, onDelete }) {
     try {
       setLoading(true);
 
-      const res = await axios.delete(`/api/admin/menu/food/${dishId}`);
+      const res = await axios.delete(`/api/admin/menu/dishes/${dishId}`);
       if (res.status !== 200) {
         throw new Error(res.data.message || "Failed to delete dish");
       }

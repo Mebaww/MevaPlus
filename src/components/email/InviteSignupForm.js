@@ -57,7 +57,6 @@ export default function InviteSignupForm({ invite }) {
             as a <strong className="text-accent">{invite.role}</strong>
           </p>
         </div>
-
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-3 mt-4">
           {/* Email (readonly) */}
           <div>

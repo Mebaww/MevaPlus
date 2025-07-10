@@ -155,8 +155,8 @@ export function ChartAreaInteractive() {
 
   return (
     <Card className="pt-0 bg-white">
-      <CardHeader className="flex items-center gap-2 space-y-0 border-b py-5 sm:flex-row">
-        <div className="grid flex-1 gap-1">
+      <CardHeader className="flex items-center  space-y-0 border-b py-2 sm:flex-row">
+        <div className="grid flex-1 gap-0.5">
           <CardTitle>Area Chart - Interactive</CardTitle>
           <CardDescription>
             Showing total visitors for the last 3 months
@@ -188,7 +188,7 @@ export function ChartAreaInteractive() {
           </SelectContent>
         </Select>
       </CardHeader>
-      <CardContent className="px-2 pt-4 sm:px-6 sm:pt-6">
+      <CardContent className="px-2 pt-4 sm:px-6">
         <ChartContainer
           config={chartConfig}
           className="aspect-auto h-[250px] w-full"

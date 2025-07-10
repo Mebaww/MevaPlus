@@ -25,16 +25,17 @@ export function ChartBarMixed({ chartData }) {
 
   return (
     <Card className="bg-white dark:bg-card">
-      <CardHeader>
+      <CardHeader className={'flex justify-between w-full'}>
         <CardTitle>Popular Dishes</CardTitle>
         <CardDescription>Top-selling items (last 6 months)</CardDescription>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className={'px-3'}>
         <ChartContainer config={{}}> 
           <BarChart
             data={data}
             layout="vertical"
+            
             margin={{ left: 0 }}
             height={400}
           >
@@ -50,7 +51,7 @@ export function ChartBarMixed({ chartData }) {
               cursor={false}
               content={<ChartTooltipContent hideLabel />}
             />
-            <Bar dataKey="quantity" layout="vertical" radius={5}>
+            <Bar dataKey="quantity" layout="vertical" radius={10} className="shadow-none">
               {data.map((entry, index) => (
                 <Cell
                   key={`cell-${index}`}
@@ -62,13 +63,11 @@ export function ChartBarMixed({ chartData }) {
         </ChartContainer>
       </CardContent>
 
-      <CardFooter className="flex-col items-start gap-2 text-sm">
+      <CardFooter className="flex-col items-center  text-sm">
         <div className="flex gap-2 leading-none font-medium">
-          Trending up by 5.2% this month <TrendingUp className="h-4 w-4" />
+          <p className="text-primary">Trending up by 5.2% this month </p><TrendingUp className="h-4 w-4 text-primary" />
         </div>
-        <div className="text-muted-foreground leading-none">
-          Showing total orders for the last 6 months
-        </div>
+        
       </CardFooter>
     </Card>
   )
