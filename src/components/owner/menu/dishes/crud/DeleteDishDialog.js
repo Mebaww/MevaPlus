@@ -15,6 +15,7 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "react-hot-toast";
 import { useRouter } from "next/navigation";
+import axios from "axios";
 
 export function DeleteDishDialog({ dishId, onDelete }) {
   const [loading, setLoading] = useState(false);
