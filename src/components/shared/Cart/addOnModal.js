@@ -2,11 +2,27 @@
 
 import { useState } from "react";
 import axios from "axios";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { X } from "lucide-react";
+import toast from "react-hot-toast";
 
 export default function AddOnModal({ orderId, dish, onClose }) {
-  const [addons, setAddons] = useState(
-    dish.addOns.map((a) => ({ ...a, quantity: 0 }))
-  );
+  const allAddOns =
+    dish?.directAddOns?.map((a) => ({
+      addOnId: a.id,
+      name: a.name,
+      price: a.price,
+      quantity: 0,
+    })) || [];
+
+  const [addons, setAddons] = useState(allAddOns);
   const [loading, setLoading] = useState(false);
 
   const updateQty = (index, delta) => {
@@ -17,89 +33,88 @@ export default function AddOnModal({ orderId, dish, onClose }) {
     );
   };
 
- const handleSubmit = async () => {
-  const selected = addons.filter((a) => a.quantity > 0);
-  console.log("Submitting add-ons:", selected);
+  const handleSubmit = async () => {
+    const selected = addons.filter((a) => a.quantity > 0);
+    if (selected.length === 0) return onClose();
 
-  if (selected.length === 0) {
-    onClose();
-    return;
-  }
+    setLoading(true);
+    try {
+      const res = await axios.post("/api/order/addOns", {
+        orderId,
+        dishId: dish.id,
+        addOns: selected,
+      });
 
-  setLoading(true);
-  try {
-    const res = await axios.post("/api/order/addOns", {
-      orderId,
-      dishId: dish.id,
-      addOns: selected,
-    });
-    console.log("API response:", res.data);
-    if (res.data.success) {
-      onClose();
-    } else {
-      alert("Error submitting add-ons");
+      if (res.data.success) {
+        toast.success("Add-ons added");
+        onClose();
+      } else {
+        toast.error("Failed to add add-ons.");
+      }
+    } catch (error) {
+      console.error(error);
+      toast.error("Server error occurred.");
+    } finally {
+      setLoading(false);
     }
-  } catch (e) {
-    console.error(e);
-    alert("Server error");
-  } finally {
-    setLoading(false);
-  }
-};
-
+  };
 
   return (
-    <div className="fixed inset-0 z-[2000] bg-black/40 flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl p-5 w-full max-w-sm space-y-4 shadow-xl">
-        <h2 className="text-lg font-semibold">Add-ons for {dish.name}</h2>
+    <Dialog open={true} onOpenChange={onClose}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Add-ons for {dish.name}</DialogTitle>
+        </DialogHeader>
 
-        <div className="space-y-2 max-h-64 overflow-y-auto">
-          {addons.map((addon, index) => (
-            <div
-              key={addon.name}
-              className="flex justify-between items-center border-b border-gray-200 pb-2"
-            >
-              <span className="text-sm">
-                {addon.name} ({addon.price.toFixed(2)} Br)
-              </span>
-              <div className="flex gap-2 items-center">
-                <button
-                  onClick={() => updateQty(index, -1)}
-                  disabled={addons[index].quantity === 0 || loading}
-                  className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
-                >
-                  -
-                </button>
-                <span className="min-w-[20px] text-center">{addon.quantity}</span>
-                <button
-                  onClick={() => updateQty(index, 1)}
-                  disabled={loading}
-                  className="px-3 py-1 bg-gray-200 rounded"
-                >
-                  +
-                </button>
+        <div className="space-y-3 max-h-64 overflow-y-auto px-1">
+          {addons.length > 0 ? (
+            addons.map((addon, index) => (
+              <div
+                key={addon.addOnId}
+                className="flex justify-between items-center border-b pb-2"
+              >
+                <span className="text-sm text-muted-foreground">
+                  {addon.name} ({addon.price.toFixed(2)} Br)
+                </span>
+                <div className="flex gap-2 items-center">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => updateQty(index, -1)}
+                    disabled={addon.quantity === 0 || loading}
+                  >
+                    -
+                  </Button>
+                  <span className="min-w-[20px] text-center">
+                    {addon.quantity}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => updateQty(index, 1)}
+                    disabled={loading}
+                  >
+                    +
+                  </Button>
+                </div>
               </div>
-            </div>
-          ))}
+            ))
+          ) : (
+            <p className="text-center text-gray-500">
+              No add-ons available for this dish.
+            </p>
+          )}
         </div>
 
-        <div className="flex justify-end gap-2 pt-3">
-          <button
-            onClick={onClose}
-            disabled={loading}
-            className="px-4 py-2 bg-gray-200 rounded hover:bg-gray-300"
-          >
+        <DialogFooter className="pt-4">
+          <Button variant="outline" onClick={onClose} disabled={loading}>
             Cancel
-          </button>
-          <button
-            onClick={handleSubmit}
-            disabled={loading}
-            className="px-4 py-2 bg-primary text-white rounded hover:bg-primary/90"
-          >
+          </Button>
+          <Button onClick={handleSubmit} disabled={loading}>
             {loading ? "Submitting..." : "Submit"}
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

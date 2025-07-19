@@ -2,9 +2,15 @@
 import React from "react";
 import prisma from "@/lib/prisma";
 import CategoriesClient from "@/components/owner/menu/categories/CategoriesClient";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/authOptions";
 const Category = async () => {
-
- const category = await prisma.category.findMany();
+  const session =await getServerSession(authOptions)
+ const category = await prisma.category.findMany(
+  {
+    where: {businessId: session?.user.businessId}
+  }
+ );
   
   return (
   <CategoriesClient  getCategories={category}/>

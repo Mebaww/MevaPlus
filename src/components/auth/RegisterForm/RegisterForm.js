@@ -53,7 +53,7 @@ const RegisterForm = () => {
       const signInResult = await signIn("credentials", {
         email: data.email,
         password: data.password,
-        callbackUrl: false,
+        callbackUrl: "/login",
       });
 
       if (signInResult?.error) {

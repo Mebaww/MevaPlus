@@ -3,13 +3,25 @@ import ResponsiveLayout from '@/components/layouts/ResponsiveLayouts'
 
 import prisma from '@/lib/prisma'
 import React from 'react'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/authOptions'
 
 const DeliveryPage = async () => {
-  const categories = await prisma.category.findMany()
+  const session = await getServerSession(authOptions)
+  const businessId = session?.user.businessId
+  const categories = await prisma.category.findMany({
+    where: {businessId}
+  })
   const getAllDishes = await prisma.dish.findMany({
+    where: {businessId},
     include: {
       category: true,
-      addOns: true,
+      directAddOns: true,
+      modifierGroups: {
+        include: {
+          addOns: true
+        }
+      },
     },
   })
   return (

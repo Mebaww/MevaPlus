@@ -9,46 +9,59 @@ import { redirect } from "next/navigation"; // Import redirect from Next.js
 
 export default async function POSDashboard() {
   const session = await getServerSession(authOptions);
-  const businessId = session?.user?.businessId
+  const businessId = session?.user?.businessId;
   if (!session || !session.user) {
-   redirect("/login")
+    redirect("/login");
   }
-  const getAllDishes = await prisma.dish.findMany({
-   
-    include: {
-     
-      category: true,
-      addOns: true,
-    },
-  });
-  const categories = await prisma.category.findMany();
-  const orders = await prisma.order.findMany(
-    {
-      where: {businessId,
-        status: {
-          notIn: ["completed", "cancelled", "on_dine"]
-        }
-       },
+const getAllDishes = await prisma.dish.findMany({
+  where: { businessId },
+  include: {
+    category: true,
+    directAddOns: true,
+    ModifierGroup: {
       include: {
-        items: true,
-       table: {
+        options: true, // if your schema calls them modifierOptions
+      },
+    },
+  },
+});
+
+
+  const categories = await prisma.category.findMany({
+    where: { businessId },
+  });
+  const orders = await prisma.order.findMany({
+    where: {
+      businessId,
+      status: {
+        notIn: ["completed", "cancelled", "on_dine"],
+      },
+    },
+    include: {
+      items: {
+        include: {
+          addOns: {
+            include: {
+              addOn: true,
+            },
+          },
+        },
+      },
+      table: {
         select: {
           name: true,
           status: true,
-        }
-       }
+        },
+      },
+    },
+  });
 
-        
-      }
-    }
-  )
- 
-
+  console.log(getAllDishes);
   return (
     <ResponsiveLayout>
       <TopBar />
       <OngoingOrders orders={orders} />
-   
+
       <Menu categories={categories} allDishes={getAllDishes} />
     </ResponsiveLayout>
   );

@@ -4,7 +4,6 @@ import { useState, useMemo } from "react";
 import { MenuCard } from "./MenuCard";
 import CategorySelector from "@/components/shared/categories/cat";
 
-
 export default function Menu({ categories, allDishes }) {
   const [activeCategory, setActiveCategory] = useState("All");
 
@@ -15,7 +14,6 @@ export default function Menu({ categories, allDishes }) {
 
   return (
     <div className="px-2">
-      {/* Category Selector with nice icons */}
       <CategorySelector
         categories={categories}
         active={activeCategory}
@@ -33,7 +31,8 @@ export default function Menu({ categories, allDishes }) {
             description={item.description}
             image={item.image}
             price={item.price}
-            addOns={item.addOns}
+            modifierGroups={item.ModifierGroup}  
+            directAddOns={item.directAddOns}      // note casing and plural
             category={item.category?.name ?? "Uncategorized"}
           />
         ))}

@@ -1,7 +1,7 @@
 import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
 
-import { addFoodSchema, updateFoodSchema } from "@/lib/schema/forms"; // You might want a separate update schema if needed
+import { addFoodSchema, updateFoodSchema } from "@/lib/schema/forms";
 import { getServerSession } from "next-auth/next";
 import { NextResponse } from "next/server";
 
@@ -20,12 +20,16 @@ export async function POST(req) {
     const body = await req.json();
 
     const parsed = addFoodSchema.safeParse(body);
-
     if (!parsed.success) {
       return NextResponse.json({ error: "Validation Failed" }, { status: 400 });
     }
 
     const data = parsed.data;
+
+    // Assuming session.user.businessId exists and is the business owner's business
+    if (!session.user.businessId) {
+      return NextResponse.json({ error: "User has no associated business" }, { status: 400 });
+    }
 
     const newFood = await prisma.dish.create({
       data: {
@@ -36,6 +40,7 @@ export async function POST(req) {
         isFasting: data.isFasting,
         available: data.isAvailable,
         image: data.imageUrl || "",
+        businessId: session.user.businessId,  // <-- add this relation
       },
     });
 
@@ -45,8 +50,6 @@ export async function POST(req) {
     return NextResponse.json({ error: "Server Error" }, { status: 500 });
   }
 }
-
-
 
 export async function PUT(req, { params }) {
   const session = await getServerSession(authOptions);
@@ -60,12 +63,21 @@ export async function PUT(req, { params }) {
   }
 
   try {
-    const { id } = await params;
+    const { id } = params;
     const body = await req.json();
 
     const parsed = updateFoodSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Validation Failed" }, { status: 400 });
+    }
+
+    // Verify dish belongs to user's business before updating
+    const existingDish = await prisma.dish.findUnique({
+      where: { id: Number(id) },
+    });
+
+    if (!existingDish || existingDish.businessId !== session.user.businessId) {
+      return NextResponse.json({ error: "Dish not found or access denied" }, { status: 404 });
     }
 
     const data = parsed.data;
@@ -101,7 +113,16 @@ export async function DELETE(req, { params }) {
   }
 
   try {
-    const { id } = await params;
+    const { id } = params;
+
+    // Verify dish belongs to user's business before deleting
+    const existingDish = await prisma.dish.findUnique({
+      where: { id: Number(id) },
+    });
+
+    if (!existingDish || existingDish.businessId !== session.user.businessId) {
+      return NextResponse.json({ error: "Dish not found or access denied" }, { status: 404 });
+    }
 
     await prisma.dish.delete({
       where: { id: Number(id) },

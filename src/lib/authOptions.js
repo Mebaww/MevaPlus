@@ -52,7 +52,7 @@ export const authOptions = {
     }),
   ],
   pages: {
-    signIn: "",
+    signIn: "/",
     error: "",
   },
   session: {

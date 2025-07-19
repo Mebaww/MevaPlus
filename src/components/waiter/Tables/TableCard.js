@@ -1,43 +1,81 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import { MoreVertical } from "lucide-react";
-import TableActionModal from "./TableActionModal";
+import TableActionDialog from "./TableActionModal";
+
+const getStatusColor = (status) => {
+  switch (status) {
+    case "available":
+      return "bg-green-100 text-green-700";
+    case "reserved":
+      return "bg-red-100 text-red-700";
+    case "on_dine":
+      return "bg-blue-100 text-blue-700";
+    default:
+      return "bg-gray-100 text-gray-600";
+  }
+};
 
 export default function TableCard({
   id,
   orderId = null,
   name,
+  order,
   status = "available",
   shape = "square",
   capacity = null,
-  selectedTableId,
+  selected,
   dish,
   onSelect,
 }) {
   const [showModal, setShowModal] = useState(false);
-  const isSelected = selectedTableId?.id === id;
 
-  const statusColor = {
-    available: "bg-green-100 text-green-700",
-    reserved: "bg-red-100 text-red-700",
-    "on_dine": "bg-blue-100 text-blue-700",
-  }[status] || "bg-gray-100 text-gray-600";
+  const openModal = useCallback((e) => {
+    e.stopPropagation();
+    setShowModal(true);
+  }, []);
+
+  const closeModal = useCallback(() => {
+    setShowModal(false);
+  }, []);
+
+  const handleClick = useCallback(() => {
+    if (status === "available") onSelect?.();
+  }, [status, onSelect]);
+
+  const statusLabel =
+    status === "on_dine" ? "In Use" : status.charAt(0).toUpperCase() + status.slice(1);
 
   return (
     <>
       <div
-        onClick={() => status === "available" && onSelect?.(id)}
-        className={`relative p-2 rounded-xl shadow-sm max-w-[200px] hover:shadow-md transition cursor-pointer bg-white border ${isSelected ? "ring-2 ring-primary" : "border-gray-200"}`}
+        onClick={handleClick}
+        role="button"
+        tabIndex={status === "available" ? 0 : -1}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && status === "available") onSelect?.();
+        }}
+        aria-label={
+          status === "available"
+            ? `Assign table ${name}`
+            : `Table ${name} is currently in use`
+        }
+        className={`relative p-3 rounded-xl shadow-sm max-w-[200px] transition cursor-pointer border bg-white
+          hover:shadow-md focus:outline-none focus:ring-2 focus:ring-primary
+          ${selected ? "ring-2 ring-primary border-primary" : "border-gray-200"}
+          ${status !== "available" ? "cursor-default hover:shadow-sm" : ""}
+        `}
+        title={status === "available" ? "Click to assign this table" : "Table in use"}
       >
-        {/* Manage icon */}
+        {/* Action icon for active tables */}
         {status === "on_dine" && (
           <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setShowModal(true);
-            }}
-            className="absolute top-2 right-2 text-gray-500 hover:text-gray-700"
+            type="button"
+            onClick={openModal}
+            className="absolute top-2 right-2 text-gray-500 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary rounded"
+            title="View Order Details"
+            aria-label={`View order details for table ${name}`}
           >
             <MoreVertical size={18} />
           </button>
@@ -45,15 +83,21 @@ export default function TableCard({
 
         {/* Order Tag */}
         {orderId && (
-          <span className="absolute top-2 left-2 text-xs font-medium text-white bg-primary px-2 py-0.5 rounded-full shadow-sm">
+          <span
+            className="absolute top-2 left-2 text-xs font-semibold text-white bg-primary px-2 py-0.5 rounded-full shadow-sm select-none"
+            aria-label={`Order ID ${orderId}`}
+          >
             #{orderId}
           </span>
         )}
-        {/* Table Shape */}
+
+        {/* Table Shape Display */}
         <div
-          className={`w-20 h-20 mx-auto flex items-center justify-center text-center shadow-inner ${
-            shape === "round" ? "rounded-full" : "rounded-lg"
-          } bg-gradient-to-br from-gray-100 to-gray-200`}
+          className={`w-20 h-20 mx-auto flex items-center justify-center text-center shadow-inner
+            ${shape === "round" ? "rounded-full" : "rounded-lg"}
+            bg-gradient-to-br from-gray-100 to-gray-200
+          `}
+          aria-hidden="true"
         >
           <div>
             <p className="font-bold text-lg text-gray-700">{name}</p>
@@ -63,21 +107,26 @@ export default function TableCard({
 
         {/* Status Label */}
         <div className="mt-2 text-center">
-          <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${statusColor}`}>
-            {status === "on-dine" ? "In Use" : status.charAt(0).toUpperCase() + status.slice(1)}
+          <span
+            className={`text-[11px] font-medium px-2 py-0.5 rounded-full select-none ${getStatusColor(
+              status
+            )}`}
+          >
+            {statusLabel}
           </span>
         </div>
       </div>
 
-      {showModal && (
-        <TableActionModal
-          tableId={id}
-          tableName= {name}
-          orderId={orderId}
-          dish={dish}
-          onClose={() => setShowModal(false)}
-        />
-      )}
+      {/* Order dialog */}
+      <TableActionDialog
+        open={showModal}
+        onClose={closeModal}
+        tableId={id}
+        order={order}
+        tableName={name}
+        orderId={orderId}
+        dish={dish}
+      />
     </>
   );
 }
