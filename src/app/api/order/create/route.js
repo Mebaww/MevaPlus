@@ -86,75 +86,70 @@ export async function POST(req) {
         }
       }
 
-      const createdOrder = await tx.order.create({
-        data: {
-          type,
-          status,
-          guests,
-          total,
-          ...(tableId && { table: { connect: { id: tableId } } }),
-          user: {
-            connect: { id: userId },
-          },
-          business: {
-            connect: { id: businessId },
-          },
-          visit: {
-            connect: { id: visitId },
-          },
-          items: {
-            create: items.map((item) => ({
-              dishId: item.dishId,
-              name: item.name,
-              quantity: typeof item.quantity === "number" ? item.quantity : 0,
-              basePrice:
-                typeof item.basePrice === "number" ? item.basePrice : 0,
-              addOnsTotal:
-                typeof item.addOnsTotal === "number" ? item.addOnsTotal : 0,
-
-              totalPrice:
-                typeof item.totalPrice === "number" ? item.totalPrice : 0,
-              note: item.note || null,
-              addOns: {
-                create: (item.addOns || []).map((addon) => ({
-                  addOnId: addon.addOnId ?? addon.id,
-                  quantity: addon.quantity ?? 1,
-                  name: addon.name,
-                  price: addon.price,
-                })),
+   const createdOrder = await tx.order.create({
+  data: {
+    type,
+    status,
+    guests,
+    total,
+    ...(tableId && { table: { connect: { id: tableId } } }),
+    ...(visitId && { visit: { connect: { id: visitId } } }),
+    user: {
+      connect: { id: userId },
+    },
+    business: {
+      connect: { id: businessId },
+    },
+    items: {
+      create: items.map((item) => ({
+        dishId: item.dishId,
+        name: item.name,
+        quantity: typeof item.quantity === "number" ? item.quantity : 0,
+        basePrice: typeof item.basePrice === "number" ? item.basePrice : 0,
+        addOnsTotal:
+          typeof item.addOnsTotal === "number" ? item.addOnsTotal : 0,
+        totalPrice: typeof item.totalPrice === "number" ? item.totalPrice : 0,
+        note: item.note || null,
+        addOns: {
+          create: (item.addOns || []).map((addon) => ({
+            addOnId: addon.addOnId ?? addon.id,
+            quantity: addon.quantity ?? 1,
+            name: addon.name,
+            price: addon.price,
+          })),
+        },
+        modifierSelections: {
+          create: (item.modifiers || []).flatMap((group) =>
+            (group.options || []).map((opt) => ({
+              modifierOption: {
+                connect: { id: opt.modifierOptionId ?? opt.id },
               },
-
-              modifierSelections: {
-                create: (item.modifiers || []).flatMap((group) =>
-                  (group.options || []).map((opt) => ({
-                    modifierOption: {
-                      connect: { id: opt.modifierOptionId ?? opt.id },
-                    },
-                    quantity: opt.quantity ?? 1,
-                    modifierGroup: {
-                      connect: {id: group.groupId}
-                    }
-                  }))
-                ),
+              quantity: opt.quantity ?? 1,
+              modifierGroup: {
+                connect: { id: group.groupId },
               },
-            })),
+            }))
+          ),
+        },
+      })),
+    },
+  },
+  include: {
+    items: {
+      include: {
+        addOns: true,
+        modifierSelections: {
+          include: {
+            modifierOption: true,
           },
         },
-        include: {
-          items: {
-            include: {
-              addOns: true,
-              modifierSelections: {
-                include: {
-                  modifierOption: true,
-                },
-              },
-            },
-          },
-          visit: true,
-          table: true,
-        },
-      });
+      },
+    },
+    visit: true,
+    table: true,
+  },
+});
+
 
       if (type === "dine_in" && tableId) {
         await tx.table.update({

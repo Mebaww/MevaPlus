@@ -1,4 +1,3 @@
-
 import prisma from "@/lib/prisma";
 import TableGridClient from "./TableGridClient";
 import { getServerSession } from "next-auth";
@@ -9,10 +8,11 @@ export default async function TableGrid() {
   const businessId = session?.user?.businessId;
 
   if (!businessId) {
-    return <TableGridClient tables={[]} />;
+    return <TableGridClient tables={[]} visits={[]} />;
   }
 
   try {
+    // Fetch tables to display layout, shape, etc.
     const tables = await prisma.table.findMany({
       where: { businessId },
       orderBy: { id: "asc" },
@@ -22,56 +22,63 @@ export default async function TableGrid() {
         seats: true,
         shape: true,
         status: true,
-        orderId: true,
+      },
+    });
+
+    // Fetch active visits with all orders and items
+    const visits = await prisma.visit.findMany({
+      where: {
+        businessId,
+        endedAt: null, // active visits only
+      },
+      orderBy: { startedAt: "desc" },
+      include: {
+        table: true,
         orders: {
-          where: { status: "pending" },
-          take: 1,
+          
           select: {
             id: true,
+            user: true, // waiter info
             total: true,
+            createdAt: true,
+            
             status: true,
             items: {
-              select: {
-                id: true,
-                dishId: true,
-                name: true,
-                quantity: true,
-                basePrice: true,
-                totalPrice: true,
-                addOnsTotal: true,
-                note: true,
+              include: {             
+                modifierSelections: {
+                  include: {
+                    modifierOption: {
+                      include: {
+                        modifierGroup: true,
+                      },
+                    },
+                    modifierGroup: true,
+                  },
+                },
                 addOns: {
                   include: {
                     addOn: true,
                   },
                 },
                 dish: {
-                  select: {
-                    id: true,
-                    name: true,
-                    description: true,
-                    price: true,
-                    image: true,
-                    isFasting: true,
+                  include: {
                     directAddOns: true,
-                    modifierGroups: {
-                      include: {
-                     options: true
-                       
-                      },
+                    ModifierGroup: {
+                      include: { options: true },
                     },
                   },
                 },
               },
             },
-          },
+          
+          }
         },
       },
     });
 
-    return <TableGridClient tables={tables} />;
+    return <TableGridClient tables={tables} visits={visits} />;
   } catch (error) {
-    console.error("Error fetching tables data:", error);
-    return <TableGridClient tables={[]} />;
+    console.error("Error fetching tables or visits data:", error);
+    return <TableGridClient tables={[]} visits={[]} />;
   }
 }

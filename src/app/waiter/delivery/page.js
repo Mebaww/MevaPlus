@@ -17,10 +17,10 @@ const DeliveryPage = async () => {
     include: {
       category: true,
       directAddOns: true,
-      modifierGroups: {
+      ModifierGroup: {
         include: {
-          addOns: true
-        }
+          options: true, 
+        },
       },
     },
   })

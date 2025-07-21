@@ -108,8 +108,8 @@ model Order {
   business   Business    @relation(fields: [businessId], references: [id])
   total      Float
   items      OrderItem[]
-  visitId    Int
-  visit      Visit       @relation(fields: [visitId], references: [id])
+  visitId    Int?
+  visit      Visit?      @relation(fields: [visitId], references: [id])
 }
 
 model Dish {

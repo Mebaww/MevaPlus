@@ -4,9 +4,10 @@ import { HandPlatter, Table2, Truck, Settings } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 
+  import { useRef } from "react";
 export default function BottomNavBar({ visible = true }) {
   const [showNav, setShowNav] = useState(true);
-  const [lastScrollY, setLastScrollY] = useState(0);
+
   const router = useRouter();
   const pathname = usePathname();
 
@@ -17,16 +18,19 @@ export default function BottomNavBar({ visible = true }) {
     { label: "Settings", icon: Settings, path: "/waiter/settings" },
   ];
 
-  useEffect(() => {
-    const handleScroll = () => {
-      const currentY = window.scrollY;
-      setShowNav(currentY < lastScrollY || currentY < 10);
-      setLastScrollY(currentY);
-    };
 
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, [lastScrollY]);
+const lastScrollY = useRef(0);
+
+useEffect(() => {
+  const handleScroll = () => {
+    const currentY = window.scrollY;
+    setShowNav(currentY < lastScrollY.current || currentY < 10);
+    lastScrollY.current = currentY;
+  };
+
+  window.addEventListener("scroll", handleScroll);
+  return () => window.removeEventListener("scroll", handleScroll);
+}, []);
 
   if (!visible || !showNav) return null;
 
@@ -42,6 +46,7 @@ export default function BottomNavBar({ visible = true }) {
         return (
           <button
             key={label}
+            type="button"
             onClick={() => router.push(path)}
             aria-label={label}
             className="flex flex-col items-center justify-center gap-1"

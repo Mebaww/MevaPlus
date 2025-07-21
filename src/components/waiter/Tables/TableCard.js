@@ -19,14 +19,14 @@ const getStatusColor = (status) => {
 
 export default function TableCard({
   id,
-  orderId = null,
   name,
-  order,
   status = "available",
   shape = "square",
   capacity = null,
   selected,
-  dish,
+  visits = [],          // <--  accepts visits (array)
+  activeVisit = null,   // optional single active visit
+  activeOrders = [],    // all active orders for this table
   onSelect,
 }) {
   const [showModal, setShowModal] = useState(false);
@@ -46,6 +46,9 @@ export default function TableCard({
 
   const statusLabel =
     status === "on_dine" ? "In Use" : status.charAt(0).toUpperCase() + status.slice(1);
+
+  // Count total orders in all active visits
+  const totalOrders = visits.reduce((acc, visit) => acc + (visit.orders?.length || 0), 0);
 
   return (
     <>
@@ -81,13 +84,13 @@ export default function TableCard({
           </button>
         )}
 
-        {/* Order Tag */}
-        {orderId && (
+        {/* Orders count badge */}
+        {totalOrders > 0 && (
           <span
             className="absolute top-2 left-2 text-xs font-semibold text-white bg-primary px-2 py-0.5 rounded-full shadow-sm select-none"
-            aria-label={`Order ID ${orderId}`}
+            aria-label={`${totalOrders} orders active`}
           >
-            #{orderId}
+            {totalOrders} {totalOrders === 1 ? "order" : "orders"}
           </span>
         )}
 
@@ -122,10 +125,10 @@ export default function TableCard({
         open={showModal}
         onClose={closeModal}
         tableId={id}
-        order={order}
+        visits={visits}            // pass all visits with orders to modal
+        activeVisit={activeVisit}  // optional single visit
+        activeOrders={activeOrders}
         tableName={name}
-        orderId={orderId}
-        dish={dish}
       />
     </>
   );

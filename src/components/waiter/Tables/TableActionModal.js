@@ -21,28 +21,35 @@ export default function TableActionDialog({
   onClose,
   tableId,
   tableName,
-  order,
-  orderId,
-  dish,
+  visits = [],  
 }) {
   const router = useRouter();
   const assignTable = useCartStore((s) => s.assignTable);
+
+  const [selectedOrder, setSelectedOrder] = useState(null);
   const [showAddOnModal, setShowAddOnModal] = useState(false);
   const [showViewOrder, setShowViewOrder] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [confirmAction, setConfirmAction] = useState(null); // "complete" | "cancel"
+  const [confirmAction, setConfirmAction] = useState(null); 
 
-  const handle = (type) => {
-    if (type === "add") {
-      assignTable({ id: tableId, name: tableName });
-      router.push("/waiter");
+
+  const allOrders = visits.flatMap((visit) => visit.orders || []);
+
+  const handleAssignNewOrder = () => {
+    assignTable({ id: tableId, name: tableName });
+    router.push("/waiter");
+  };
+
+  const handleAddOn = () => {
+    if (!selectedOrder) {
+      alert("Please select an order first.");
       return;
     }
-    setConfirmAction(type);
+    setShowAddOnModal(true);
   };
 
   const handleConfirm = async () => {
-    if (!confirmAction || !orderId) return;
+    if (!confirmAction || !selectedOrder?.id) return;
     setLoading(true);
 
     try {
@@ -51,7 +58,7 @@ export default function TableActionDialog({
           ? "/api/order/complete"
           : "/api/order/cancel";
 
-      await axios.post(endpoint, { orderId });
+      await axios.post(endpoint, { orderId: selectedOrder.id });
 
       onClose();
       router.refresh?.();
@@ -63,7 +70,6 @@ export default function TableActionDialog({
       setConfirmAction(null);
     }
   };
-  
 
   return (
     <>
@@ -74,9 +80,40 @@ export default function TableActionDialog({
             <DialogTitle>Manage Table {tableName}</DialogTitle>
           </DialogHeader>
 
-          <div className="grid grid-cols-2 gap-3 mt-4">
+          {/* Orders list dropdown/select */}
+          {allOrders.length > 0 ? (
+            <div className="mb-4">
+              <label htmlFor="order-select" className="block text-sm font-medium mb-1">
+                Select Order:
+              </label>
+              <select
+                id="order-select"
+                className="w-full border rounded p-2"
+                value={selectedOrder?.id || ""}
+                onChange={(e) => {
+                  const order = allOrders.find(
+                    (o) => o.id.toString() === e.target.value
+                  );
+                  setSelectedOrder(order || null);
+                }}
+              >
+                <option value="" disabled>
+                  -- Select an order --
+                </option>
+                {allOrders.map((order) => (
+                  <option key={order.id} value={order.id}>
+                    #{order.id} - {order.status} - {new Date(order.createdAt).toLocaleString()}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <p className="mb-4 text-sm text-gray-500">No active orders for this table.</p>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
             <button
-              onClick={() => handle("add")}
+              onClick={handleAssignNewOrder}
               disabled={loading}
               className="flex flex-col items-center justify-center p-3 bg-primary text-white rounded-xl hover:bg-primary/90 disabled:opacity-50"
             >
@@ -85,18 +122,18 @@ export default function TableActionDialog({
             </button>
 
             <button
-              onClick={() => setShowAddOnModal(true)}
-              disabled={loading || !dish}
+              onClick={handleAddOn}
+              disabled={loading || !selectedOrder}
               className="flex flex-col items-center justify-center p-3 bg-yellow-500 text-white rounded-xl hover:bg-yellow-600 disabled:opacity-50"
-              title={dish ? "Order Add-ons" : "No dish selected"}
+              title={selectedOrder ? "Order Add-ons" : "Select an order first"}
             >
               <Utensils size={20} />
               <span className="text-sm mt-1">Order Add-ons</span>
             </button>
 
             <button
-              onClick={() => handle("complete")}
-              disabled={loading}
+              onClick={() => setConfirmAction("complete")}
+              disabled={loading || !selectedOrder}
               className="flex flex-col items-center justify-center p-3 bg-green-600 text-white rounded-xl hover:bg-green-700 disabled:opacity-50"
             >
               <Check size={20} />
@@ -104,8 +141,8 @@ export default function TableActionDialog({
             </button>
 
             <button
-              onClick={() => handle("cancel")}
-              disabled={loading}
+              onClick={() => setConfirmAction("cancel")}
+              disabled={loading || !selectedOrder}
               className="flex flex-col items-center justify-center p-3 bg-red-600 text-white rounded-xl hover:bg-red-700 disabled:opacity-50"
             >
               <AlertCircle size={20} />
@@ -114,7 +151,7 @@ export default function TableActionDialog({
 
             <button
               onClick={() => setShowViewOrder(true)}
-              disabled={!orderId}
+              disabled={!selectedOrder}
               className="col-span-2 flex items-center bg-black/80 justify-center gap-2 mt-1 py-2.5 cursor-pointer border rounded-xl text-sm text-white hover:bg-gray-300 hover:text-black"
             >
               <Eye size={16} />
@@ -125,18 +162,18 @@ export default function TableActionDialog({
       </Dialog>
 
       {/* Add-On Modal */}
-      {showAddOnModal && dish && (
+      {showAddOnModal && selectedOrder && (
         <AddOnModal
-          orderId={orderId}
-          dish={dish}
+          orderId={selectedOrder.id}
+          dish={selectedOrder.items?.[0]?.dish} // or customize as needed
           onClose={() => setShowAddOnModal(false)}
         />
       )}
 
       {/* View Order Dialog */}
-      {showViewOrder && order && (
+      {showViewOrder && selectedOrder && (
         <ViewOrderDialog
-          order={order}
+          order={selectedOrder}
           tableName={tableName}
           onClose={() => setShowViewOrder(false)}
         />
@@ -152,9 +189,8 @@ export default function TableActionDialog({
           </DialogHeader>
 
           <p className="text-gray-600 text-sm">
-            Are you sure you want to{" "}
-            {confirmAction === "complete" ? "complete" : "cancel"} order #
-            {orderId} at table {tableName}?
+            Are you sure you want to {confirmAction} order #
+            {selectedOrder?.id} at table {tableName}?
           </p>
 
           <DialogFooter className="flex justify-between mt-4">

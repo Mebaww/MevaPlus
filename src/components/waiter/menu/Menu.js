@@ -13,30 +13,31 @@ export default function Menu({ categories, allDishes }) {
   }, [activeCategory, allDishes]);
 
   return (
-    <div className="px-2">
-      <CategorySelector
-        categories={categories}
-        active={activeCategory}
-        onChange={setActiveCategory}
-      />
+   <div className="px-2 pb-[80px]"> {/* pb = padding-bottom */}
+  <CategorySelector
+    categories={categories}
+    active={activeCategory}
+    onChange={setActiveCategory}
+  />
 
-      {/* Dish Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mt-4">
-        {filteredDishes.map((item) => (
-          <MenuCard
-            key={item.id}
-            dishId={item.id}
-            name={item.name}
-            isFasting={item.isFasting}
-            description={item.description}
-            image={item.image}
-            price={item.price}
-            modifierGroups={item.ModifierGroup}  
-            directAddOns={item.directAddOns}      // note casing and plural
-            category={item.category?.name ?? "Uncategorized"}
-          />
-        ))}
-      </div>
-    </div>
+  {/* Dish Cards */}
+  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mt-4">
+    {filteredDishes.map((item) => (
+      <MenuCard
+        key={item.id}
+        dishId={item.id}
+        name={item.name}
+        isFasting={item.isFasting}
+        description={item.description}
+        image={item.image}
+        price={item.price}
+        modifierGroups={item.ModifierGroup}  
+        directAddOns={item.directAddOns}
+        category={item.category?.name ?? "Uncategorized"}
+      />
+    ))}
+  </div>
+</div>
+
   );
 }
