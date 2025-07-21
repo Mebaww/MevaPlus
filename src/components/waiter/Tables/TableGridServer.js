@@ -78,7 +78,7 @@ export default async function TableGrid() {
 
     return <TableGridClient tables={tables} visits={visits} />;
   } catch (error) {
-    console.error("Error fetching tables or visits data:", error);
+   
     return <TableGridClient tables={[]} visits={[]} />;
   }
 }

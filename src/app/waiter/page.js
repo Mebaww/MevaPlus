@@ -56,7 +56,6 @@ const getAllDishes = await prisma.dish.findMany({
     },
   });
 
-  console.log(getAllDishes);
   return (
     <ResponsiveLayout>
       <TopBar />

@@ -1,8 +1,16 @@
-// components/CategorySelector.jsx
 "use client";
 
-import { LayoutGrid, Pizza, CupSoda, Utensils, Drumstick, Search, Settings2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  LayoutGrid,
+  Pizza,
+  CupSoda,
+  Utensils,
+  Drumstick,
+  Search,
+  X,
+  Settings2,
+} from "lucide-react";
+import { useEffect, useState, useRef } from "react";
 
 const iconMap = {
   All: LayoutGrid,
@@ -12,16 +20,74 @@ const iconMap = {
   "Main Dishes": Drumstick,
 };
 
-export default function CategorySelector({ categories = [], active, onChange }) {
+export default function CategorySelector({
+  categories = [],
+  active,
+  onChange,
+  searchValue,
+  onSearchChange,
+}) {
   const allCategories = [{ id: 0, name: "All" }, ...categories];
 
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const inputRef = useRef();
+
+  useEffect(() => {
+    if (searchOpen) {
+      inputRef.current?.focus();
+    }
+  }, [searchOpen]);
+
+  const handleSearchToggle = () => {
+    if (searchOpen && searchValue !== "") {
+      onSearchChange("");
+    }
+    setSearchOpen(!searchOpen);
+  };
+
   return (
-    <section className=" mt-2">
-      <div className="flex justify-between">
+    <section className="mt-2">
+      <div className="flex justify-between items-center">
         <h1 className="text-xl font-semibold text-primary mb-3">Menu</h1>
-        <div className="flex gap-2">
-          <Search size={30} className="cursor-pointer p-1.5 border rounded-full border-neutral-400" />
-          <Settings2 size={30} className="cursor-pointer border p-1.5 rounded-full border-neutral-300" />
+
+        <div className="flex gap-2 items-center">
+          <div
+            className={`relative transition-all duration-300 ${searchOpen ? "w-52" : "w-10"} overflow-hidden`}
+          >
+            <div className="flex items-center ">
+              {searchOpen && (
+                <div className=" rounded-full bg-white border border-neutral-300 px-2 py-1 overflow-hidden flex items-center">
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    value={searchValue}
+                    onChange={(e) => onSearchChange(e.target.value)}
+                    placeholder="Search..."
+                    className="ml-2 outline-none bg-white text-sm w-full"
+                  />
+                </div>
+              )}
+              {searchOpen && searchValue && (
+                <X
+                  onClick={() => onSearchChange("")} // Clear search via parent's setter
+                  className="w-4 h-4 ml-2 cursor-pointer text-gray-500 hover:text-red-500"
+                />
+              )}
+            </div>
+          </div>
+
+          <button
+            onClick={handleSearchToggle}
+            className="p-1.5 rounded-full shadow-lg cursor-pointer bg-white  transition"
+          >
+            {searchOpen ? <X size={20} /> : <Search size={22} />}
+          </button>
+
+          <Settings2
+            size={31}
+            className="cursor-pointer  p-1.5 rounded-full shadow-lg bg-white  transition"
+          />
         </div>
       </div>
 
@@ -42,7 +108,9 @@ export default function CategorySelector({ categories = [], active, onChange }) 
                 }
               `}
             >
-              <Icon className={`w-4 h-4 ${isActive ? "text-white" : "text-primary"}`} />
+              <Icon
+                className={`w-4 h-4 ${isActive ? "text-white" : "text-primary"}`}
+              />
               <span>{name}</span>
             </button>
           );

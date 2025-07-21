@@ -6,38 +6,53 @@ import CategorySelector from "@/components/shared/categories/cat";
 
 export default function Menu({ categories, allDishes }) {
   const [activeCategory, setActiveCategory] = useState("All");
+  const [search, setSearch] = useState("");
 
   const filteredDishes = useMemo(() => {
-    if (activeCategory === "All") return allDishes;
-    return allDishes.filter((dish) => dish.category?.name === activeCategory);
-  }, [activeCategory, allDishes]);
+    let dishes = allDishes;
+
+    if (activeCategory !== "All") {
+      dishes = dishes.filter((dish) => dish.category?.name === activeCategory);
+    }
+
+    // Apply search filter ONLY if search value is not empty
+    if (search.trim()) {
+      // Use .trim() to handle whitespace-only searches
+      const searchLower = search.toLowerCase();
+      dishes = dishes.filter((dish) =>
+        dish.name.toLowerCase().includes(searchLower)
+      );
+    }
+
+    return dishes;
+  }, [activeCategory, search, allDishes]);
 
   return (
-   <div className="px-2 pb-[80px]"> {/* pb = padding-bottom */}
-  <CategorySelector
-    categories={categories}
-    active={activeCategory}
-    onChange={setActiveCategory}
-  />
-
-  {/* Dish Cards */}
-  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mt-4">
-    {filteredDishes.map((item) => (
-      <MenuCard
-        key={item.id}
-        dishId={item.id}
-        name={item.name}
-        isFasting={item.isFasting}
-        description={item.description}
-        image={item.image}
-        price={item.price}
-        modifierGroups={item.ModifierGroup}  
-        directAddOns={item.directAddOns}
-        category={item.category?.name ?? "Uncategorized"}
+    <div className="px-2 pb-[80px]">
+      <CategorySelector
+        categories={categories}
+        active={activeCategory}
+        onChange={setActiveCategory}
+        searchValue={search}
+        onSearchChange={setSearch}
       />
-    ))}
-  </div>
-</div>
 
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mt-4">
+        {filteredDishes.map((item) => (
+          <MenuCard
+            key={item.id}
+            dishId={item.id}
+            name={item.name}
+            isFasting={item.isFasting}
+            description={item.description}
+            image={item.image}
+            price={item.price}
+            modifierGroups={item.ModifierGroup}
+            directAddOns={item.directAddOns}
+            category={item.category?.name ?? "Uncategorized"}
+          />
+        ))}
+      </div>
+    </div>
   );
 }

@@ -4,7 +4,7 @@ import Image from "next/image";
 export const MenuCard = ({
   name,
   modifierGroups,
-  directAddOns, // note capital O
+  directAddOns, 
   image,
   price,
   isFasting,
@@ -14,7 +14,6 @@ export const MenuCard = ({
   const addToCart = useCartStore((s) => s.addToCart);
   const cart = useCartStore((s) => s.cart);
   const isSelected = !!cart[name];
-console.log("Menu Card", modifierGroups)
 
   return (
     <div className="bg-white rounded-xl shadow-sm hover:shadow-md flex flex-col text-sm">
