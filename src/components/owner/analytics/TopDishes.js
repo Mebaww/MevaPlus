@@ -2,15 +2,17 @@ import { startOfMonth, endOfMonth } from "date-fns";
 import prisma from "@/lib/prisma";
 
 export async function getTopDishesThisMonth(limit = 6, businessId) {
-  const start = startOfMonth(new Date("2025-06-01")); // replace with `new Date()` in production
-  const end = endOfMonth(new Date("2025-07-10"));
+  const now = new Date();
+  const start = startOfMonth(now);
+  const end = endOfMonth(now);
+
 
   const orderItems = await prisma.orderItem.findMany({
     where: {
       createdAt: { gte: start, lte: end },
       order: {
         businessId,
-        status: "completed", // or remove if you're not marking completed
+        status: "completed",
       },
     },
     select: {
@@ -21,9 +23,7 @@ export async function getTopDishesThisMonth(limit = 6, businessId) {
       quantity: true,
     },
   });
-
   const counts = {};
-
   for (const item of orderItems) {
     const key = item.dishId;
     if (!counts[key]) {
@@ -38,3 +38,4 @@ export async function getTopDishesThisMonth(limit = 6, businessId) {
 
   return sorted;
 }
+

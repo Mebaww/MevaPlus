@@ -37,21 +37,13 @@ import { getTopDishesThisMonth } from "@/components/owner/analytics/TopDishes";
 
 
 
-const chartData = [
-  { label: "Cheese Burger", quantity: 320 },
-  { label: "Veggie Pizza", quantity: 280 },
-  { label: "Shawarma", quantity: 260 },
-  { label: "Steak", quantity: 240 },
-  { label: "Spaghetti", quantity: 210 },
-  { label: "Club Sandwich", quantity: 180 },
-]
 
 
 export default async function OverviewDashboard() {
    const session = await getServerSession(authOptions);
   const businessId = session?.user?.businessId;
-
   const topDishes = await getTopDishesThisMonth(6, businessId);
+  
   return (
     <div className=" min-h-screen bg-neutral-50">
       {/* Main Content */}

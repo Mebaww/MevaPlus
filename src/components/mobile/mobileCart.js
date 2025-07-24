@@ -40,14 +40,14 @@ export default function MobileCart() {
   } = useCartStore();
   const router = useRouter();
   const pathname = usePathname();
-  const isDeliveryMode = pathname === "/waiter/delivery"; // This might need to align with CartDrawer's detection logic if it's different
+  const isDeliveryMode = pathname === "/waiter/delivery"; 
 
   const { data: session } = useSession();
   const user = session?.user;
 
   const cartItems = Object.values(cart);
 
-  // Calculate total price including modifiers and add-ons (This logic is already consistent)
+  // Calculate total price including modifiers and add-ons
   const totalAmount = cartItems.reduce((sum, item) => {
     const basePrice = item.price * item.quantity;
 
@@ -111,7 +111,6 @@ export default function MobileCart() {
 
     // Build order items payload with modifiers and add-ons selected only
     const orderItems = cartItems.map(
-      // Renamed `items` to `cartItems`
       ({
         dishId,
         name,
@@ -201,7 +200,7 @@ export default function MobileCart() {
       console.error("Axios error:", error);
     }
   };
-  // --- END: ORDERING LOGIC COPIED FROM CARTDRAWER ---
+
 
   return (
     <>
