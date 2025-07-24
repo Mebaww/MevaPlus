@@ -33,15 +33,14 @@ export default function MobileCart() {
     removeFromCart,
     updateNote,
     updateAddOnQuantity,
-    selectModifierOption, // Ensure this is available in your store
+    selectModifierOption,
     clearCart,
-    selectedTable,
-    clearSelectedTable, // Ensure this is available in your store
+    clearSelectedTable,
+    selectedTable, // ✅ add it here
   } = useCartStore();
-
   const router = useRouter();
   const pathname = usePathname();
-  const isDeliveryMode = pathname === "/delivery"; // This might need to align with CartDrawer's detection logic if it's different
+  const isDeliveryMode = pathname === "/waiter/delivery"; // This might need to align with CartDrawer's detection logic if it's different
 
   const { data: session } = useSession();
   const user = session?.user;
@@ -92,24 +91,27 @@ export default function MobileCart() {
 
   // --- START: ORDERING LOGIC COPIED FROM CARTDRAWER ---
   const handlePlaceOrder = async () => {
-    if (!selectedTable && !isDeliveryMode) { // Changed from `isDelivery` to `isDeliveryMode` for consistency
+    if (!selectedTable && !isDeliveryMode) {
       router.push("/waiter/tables");
       return;
     }
 
-    if (!user) { // Added user check for robustness
+    if (!user) {
+      // Added user check for robustness
       toast.error("Please log in to place an order.");
       router.push("/login");
       return;
     }
 
-    if (cartItems.length === 0) { // Added empty cart check
+    if (cartItems.length === 0) {
+      // Added empty cart check
       toast.error("Cart is empty.");
       return;
     }
 
     // Build order items payload with modifiers and add-ons selected only
-    const orderItems = cartItems.map( // Renamed `items` to `cartItems`
+    const orderItems = cartItems.map(
+      // Renamed `items` to `cartItems`
       ({
         dishId,
         name,
@@ -210,7 +212,9 @@ export default function MobileCart() {
           aria-label="Open cart"
         >
           <ShoppingCart className="w-5 h-5" />
-          <span className="text-sm font-semibold">{totalAmount.toFixed(2)} Br</span>
+          <span className="text-sm font-semibold">
+            {totalAmount.toFixed(2)} Br
+          </span>
         </button>
       )}
 
@@ -219,7 +223,10 @@ export default function MobileCart() {
           {/* Header */}
           <div className="flex justify-between items-center px-4 py-3 border-b shadow-sm">
             <h2 className="text-lg font-bold text-primary">Current Order</h2>
-            <button onClick={() => setIsExpanded(false)} aria-label="Close cart">
+            <button
+              onClick={() => setIsExpanded(false)}
+              aria-label="Close cart"
+            >
               <X className="w-6 h-6 text-gray-600" />
             </button>
           </div>
@@ -267,7 +274,8 @@ export default function MobileCart() {
 
                       {(addOnsTotal > 0 || modifiersTotal > 0) && (
                         <p className="text-xs text-gray-600">
-                          Extras: +{(addOnsTotal + modifiersTotal).toFixed(2)} Br
+                          Extras: +{(addOnsTotal + modifiersTotal).toFixed(2)}{" "}
+                          Br
                         </p>
                       )}
 
@@ -276,7 +284,9 @@ export default function MobileCart() {
                       </p>
 
                       {item.note && (
-                        <p className="text-[11px] text-gray-600 italic mt-1">📝 {item.note}</p>
+                        <p className="text-[11px] text-gray-600 italic mt-1">
+                          📝 {item.note}
+                        </p>
                       )}
                     </div>
 
@@ -288,7 +298,9 @@ export default function MobileCart() {
                       >
                         <Minus className="w-4 h-4" />
                       </button>
-                      <span className="text-sm font-semibold">{item.quantity}</span>
+                      <span className="text-sm font-semibold">
+                        {item.quantity}
+                      </span>
                       <button
                         onClick={() => addToCart(item)}
                         className="p-1 bg-neutral-200 rounded-full"
@@ -323,7 +335,11 @@ export default function MobileCart() {
                         aria-expanded={showAddOns}
                         aria-controls={`addons-${item.name}`}
                       >
-                        {showAddOns ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                        {showAddOns ? (
+                          <ChevronUp size={14} />
+                        ) : (
+                          <ChevronDown size={14} />
+                        )}
                         Add-ons
                       </button>
                     )}
@@ -335,7 +351,11 @@ export default function MobileCart() {
                         aria-expanded={showModifiers}
                         aria-controls={`modifiers-${item.name}`}
                       >
-                        {showModifiers ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                        {showModifiers ? (
+                          <ChevronUp size={14} />
+                        ) : (
+                          <ChevronDown size={14} />
+                        )}
                         Modifiers
                       </button>
                     )}
@@ -372,9 +392,9 @@ export default function MobileCart() {
                         <div key={group.id}>
                           <p className="font-semibold text-sm">{group.name}</p>
                           {(group.options || []).map((opt) => {
-                            const isSelected = (group.selectedOptions || []).some(
-                              (sel) => sel.id === opt.id
-                            );
+                            const isSelected = (
+                              group.selectedOptions || []
+                            ).some((sel) => sel.id === opt.id);
                             return (
                               <ModifierOptionRadio
                                 key={opt.id}
@@ -383,7 +403,11 @@ export default function MobileCart() {
                                 option={opt}
                                 isSelected={isSelected}
                                 onSelect={() =>
-                                  selectModifierOption(item.name, group.name, opt.id)
+                                  selectModifierOption(
+                                    item.name,
+                                    group.name,
+                                    opt.id
+                                  )
                                 }
                               />
                             );
@@ -410,13 +434,13 @@ export default function MobileCart() {
                   : "bg-primary hover:bg-primary/90 text-white"
               }`}
               onClick={handlePlaceOrder}
-              disabled={!isDeliveryMode && !selectedTable}
+              disabled={false}
             >
               {isDeliveryMode
                 ? "Place Order"
                 : selectedTable
-                ? `Submit Order for Table: ${selectedTable.name}`
-                : "Assign Table"}
+                  ? `Submit Order for Table: ${selectedTable.name}`
+                  : "Assign Table"}
             </button>
           </div>
         </div>
