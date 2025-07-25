@@ -28,7 +28,7 @@ export default function InviteSignupForm({ invite }) {
   const onSubmit = async (data) => {
     try {
       const payload = { ...data, email: invite.email };
-      await axios.post("/api/invite/register", payload);
+      await axios.post("/api/admin/invite/register", payload);
 
       toast.success("Account created! You can now log in.");
       router.push("/login");

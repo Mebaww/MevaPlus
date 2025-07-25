@@ -61,8 +61,8 @@ body {
   --color-secondary: var(--color-accent);
   --color-secondary-foreground: var(--color-dark);
 
-  --color-muted: #888888; /* customize as you want */
-  --color-muted-foreground: #555555;
+  --color-muted: #000; /* customize as you want */
+  --color-muted-foreground: #000;
 
   --color-accent: var(--color-accent);
   --color-accent-foreground: var(--color-dark);

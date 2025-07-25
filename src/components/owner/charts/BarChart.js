@@ -22,30 +22,29 @@ export const description = "A mixed bar chart"
 export function ChartBarMixed({ chartData }) {
 
 
-  // Optional fallback to avoid undefined crash
   const data = chartData || []
 
   return (
     <Card className="bg-white dark:bg-card">
       <CardHeader className={'flex justify-between w-full'}>
         <CardTitle>Popular Dishes</CardTitle>
-        <CardDescription>Top-selling items (last 1 months)</CardDescription>
+        <CardDescription>Top-selling items (last month)</CardDescription>
       </CardHeader>
-
       <CardContent className={'px-3'}>
         <ChartContainer config={{}}> 
           <BarChart
             data={data}
             layout="vertical"
-            
-            margin={{ left: 20 }}
+            barSize={25}
+            margin={{ top: 5, right: 20, bottom: 5, left: 20 }}
+            width={500}
             height={400}
           >
             <YAxis
               dataKey="label"
               type="category"
               tickLine={false}
-              tickMargin={10}
+              tickMargin={5}
               axisLine={false}
             />
             <XAxis dataKey="quantity" type="number" hide />

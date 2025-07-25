@@ -1,84 +1,49 @@
-import prisma from "@/lib/prisma";
+"use client";
+
+import { useEffect, useState } from "react";
 import TableGridClient from "./TableGridClient";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/authOptions";
+import axios from "axios";
+import { Skeleton } from "@/components/ui/skeleton";
 
-export default async function TableGrid() {
-  const session = await getServerSession(authOptions);
-  const businessId = session?.user?.businessId;
+export default function TableGrid() {
+  const [data, setData] = useState({ tables: [], visits: [] });
+  const [loading, setLoading] = useState(true);
 
-  if (!businessId) {
-    return <TableGridClient tables={[]} visits={[]} />;
-  }
+  useEffect(() => {
+    async function fetchTableData() {
+      try {
+        const res = await axios.get("/api/waiter/tables");
+        setData(res.data);
+      } catch (err) {
+        console.error("Failed to fetch table data", err);
+      } finally {
+        setLoading(false);
+      }
+    }
 
-  try {
-    // Fetch tables to display layout, shape, etc.
-    const tables = await prisma.table.findMany({
-      where: { businessId },
-      orderBy: { id: "asc" },
-      select: {
-        id: true,
-        name: true,
-        seats: true,
-        shape: true,
-        status: true,
-      },
-    });
+    fetchTableData();
+  }, []);
 
-    // Fetch active visits with all orders and items
-    const visits = await prisma.visit.findMany({
-      where: {
-        businessId,
-        endedAt: null, // active visits only
-      },
-      orderBy: { startedAt: "desc" },
-      include: {
-        table: true,
-        orders: {
-          
-          select: {
-            id: true,
-            user: true, // waiter info
-            total: true,
-            createdAt: true,
+  if (loading) {
+    return (
+      <div className="p-4 space-y-4">
+        {/* Heading or context skeleton */}
+        <Skeleton className="h-6 w-1/3 bg-muted/50" />
+
+        {/* Grid of table cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="relative p-3 rounded-xl border bg-white shadow-sm space-y-3">
             
-            status: true,
-            items: {
-              include: {             
-                modifierSelections: {
-                  include: {
-                    modifierOption: {
-                      include: {
-                        modifierGroup: true,
-                      },
-                    },
-                    modifierGroup: true,
-                  },
-                },
-                addOns: {
-                  include: {
-                    addOn: true,
-                  },
-                },
-                dish: {
-                  include: {
-                    directAddOns: true,
-                    ModifierGroup: {
-                      include: { options: true },
-                    },
-                  },
-                },
-              },
-            },
-          
-          }
-        },
-      },
-    });
 
-    return <TableGridClient tables={tables} visits={visits} />;
-  } catch (error) {
-   
-    return <TableGridClient tables={[]} visits={[]} />;
+              <Skeleton className="h-20 w-full rounded-lg bg-muted/50" />
+              <Skeleton className="h-4 w-1/2 bg-muted/50 mx-auto" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
   }
+
+  return <TableGridClient tables={data.tables} visits={data.visits} />;
 }

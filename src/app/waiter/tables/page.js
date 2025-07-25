@@ -6,8 +6,6 @@ const Tables = () => {
   return (
     <ResponsiveLayout>
       <>
-       
-
         <TopBar />
         <TableGrid />
       </>

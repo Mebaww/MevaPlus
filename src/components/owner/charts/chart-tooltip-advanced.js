@@ -18,14 +18,7 @@ import {
 
 export const description = "A stacked bar chart with a legend"
 
-const chartData = [
-  { date: "2024-07-15", dine_In: 450, Delivery: 300 },
-  { date: "2024-07-16", dine_In: 380, Delivery: 420 },
-  { date: "2024-07-17", dine_In: 520, Delivery: 120 },
-  { date: "2024-07-18", dine_In: 140, Delivery: 550 },
-  { date: "2024-07-19", dine_In: 600, Delivery: 350 },
-  { date: "2024-07-20", dine_In: 480, Delivery: 400 },
-]
+
 
 const chartConfig = {
   dine_In: {
@@ -38,7 +31,7 @@ const chartConfig = {
   },
 } 
 
-export function ChartTooltipAdvanced() {
+export function ChartTooltipAdvanced({chartData}) {
   return (
     <Card className={'bg-white '}>
       <CardHeader>
@@ -51,15 +44,11 @@ export function ChartTooltipAdvanced() {
         <ChartContainer config={chartConfig}>
           <BarChart accessibilityLayer data={chartData}>
             <XAxis
-              dataKey="date"
+              dataKey="week"
               tickLine={false}
               tickMargin={20}
               axisLine={false}
-              tickFormatter={(value) => {
-                return new Date(value).toLocaleDateString("en-US", {
-                  weekday: "short",
-                })
-              }}
+              tickFormatter={(value) => value.replace("Week of ", "")}
             />
             <Bar
               dataKey="dine_In"

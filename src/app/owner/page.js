@@ -12,18 +12,7 @@ import {
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-import {
-  ResponsiveContainer,
-  BarChart,
-  LineChart,
-  XAxis,
-  YAxis,
-  Tooltip,
-  Bar,
-  Line,
-  CartesianGrid,
-  Legend,
-} from "recharts";
+
 import { ChartAreaInteractive } from "@/components/owner/charts/ChartArea";
 import { ChartTooltipAdvanced } from "@/components/owner/charts/chart-tooltip-advanced";
 import { ChartBarMixed } from "@/components/owner/charts/BarChart";
@@ -32,18 +21,17 @@ import TopBar from "@/components/owner/topBarOwner";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { getTopDishesThisMonth } from "@/components/owner/analytics/TopDishes";
-
-
-
-
-
+import { getOrderTypeAnalytics } from "@/components/owner/analytics/Order-By-Type";
+import { getRevenueData } from "@/components/owner/analytics/revenue";
 
 
 export default async function OverviewDashboard() {
    const session = await getServerSession(authOptions);
   const businessId = session?.user?.businessId;
   const topDishes = await getTopDishesThisMonth(6, businessId);
-  
+  const OrderbyType = await getOrderTypeAnalytics(businessId);
+   const revenueData = await getRevenueData(businessId);
+   
   return (
     <div className=" min-h-screen bg-neutral-50">
       {/* Main Content */}
@@ -106,12 +94,11 @@ export default async function OverviewDashboard() {
           </Card>
         </div>
 
-        <ChartAreaInteractive />
+        <ChartAreaInteractive chartData={revenueData}   initialTimeRange='30d' isServerRendered={true} businessId={businessId}/>
 
         {/* Bar Charts */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 mt-4 pb-10">
-          {/* Popular Dishes */}
-          <ChartTooltipAdvanced />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 mt-4 pb-10">    
+          <ChartTooltipAdvanced  chartData={OrderbyType}/>
           <ChartBarMixed chartData={topDishes} />
         </div>
       </main>
