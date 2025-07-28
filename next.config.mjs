@@ -1,17 +1,25 @@
 
-import pkg from 'next-pwa';
-const  withPWA  = pkg;
+import withPWA from 'next-pwa';
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  
-  // Optional PWA config (can customize)
-  pwa: {
-    dest: 'public',
-    register: true,
-    skipWaiting: true,
-   
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'img.freepik.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'cdn.pixabay.com',
+      },
+    ],
   },
 };
 
-export default withPWA(nextConfig);
+export default withPWA({
+  ...nextConfig,
+  dest: 'public',
+  register: true,
+  skipWaiting: true,
+});
