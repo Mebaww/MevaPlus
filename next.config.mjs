@@ -1,4 +1,4 @@
-// next.config.mjs
+
 import pkg from 'next-pwa';
 const  withPWA  = pkg;
 
