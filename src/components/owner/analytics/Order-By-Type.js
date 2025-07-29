@@ -1,11 +1,54 @@
-import { startOfMonth, endOfMonth, differenceInCalendarWeeks, startOfWeek } from "date-fns";
+import {
+  startOfWeek,
+  endOfWeek,
+  startOfDay,
+  endOfDay,
+  startOfMonth,
+  endOfMonth,
+  startOfYear,
+  endOfYear,
+  format,
+  differenceInCalendarWeeks,
+  differenceInCalendarMonths,
+  addDays,
+  subDays,
+  subMonths,
+  subYears,
+} from "date-fns";
 import prisma from "@/lib/prisma";
 
-export async function getOrderTypeAnalytics(businessId) {
+export async function getOrderTypeAnalytics(businessId, timeRange = "30d") {
   const now = new Date();
-  const start = startOfMonth(now);
-  const end = endOfMonth(now);
 
+  // Dynamically compute start and end based on timeRange
+  let start, end;
+  switch (timeRange) {
+    case "7d":
+      start = startOfDay(subDays(now, 6));
+      end = endOfDay(now);
+      break;
+    case "30d":
+      start = startOfDay(subDays(now, 29));
+      end = endOfDay(now);
+      break;
+    case "90d":
+      start = startOfDay(subDays(now, 89));
+      end = endOfDay(now);
+      break;
+    case "180d":
+      start = startOfDay(subDays(now, 179));
+      end = endOfDay(now);
+      break;
+    case "1y":
+      start = startOfDay(subYears(now, 1));
+      end = endOfDay(now);
+      break;
+    default:
+      start = startOfDay(subDays(now, 29));
+      end = endOfDay(now);
+  }
+
+  // Fetch order items and group by orderId
   const grouped = await prisma.orderItem.groupBy({
     by: ["orderId"],
     where: {
@@ -34,39 +77,62 @@ export async function getOrderTypeAnalytics(businessId) {
     },
   });
 
-  const dataByWeek = {};
+  const dataByPeriod = {};
 
   for (const item of grouped) {
     const order = orders.find((o) => o.id === item.orderId);
     if (!order) continue;
 
-    // Get the Monday of the order date week
-    const weekStart = startOfWeek(order.createdAt, { weekStartsOn: 1 });
+    let label = "";
 
-    // Calculate week number relative to the first week of the month
-    const weekNumber = differenceInCalendarWeeks(weekStart, start, { weekStartsOn: 1 }) + 1;
+    if (timeRange === "7d") {
+      // Group by weekday name (Mon, Tue)
+      label = format(order.createdAt, "EEE");
+    } else if (["30d", "90d"].includes(timeRange)) {
+      // Group by Week number relative to start
+      const weekStart = startOfWeek(order.createdAt, { weekStartsOn: 1 });
+      const weekNumber = differenceInCalendarWeeks(weekStart, start, { weekStartsOn: 1 }) + 1;
+      label = `Week ${weekNumber}`;
+    } else if (["180d", "1y"].includes(timeRange)) {
+      // Group by month (e.g., Jun, Jul)
+      label = format(order.createdAt, "MMM");
+    }
 
-    const weekLabel = `Week ${weekNumber}`;
-
-    if (!dataByWeek[weekLabel]) {
-      dataByWeek[weekLabel] = {
-        week: weekLabel,
+    if (!dataByPeriod[label]) {
+      dataByPeriod[label] = {
+        period: label,
         dine_In: 0,
         Delivery: 0,
       };
     }
-
     if (order.type === "dine_in") {
-      dataByWeek[weekLabel].dine_In += item._sum.quantity || 0;
+      dataByPeriod[label].dine_In += item._sum.quantity || 0;
     } else if (order.type === "delivery") {
-      dataByWeek[weekLabel].Delivery += item._sum.quantity || 0;
+      dataByPeriod[label].Delivery += item._sum.quantity || 0;
     }
   }
 
-  // Sort by week number ascending (Week 1, Week 2,...)
-  return Object.values(dataByWeek).sort((a, b) => {
-    const aNum = parseInt(a.week.replace("Week ", ""));
-    const bNum = parseInt(b.week.replace("Week ", ""));
-    return aNum - bNum;
+  // Sort result
+  const sorted = Object.values(dataByPeriod).sort((a, b) => {
+    // Sort by weekday order for 7d
+    if (timeRange === "7d") {
+      const dayOrder = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      return dayOrder.indexOf(a.period) - dayOrder.indexOf(b.period);
+    }
+
+    // Sort by week number
+    if (["30d", "90d"].includes(timeRange)) {
+      return parseInt(a.period.replace("Week ", "")) - parseInt(b.period.replace("Week ", ""));
+    }
+
+    // Sort by month index
+    if (["180d", "1y"].includes(timeRange)) {
+      const monthOrder = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      return monthOrder.indexOf(a.period) - monthOrder.indexOf(b.period);
+    }
+
+    return 0;
   });
+
+  return sorted;
 }

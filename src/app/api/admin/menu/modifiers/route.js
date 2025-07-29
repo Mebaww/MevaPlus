@@ -7,11 +7,11 @@ export async function POST(req) {
     const {
       name,
       businessId,
-      dishId = null, // optional for global modifier
+      dishId ,
       minSelect = 0,
       maxSelect = 1,
       required = false,
-      options = [], // [{name, price}]
+      options = [], 
     } = body;
 
     if (!name || !businessId) {

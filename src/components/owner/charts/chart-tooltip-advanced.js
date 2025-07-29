@@ -18,49 +18,44 @@ import {
 
 export const description = "A stacked bar chart with a legend"
 
-
-
 const chartConfig = {
-  dine_In: {
-    label: "dine_In",
+  dineIn: {
+    label: "Dine-In",
     color: "var(--color-primary)",
   },
-  Delivery: {
+  delivery: {
     label: "Delivery",
     color: "var(--color-accent)",
   },
-} 
+}
 
-export function ChartTooltipAdvanced({chartData}) {
+export function ChartTooltipAdvanced({ chartData }) {
   return (
-    <Card className={'bg-white '}>
+    <Card className="bg-white">
       <CardHeader>
-        <CardTitle>Tooltip - Advanced</CardTitle>
-        <CardDescription>
-          Tooltip with custom formatter and total.
-        </CardDescription>
+        <CardTitle>Revenue Breakdown</CardTitle>
+        <CardDescription>Stacked revenue by order type.</CardDescription>
       </CardHeader>
-      <CardContent className={'px-3'}>
+      <CardContent className="px-3">
         <ChartContainer config={chartConfig}>
           <BarChart accessibilityLayer data={chartData}>
             <XAxis
-              dataKey="week"
+              dataKey="label" // use preformatted label
               tickLine={false}
               tickMargin={20}
               axisLine={false}
-              tickFormatter={(value) => value.replace("Week of ", "")}
             />
             <Bar
-              dataKey="dine_In"
+              dataKey="dineIn"
               stackId="a"
               barSize={40}
-              fill="var(--color-dine_In)"
+              fill="var(--color-primary)"
               radius={[0, 0, 4, 4]}
             />
             <Bar
-              dataKey="Delivery"
+              dataKey="delivery"
               stackId="a"
-              fill="var(--color-Delivery)"
+              fill="var(--color-accent)"
               radius={[4, 4, 0, 0]}
             />
             <ChartTooltip
@@ -71,29 +66,25 @@ export function ChartTooltipAdvanced({chartData}) {
                   formatter={(value, name, item, index) => (
                     <>
                       <div
-                        className="h-2 w-2 shrink-0 rounded-[2px] bg-(--color-bg)"
-                        style={
-                          {
-                            "--color-bg": `var(--color-${name})`,
-                          } 
-                        }
+                        className="h-2 w-2 shrink-0 rounded-[2px]"
+                        style={{
+                          backgroundColor: chartConfig[name]?.color,
+                        }}
                       />
-                      {chartConfig[name]?.label ||
-                        name}
+                      {chartConfig[name]?.label || name}
                       <div className="text-foreground ml-auto flex items-baseline gap-0.5 font-mono font-medium tabular-nums">
                         {value}
                         <span className="text-muted-foreground font-normal">
-                          Orders
+                          Birr
                         </span>
                       </div>
-                      {/* Add this after the last item */}
                       {index === 1 && (
                         <div className="text-foreground mt-1.5 flex basis-full items-center border-t pt-1.5 text-xs font-medium">
                           Total
                           <div className="text-foreground ml-auto flex items-baseline gap-0.5 font-mono font-medium tabular-nums">
-                            {item.payload.dine_In + item.payload.Delivery}
+                            {item.payload.dineIn + item.payload.delivery}
                             <span className="text-muted-foreground font-normal">
-                              Orders
+                              Birr
                             </span>
                           </div>
                         </div>
@@ -103,7 +94,7 @@ export function ChartTooltipAdvanced({chartData}) {
                 />
               }
               cursor={false}
-              defaultIndex={1}
+              defaultIndex={chartData.length - 1}
             />
           </BarChart>
         </ChartContainer>

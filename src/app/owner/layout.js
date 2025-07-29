@@ -2,9 +2,11 @@ import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/s
 import { AppSidebar } from "@/components/owner/sidebar/app-sidebar"
 
 export default function Layout({ children }) {
+  
   return (
     <SidebarProvider>
       <div className="flex w-full h-svh"> {/*  flex layout wrapper */}
+        
         <AppSidebar /> {/* The actual sidebar */}
         <SidebarInset> {/* Optional: adds padding & styling based on variant */}
           <SidebarTrigger className="m-2" /> {/* Trigger button */}

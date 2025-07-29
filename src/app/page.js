@@ -9,7 +9,7 @@ export default async function HomePage() {
     redirect("/login");
   }
 
-  // Redirect based on user role
+
   const role = session.user.role;
 
   switch (role) {
