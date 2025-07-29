@@ -156,6 +156,7 @@ export async function getRevenueData(businessId: number, timeRange = "30d") {
 
   return sortedData.map(item => ({
     ...item,
+    total: item.dineIn + item.delivery,
     label: formatLabel(item.date, timeRange),
   }));
 }

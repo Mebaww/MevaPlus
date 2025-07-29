@@ -5,8 +5,7 @@ export default function Layout({ children }) {
   
   return (
     <SidebarProvider>
-      <div className="flex w-full h-svh"> {/*  flex layout wrapper */}
-        
+      <div className="flex w-full h-svh"> {/*  flex layout wrapper */}  
         <AppSidebar /> {/* The actual sidebar */}
         <SidebarInset> {/* Optional: adds padding & styling based on variant */}
           <SidebarTrigger className="m-2" /> {/* Trigger button */}

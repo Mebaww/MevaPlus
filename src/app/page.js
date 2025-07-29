@@ -16,7 +16,7 @@ export default async function HomePage() {
     case "waiter":
       redirect("/waiter");
     case "owner":
-      redirect("/owner");
+      redirect("/owner/dashboard");
     case "kitchen":
       redirect("/kitchen");
     case "platform":

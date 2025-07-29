@@ -27,11 +27,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 const chartConfig = {
   dineIn: {
     label: "Dine In",
-    color: "hsl(var(--chart-1))",
+    color: "hsl(var(--chart-2))",
   },
   delivery: {
     label: "Delivery",
-    color: "hsl(var(--chart-2))",
+    color: "hsl(var(--chart-1))",
+  },
+  total: {
+    label: "Total Revenue",
+    color: "hsl(var(--chart-3))",
   },
 };
 
@@ -92,7 +96,7 @@ export function ChartAreaInteractive({ chartData, businessId }) {
               <defs>
                 <linearGradient id="fillDelivery" x1="0" y1="0" x2="0" y2="1">
                   <stop
-                    offset="5%"
+                    offset="15%"
                     stopColor="var(--color-chart-2)"
                     stopOpacity={0.8}
                   />
@@ -113,6 +117,18 @@ export function ChartAreaInteractive({ chartData, businessId }) {
                     stopColor="var(--color-chart-1)"
                     stopOpacity={0.1}
                   />
+                  <linearGradient id="fillTotal" x1="0" y1="0" x2="0" y2="1">
+                    <stop
+                      offset="5%"
+                      stopColor="var(--color-chart-3)"
+                      stopOpacity={0.8}
+                    />
+                    <stop
+                      offset="95%"
+                      stopColor="var(--color-chart-3)"
+                      stopOpacity={0.1}
+                    />
+                  </linearGradient>
                 </linearGradient>
               </defs>
               <CartesianGrid vertical={false} />
@@ -120,8 +136,8 @@ export function ChartAreaInteractive({ chartData, businessId }) {
                 dataKey="label" // Using the 'label' provided by the backend's formatLabel function
                 tickLine={false}
                 axisLine={false}
-                tickMargin={8}
-                minTickGap={32} // Prevents labels from overlapping too much
+                tickMargin={12}
+                minTickGap={30} // Prevents labels from overlapping too much
               />
               <YAxis
                 tickLine={false}
@@ -136,13 +152,13 @@ export function ChartAreaInteractive({ chartData, businessId }) {
                     labelFormatter={(value) => value} // Use the 'label' as is for the tooltip title
                     indicator="dot" // Small dot next to values in tooltip
                     nameKey={{
-                   
                       dineIn: "Dine In",
                       delivery: "Delivery",
+                      total: "Total Revenue",
                     }}
                     valueFormatter={(value) =>
                       `ETB ${parseFloat(value).toFixed(2)}`
-                    } 
+                    }
                   />
                 }
               />
@@ -158,6 +174,13 @@ export function ChartAreaInteractive({ chartData, businessId }) {
                 type="monotone"
                 fill="url(#fillDineIn)"
                 stroke="var(--color-chart-1)"
+                strokeWidth={2}
+              />
+              <Area
+                dataKey="total"
+                type="monotone"
+                fill="url(#fillTotal)"
+                stroke="var(--color-chart-3)"
                 strokeWidth={2}
               />
               <ChartLegend content={<ChartLegendContent />} />

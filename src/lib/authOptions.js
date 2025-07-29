@@ -1,7 +1,8 @@
 import Credentials from "next-auth/providers/credentials";
 import prisma from "./prisma";
 import bcrypt from "bcrypt";
-
+import fs from "fs";
+import path from "path";  
 export const authOptions = {
   providers: [
     Credentials({

@@ -28,7 +28,7 @@ export function ChartBarMixed({ chartData }) {
     <Card className="bg-white dark:bg-card">
       <CardHeader className={'flex justify-between w-full'}>
         <CardTitle>Popular Dishes</CardTitle>
-        <CardDescription>Top-selling items (last month)</CardDescription>
+        <CardDescription>Top-selling dishes</CardDescription>
       </CardHeader>
       <CardContent className={'px-3'}>
         <ChartContainer config={{}}> 

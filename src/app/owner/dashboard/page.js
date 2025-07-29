@@ -59,10 +59,10 @@ export default async function OverviewDashboard({ searchParams }) {
   const topDish = topDishes?.[0];
   return (
     <div className=" min-h-screen bg-neutral-50">
-
+      {/* Main Content */}
       <main className="flex-1 px-4 md:px-3 lg:px-5">
         <div>
-          <h1 className="text-2xl font-semibold text-neutral-800 mb-4">
+          <h1 className="text-2xl font-semibold text-neutral-800 ">
             Overview Dashboard
           </h1>
           <TimeRangeSelector />
@@ -145,7 +145,6 @@ export default async function OverviewDashboard({ searchParams }) {
               delivery: item.Delivery,
             }))}
           />
-
           <ChartBarMixed chartData={topDishes} />
         </div>
       </main>
