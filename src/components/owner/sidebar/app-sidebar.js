@@ -48,6 +48,7 @@ const ROUTES = {
   menu: "/owner/menu",
   menuCategories: "/owner/menu/categories",
   menuTables: "/owner/menu/tables",
+  addons: "/owner/menu/addons",
   teamMembers: "/owner/team/",
   teamPermissions: "/owner/team/permissions",
   inventory: "/owner/inventory",
@@ -96,9 +97,9 @@ export function AppSidebar() {
       subRoutes.some((route) => normalizedPathname.startsWith(normalize(route)))
     );
   };
-  const {data: session} = useSession();
+  const { data: session } = useSession();
   const user = session?.user;
-  console.log("hey", user)
+  console.log("hey", user);
   return (
     <Sidebar className={"w-[10rem]"}>
       <SidebarHeader className="mx-4 text-xl font-bold">Cafe</SidebarHeader>
@@ -202,6 +203,18 @@ export function AppSidebar() {
                           )}
                         >
                           Tables
+                        </Link>
+                         <Link
+                          href={ROUTES.addons}
+                          className={cn(
+                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
+                            "hover:bg-[#7aba9a] hover:text-black",
+                            mounted &&
+                              isPathActive(ROUTES.addons) &&
+                              "bg-[#7aba9a] text-black"
+                          )}
+                        >
+                          Addons
                         </Link>
                       </SidebarMenuSubItem>
                     </SidebarMenuSub>

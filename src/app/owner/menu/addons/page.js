@@ -1,0 +1,48 @@
+import React from "react";
+import prisma from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/authOptions";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AddonSection } from "@/components/owner/addons/AddonsSection";
+import { ModifierSection } from "@/components/owner/addons/ModifierSection";
+
+const AddonPage = async () => {
+  const session = await getServerSession(authOptions);
+  const user = session?.user;
+
+  const [addons, modifierGroups] = await Promise.all([
+    prisma.addOn.findMany({
+      where: { businessId: user?.businessId },
+    }),
+    prisma.modifierGroup.findMany({
+      where: { businessId: user?.businessId },
+      include: { options: true },
+    }),
+  ]);
+
+  return (
+    <main className="p-6 space-y-4">
+      <header className="space-y-1">
+        <h1 className="text-2xl font-semibold text-primary">Add-ons & Modifiers</h1>
+        <p className="text-muted-foreground">Manage optional extras and modifier groups.</p>
+      </header>
+
+      <Tabs defaultValue="addons" className="w-full">
+        <TabsList className="border bg-white rounded-full w-full">
+          <TabsTrigger value="addons" className="w-1/2 rounded-full">Add-ons</TabsTrigger>
+          <TabsTrigger value="modifiers" className="w-1/2 rounded-full">Modifiers</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="addons">
+          <AddonSection addons={addons} />
+        </TabsContent>
+
+        <TabsContent value="modifiers">
+          <ModifierSection modifierGroups={modifierGroups} />
+        </TabsContent>
+      </Tabs>
+    </main>
+  );
+};
+
+export default AddonPage;
