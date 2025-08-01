@@ -104,17 +104,6 @@ const TopBar = () => {
   return (
     <header className="px-2 py-4 flex items-center justify-between z-20">
       <div className="flex items-center gap-5">
-        <button
-          onClick={toggleFullscreen}
-          className="p-3 bg-white rounded-full shadow-lg cursor-pointer lg:hidden hover:shadow-lg transition-all text-primary focus:outline-none focus:ring-2 focus:ring-primary"
-        >
-          {isFullscreen ? (
-            <Minimize className="w-5 h-5" />
-          ) : (
-            <Expand className="w-5 h-5" />
-          )}
-        </button>
-
         <div className="flex items-center gap-3">
           {user.logo && (
             <div className="relative w-10 h-10 rounded-full overflow-hidden border-2 border-neutral-400">
@@ -136,6 +125,22 @@ const TopBar = () => {
           </div>
         </div>
       </div>
+      <button
+        onClick={toggleFullscreen}
+        className="p-3 bg-white rounded-full shadow-lg cursor-pointer lg:hidden hover:shadow-lg transition-all text-primary focus:outline-none focus:ring-2 focus:ring-primary"
+      >
+        {isFullscreen ? (
+          <div className="flex items-center gap-1 flex-wrap">
+            <Minimize className="w-5 h-5" />
+            <h1>Exit Full Screen</h1>
+          </div>
+        ) : (
+          <div className="flex items-center gap-1">
+            <Expand className="w-5 h-5" />
+            <h1>Enter Full Screen</h1>
+          </div>
+        )}
+      </button>
 
       <div className="flex items-center gap-4">
         <button className="relative p-3 bg-white rounded-full shadow-md hover:shadow-lg transition-all focus:outline-none focus:ring-2 focus:ring-primary/50">

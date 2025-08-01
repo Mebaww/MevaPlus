@@ -1,16 +1,17 @@
-import { startOfMonth, endOfMonth } from "date-fns";
+
+
+
 import prisma from "@/lib/prisma";
+import { getDatesFromTimeRange } from "../utils/DataRange";
 
-export async function getTopDishesThisMonth(limit = 6, businessId) {
-  const now = new Date();
-  const start = startOfMonth(now);
-  const end = endOfMonth(now);
+export async function getTopDishes(limit = 6, businessId, timeRange = "30d") {
 
+  const { start, end } = getDatesFromTimeRange(timeRange);
 
   const orderItems = await prisma.orderItem.findMany({
     where: {
-      createdAt: { gte: start, lte: end },
       order: {
+        createdAt: { gte: start, lte: end },
         businessId,
         status: "completed",
       },
@@ -23,6 +24,7 @@ export async function getTopDishesThisMonth(limit = 6, businessId) {
       quantity: true,
     },
   });
+
   const counts = {};
   for (const item of orderItems) {
     const key = item.dishId;
@@ -38,4 +40,3 @@ export async function getTopDishesThisMonth(limit = 6, businessId) {
 
   return sorted;
 }
-

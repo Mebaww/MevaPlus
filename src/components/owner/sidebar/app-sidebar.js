@@ -99,10 +99,10 @@ export function AppSidebar() {
   };
   const { data: session } = useSession();
   const user = session?.user;
-  console.log("hey", user);
+
   return (
     <Sidebar className={"w-[10rem]"}>
-      <SidebarHeader className="mx-4 text-xl font-bold">Cafe</SidebarHeader>
+      <SidebarHeader className="mx-4 text-xl font-bold">{user?.businessName}</SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
@@ -204,10 +204,10 @@ export function AppSidebar() {
                         >
                           Tables
                         </Link>
-                         <Link
+                        <Link
                           href={ROUTES.addons}
                           className={cn(
-                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
+                            "flex w-full items-center gap-2 rounded-md px-2 py-2",
                             "hover:bg-[#7aba9a] hover:text-black",
                             mounted &&
                               isPathActive(ROUTES.addons) &&

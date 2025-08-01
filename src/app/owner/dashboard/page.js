@@ -1,9 +1,4 @@
 import {
-  LayoutDashboard,
-  BarChart3,
-  PieChart,
-  Settings,
-  Users,
   TrendingUp,
   Clock,
   DollarSign,
@@ -16,12 +11,11 @@ import { ChartTooltipAdvanced } from "@/components/owner/charts/chart-tooltip-ad
 import { ChartBarMixed } from "@/components/owner/charts/BarChart";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
-import { getTopDishesThisMonth } from "@/components/owner/analytics/TopDishes";
+import { getTopDishes } from "@/components/owner/analytics/TopDishes";
 import { getOrderTypeAnalytics } from "@/components/owner/analytics/Order-By-Type";
 import { getRevenueData } from "@/components/owner/analytics/revenue";
 import TimeRangeSelector from "@/components/owner/analytics/TimeRangeSelector";
 import Link from "next/link";
-// Modify the function signature to accept searchParams
 export default async function OverviewDashboard({ searchParams }) {
   const session = await getServerSession(authOptions);
   const businessId = session?.user?.businessId;
@@ -37,11 +31,9 @@ export default async function OverviewDashboard({ searchParams }) {
       
     );
   }
-  const timeRange =  searchParams?.timeRange || "90d";
-
-  //  Data Fetch on Server, based on timeRange from URL 
+  const timeRange =  searchParams?.timeRange || "30d";
   const revenueData = await getRevenueData(businessId, timeRange);
-  const topDishes = await getTopDishesThisMonth(6, businessId);
+  const topDishes = await getTopDishes(6, businessId, timeRange);
   const OrderbyType = await getOrderTypeAnalytics(businessId, timeRange);
   const totalRevenue = revenueData.reduce((sum, entry) => {
     return sum + (entry.dineIn || 0) + (entry.delivery || 0);

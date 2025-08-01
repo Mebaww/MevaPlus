@@ -1,34 +1,88 @@
 "use client";
+
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { PlusIcon } from "lucide-react";
 import { AddonCard } from "./card/AddOnCard";
-import { AddAddonDialog } from "./Dialog/AddAddonDialog";
+import { AddonDialog } from "./Dialog/AddonDialog";
 
-export function AddonSection({ addons }) {
+export function AddonSection({ addons, dishes }) {
+  const [search, setSearch] = useState("");
+
+  const groupedAddons = useMemo(() => {
+    const groups = {};
+    for (const addon of addons) {
+      const dishName = addon.dish?.name || "for all dishes";
+      if (!groups[dishName]) groups[dishName] = [];
+      groups[dishName].push(addon);
+    }
+
+    if (!search.trim()) return groups;
+
+    const filtered = {};
+    for (const [dish, items] of Object.entries(groups)) {
+      const matches = items.filter((a) =>
+        a.name.toLowerCase().includes(search.toLowerCase())
+      );
+      if (matches.length > 0) filtered[dish] = matches;
+    }
+
+    return filtered;
+  }, [addons, search]);
+
   return (
-    <div className="space-y-4 mt-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold text-primary">Manage Add-ons</h2>
-        <AddAddonDialog>
-          <Button className="bg-primary text-white hover:bg-primary/90">
-            <PlusIcon className="w-4 h-4 mr-2" /> Add Add-on
-          </Button>
-        </AddAddonDialog>
+    <div className="bg-white dark:bg-muted/10 rounded-2xl p-6 shadow-sm space-y-6">
+      {/* Top bar */}
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 sticky top-0 z-10 bg-white dark:bg-muted/10 pb-2">
+        <div className="flex flex-col">
+          <h2 className="text-xl font-semibold text-primary">Manage Add-ons</h2>
+          <p className="text-sm text-muted-foreground">Grouped by dish</p>
+        </div>
+
+        <div className="flex items-center gap-2 w-full md:w-auto">
+          <Input
+            placeholder="Search addons..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="bg-background md:w-[250px]"
+          />
+          <AddonDialog dishes={dishes}>
+            <Button className="bg-primary text-white hover:bg-primary/90 whitespace-nowrap">
+              <PlusIcon className="w-4 h-4 mr-1" />
+              Add Add-on
+            </Button>
+          </AddonDialog>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-        {addons.length === 0 ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>No Add-ons</CardTitle>
-            </CardHeader>
-            <CardContent>Add your first add-on to get started.</CardContent>
-          </Card>
-        ) : (
-          addons.map((addon) => <AddonCard key={addon.id} addon={addon} />)
-        )}
-      </div>
+      {/* Addon Groups */}
+      {Object.keys(groupedAddons).length === 0 ? (
+        <p className="text-sm text-muted-foreground text-center mt-10">No add-ons found.</p>
+      ) : (
+        <Accordion type="multiple" className="space-y-3">
+          {Object.entries(groupedAddons).map(([dishName, group]) => (
+            <AccordionItem key={dishName} value={dishName}>
+              <AccordionTrigger className="text-primary text-base">
+                <div className="flex justify-between w-full">
+                  <span>{dishName}</span>
+                  <span className="text-xs bg-accent text-primary px-2 py-0.5 rounded-full">
+                    {group.length} addon{group.length > 1 && "s"}
+                  </span>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="grid gap-4 grid-cols-1 sm:grid-cols-3 xl:grid-cols-3">
+                  {group.map((addon) => (
+                    <AddonCard key={addon.id} addon={addon} dishName={dishName} dishes={dishes} />
+                  ))}
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      )}
     </div>
   );
 }

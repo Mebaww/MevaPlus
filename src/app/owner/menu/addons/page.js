@@ -13,12 +13,17 @@ const AddonPage = async () => {
   const [addons, modifierGroups] = await Promise.all([
     prisma.addOn.findMany({
       where: { businessId: user?.businessId },
+      include: {dish: true}
     }),
     prisma.modifierGroup.findMany({
       where: { businessId: user?.businessId },
-      include: { options: true },
+      include: { options: true, dish: true },
     }),
   ]);
+  const dishes = await prisma.dish.findMany({
+  where: { businessId: user?.businessId },
+  select: { id: true, name: true },
+});
 
   return (
     <main className="p-6 space-y-4">
@@ -34,11 +39,11 @@ const AddonPage = async () => {
         </TabsList>
 
         <TabsContent value="addons">
-          <AddonSection addons={addons} />
+          <AddonSection addons={addons} dishes={dishes} />
         </TabsContent>
 
         <TabsContent value="modifiers">
-          <ModifierSection modifierGroups={modifierGroups} />
+          <ModifierSection modifierGroups={modifierGroups} dishes={dishes} />
         </TabsContent>
       </Tabs>
     </main>

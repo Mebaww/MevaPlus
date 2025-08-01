@@ -206,7 +206,7 @@ model ModifierGroup {
   options    ModifierOption[]
   dishes     Dish[]           @relation("DishModifierGroups")
   orderItemModifierOptions  OrderItemModifierOption[]
-  @@unique([name, businessId])
+  @@unique([name, businessId, dishId])
 }
 model ModifierOption {
   id              Int           @id @default(autoincrement())
