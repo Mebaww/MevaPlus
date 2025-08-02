@@ -14,7 +14,7 @@ export default function TimeRangeSelector() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const current = searchParams.get("timeRange") || "90d";
+  const current = searchParams.get("timeRange") || "30d";
 
   const handleChange = (value) => {
     const params = new URLSearchParams(searchParams);
