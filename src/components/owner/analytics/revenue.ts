@@ -4,13 +4,23 @@ import {
   startOfMonth,
   endOfMonth,
   startOfYear,
-  endOfWeek,
   startOfWeek,
+  endOfWeek,
   addWeeks,
   subWeeks,
 } from "date-fns";
 import { format, getISOWeek, getISOWeekYear } from "date-fns";
 import prisma from "@/lib/prisma";
+
+type TimeRange = "7d" | "30d" | "90d" | "180d" | "365d";
+
+type RevenueData = {
+  date: string;
+  dineIn: number;
+  delivery: number;
+  total: number;
+  label: string;
+};
 
 // 🧠 Converts 'YYYY-W##' to the Monday of that ISO week
 function parseISOWeekStringToDate(isoWeekString: string): Date {
@@ -28,22 +38,41 @@ function parseISOWeekStringToDate(isoWeekString: string): Date {
   return addWeeks(date, weekNumber - 1);
 }
 
-// 🏷️ Label formatter for the chart
-function formatLabel(dateKey: string, timeRange: string) {
-  let d;
+// 📅 Key for grouping based on range
+function formatKey(date: string | Date, range: TimeRange): string {
+  const d = new Date(date);
 
-  if (timeRange === "30d" || timeRange === "90d") {
-    d = parseISOWeekStringToDate(dateKey);
+  switch (range) {
+    case "7d":
+      return d.toISOString().split("T")[0]; // YYYY-MM-DD
+    case "30d":
+    case "90d":
+      const year = getISOWeekYear(d);
+      const week = getISOWeek(d);
+      return `${year}-W${String(week).padStart(2, "0")}`;
+    case "180d":
+    case "365d":
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    default:
+      return d.toISOString().split("T")[0];
+  }
+}
+
+// 🏷️ Display label for chart
+function formatLabel(key: string, range: TimeRange): string {
+  let d: Date;
+
+  if (range === "30d" || range === "90d") {
+    d = parseISOWeekStringToDate(key);
   } else {
-    d = new Date(dateKey);
+    d = new Date(range === "180d" || range === "365d" ? key + "-01" : key);
   }
 
   if (isNaN(d.getTime())) {
-    console.error(`Invalid date object for key: ${dateKey}`);
     return "Invalid Date";
   }
 
-  switch (timeRange) {
+  switch (range) {
     case "7d":
       return format(d, "EEE");
     case "30d":
@@ -53,42 +82,31 @@ function formatLabel(dateKey: string, timeRange: string) {
     case "365d":
       return format(d, "MMM");
     default:
-      return dateKey;
+      return key;
   }
 }
 
-// 📅 Grouping key generator
-function formatKey(date: string | Date, currentRange: string): string {
-  const d = new Date(date);
-  if (currentRange === "7d") {
-    return d.toISOString().split("T")[0]; // YYYY-MM-DD
-  }
-  if (currentRange === "30d" || currentRange === "90d") {
-    const year = getISOWeekYear(d);
-    const week = getISOWeek(d);
-    return `${year}-W${String(week).padStart(2, "0")}`;
-  }
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; // YYYY-MM
-}
-
-// 🚀 Main revenue fetcher
-export async function getRevenueData(businessId: number, timeRange = "30d") {
+// 🚀 Main fetch function
+export async function getRevenueData(
+  businessId: number,
+  range: TimeRange = "30d"
+): Promise<RevenueData[]> {
   const now = new Date();
   let start: Date, end: Date;
 
-  switch (timeRange) {
+  switch (range) {
     case "7d":
       start = startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6));
       end = endOfDay(now);
       break;
     case "30d":
     case "90d":
-      const weeksToGoBack = timeRange === "30d" ? 4 : 12;
-      start = startOfWeek(subWeeks(now, weeksToGoBack), { weekStartsOn: 1 });
+      const weeksBack = range === "30d" ? 4 : 12;
+      start = startOfWeek(subWeeks(now, weeksBack), { weekStartsOn: 1 });
       end = endOfWeek(now, { weekStartsOn: 1 });
       break;
     case "180d":
-      start = startOfMonth(new Date(now.getFullYear(), now.getMonth() - 5, 1));
+      start = startOfMonth(new Date(now.getFullYear(), now.getMonth() - 5));
       end = endOfDay(now);
       break;
     case "365d":
@@ -104,10 +122,7 @@ export async function getRevenueData(businessId: number, timeRange = "30d") {
     where: {
       businessId,
       status: "completed",
-      createdAt: {
-        gte: start,
-        lte: end,
-      },
+      createdAt: { gte: start, lte: end },
     },
     select: {
       id: true,
@@ -115,20 +130,18 @@ export async function getRevenueData(businessId: number, timeRange = "30d") {
       createdAt: true,
       total: true,
     },
-    orderBy: {
-      createdAt: "asc",
-    },
+    orderBy: { createdAt: "asc" },
   });
 
   const revenueByKey: Record<string, { date: string; dineIn: number; delivery: number }> = {};
+
   for (const order of orders) {
-    const key = formatKey(order.createdAt, timeRange);
+    const key = formatKey(order.createdAt, range);
     if (!revenueByKey[key]) {
       revenueByKey[key] = { date: key, dineIn: 0, delivery: 0 };
     }
 
     const total = parseFloat(order.total as unknown as string) || 0;
-
     if (order.type === "dine_in") {
       revenueByKey[key].dineIn += total;
     } else if (order.type === "delivery") {
@@ -136,27 +149,22 @@ export async function getRevenueData(businessId: number, timeRange = "30d") {
     }
   }
 
-  const sortedData = Object.values(revenueByKey).sort((a, b) => {
-    const dateA =
-      timeRange === "30d" || timeRange === "90d"
-        ? parseISOWeekStringToDate(a.date)
-        : timeRange === "7d"
-        ? new Date(a.date)
-        : new Date(a.date + "-01");
-
-    const dateB =
-      timeRange === "30d" || timeRange === "90d"
-        ? parseISOWeekStringToDate(b.date)
-        : timeRange === "7d"
-        ? new Date(b.date)
-        : new Date(b.date + "-01");
-
-    return dateA.getTime() - dateB.getTime();
+  const sorted = Object.values(revenueByKey).sort((a, b) => {
+    const getDate = (entry: typeof a) => {
+      if (range === "30d" || range === "90d") {
+        return parseISOWeekStringToDate(entry.date);
+      } else if (range === "7d") {
+        return new Date(entry.date);
+      } else {
+        return new Date(entry.date + "-01");
+      }
+    };
+    return getDate(a).getTime() - getDate(b).getTime();
   });
 
-  return sortedData.map(item => ({
+  return sorted.map(item => ({
     ...item,
     total: item.dineIn + item.delivery,
-    label: formatLabel(item.date, timeRange),
+    label: formatLabel(item.date, range),
   }));
 }

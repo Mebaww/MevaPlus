@@ -29,12 +29,12 @@ const chartConfig = {
   },
 }
 
-export function ChartTooltipAdvanced({ chartData }) {
+export function ChartTooltipAdvanced({ chartData, timeRange }) {
   return (
     <Card className="bg-white">
       <CardHeader>
-        <CardTitle>Revenue Breakdown</CardTitle>
-        <CardDescription>Stacked revenue by order type.</CardDescription>
+        <CardTitle>Orders by Type ({timeRange})</CardTitle>
+        <CardDescription>Stacked chart of dine-in and delivery orders.</CardDescription>
       </CardHeader>
       <CardContent className="px-3">
         <ChartContainer config={chartConfig}>
@@ -75,7 +75,7 @@ export function ChartTooltipAdvanced({ chartData }) {
                       <div className="text-foreground ml-auto flex items-baseline gap-0.5 font-mono font-medium tabular-nums">
                         {value}
                         <span className="text-muted-foreground font-normal">
-                          Birr
+                          Orders
                         </span>
                       </div>
                       {index === 1 && (
@@ -84,7 +84,7 @@ export function ChartTooltipAdvanced({ chartData }) {
                           <div className="text-foreground ml-auto flex items-baseline gap-0.5 font-mono font-medium tabular-nums">
                             {item.payload.dineIn + item.payload.delivery}
                             <span className="text-muted-foreground font-normal">
-                              Birr
+                              Orders
                             </span>
                           </div>
                         </div>

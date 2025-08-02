@@ -132,12 +132,12 @@ const TopBar = () => {
         {isFullscreen ? (
           <div className="flex items-center gap-1 flex-wrap">
             <Minimize className="w-5 h-5" />
-            <h1>Exit Full Screen</h1>
+           
           </div>
         ) : (
           <div className="flex items-center gap-1">
             <Expand className="w-5 h-5" />
-            <h1>Enter Full Screen</h1>
+            
           </div>
         )}
       </button>

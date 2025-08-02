@@ -65,7 +65,7 @@ export function ChartAreaInteractive({ chartData, businessId }) {
             Showing total revenue grouped by{" "}
             {currentTimeRange === "7d"
               ? "day"
-              : currentTimeRange === "30d" || currentTimeRange === "90d"
+              : currentTimeRange === "30d" || currentTimeRange === "30d"
                 ? "week"
                 : "month"}
           </CardDescription>
