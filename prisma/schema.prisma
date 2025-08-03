@@ -91,7 +91,7 @@ model Table {
 model Order {
   id         Int         @id @default(autoincrement())
   createdAt  DateTime    @default(now())
-  status     OrderStatus @default(on_dine)
+  status     OrderStatus @default(pending)
   type       OrderType
   guests     Int
   userId     Int
@@ -118,7 +118,6 @@ model Dish {
   category      Category? @relation(fields: [categoryId], references: [id])
   businessId    Int
   business      Business  @relation(fields: [businessId], references: [id])
-
   modifierGroups ModifierGroup[] @relation("DishModifierGroups")
   orderItems     OrderItem[]
   directAddOns   AddOn[]         @relation("DishAddOns")

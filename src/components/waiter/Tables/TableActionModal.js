@@ -6,9 +6,25 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from "@/components/ui/dialog";
-import { X, Check, Plus, AlertCircle, Utensils, Eye } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogFooter,
+  AlertDialogCancel,
+  AlertDialogAction,
+} from "@/components/ui/alert-dialog";
+
+import {
+  X,
+  Check,
+  Plus,
+  AlertCircle,
+  Utensils,
+  Eye,
+} from "lucide-react";
 import axios from "axios";
 import { useRouter } from "next/navigation";
 import { useCartStore } from "@/lib/store/cart";
@@ -21,7 +37,7 @@ export default function TableActionDialog({
   onClose,
   tableId,
   tableName,
-  visits = [],  
+  visits = [],
 }) {
   const router = useRouter();
   const assignTable = useCartStore((s) => s.assignTable);
@@ -30,8 +46,7 @@ export default function TableActionDialog({
   const [showAddOnModal, setShowAddOnModal] = useState(false);
   const [showViewOrder, setShowViewOrder] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [confirmAction, setConfirmAction] = useState(null); 
-
+  const [confirmAction, setConfirmAction] = useState(null);
 
   const allOrders = visits.flatMap((visit) => visit.orders || []);
 
@@ -50,8 +65,8 @@ export default function TableActionDialog({
 
   const handleConfirm = async () => {
     if (!confirmAction || !selectedOrder?.id) return;
-    setLoading(true);
 
+    setLoading(true);
     try {
       const endpoint =
         confirmAction === "complete"
@@ -61,7 +76,7 @@ export default function TableActionDialog({
       await axios.post(endpoint, { orderId: selectedOrder.id });
 
       onClose();
-      router.refresh?.();
+      router.replace('/waiter/tables');
     } catch (err) {
       console.error(`${confirmAction} failed`, err);
       alert("Action failed. Please try again.");
@@ -73,17 +88,15 @@ export default function TableActionDialog({
 
   return (
     <>
-      {/* Main Action Dialog */}
       <Dialog open={open} onOpenChange={onClose}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>Manage Table {tableName}</DialogTitle>
           </DialogHeader>
 
-          {/* Orders list dropdown/select */}
           {allOrders.length > 0 ? (
             <div className="mb-4">
-              <label htmlFor="order-select" className="block text-sm font-medium mb-1">
+              <label className="block text-sm font-medium mb-1" htmlFor="order-select">
                 Select Order:
               </label>
               <select
@@ -102,53 +115,47 @@ export default function TableActionDialog({
                 </option>
                 {allOrders.map((order) => (
                   <option key={order.id} value={order.id}>
-                    #{order.id} - {order.status} - {new Date(order.createdAt).toLocaleString()}
+                    #{order.id} - {order.status} -{" "}
+                    {new Date(order.createdAt).toLocaleString()}
                   </option>
                 ))}
               </select>
             </div>
           ) : (
-            <p className="mb-4 text-sm text-gray-500">No active orders for this table.</p>
+            <p className="mb-4 text-sm text-gray-500">
+              No active orders for this table.
+            </p>
           )}
 
           <div className="grid grid-cols-2 gap-3">
-            <button
+            <ActionButton
+              label="New Order"
+              icon={<Plus size={20} />}
               onClick={handleAssignNewOrder}
               disabled={loading}
-              className="flex flex-col items-center justify-center p-3 bg-primary text-white rounded-xl hover:bg-primary/90 disabled:opacity-50"
-            >
-              <Plus size={20} />
-              <span className="text-sm mt-1">New Order</span>
-            </button>
-
-            <button
+              className="bg-primary hover:bg-primary/90"
+            />
+            <ActionButton
+              label="Order Add-ons"
+              icon={<Utensils size={20} />}
               onClick={handleAddOn}
               disabled={loading || !selectedOrder}
-              className="flex flex-col items-center justify-center p-3 bg-yellow-500 text-white rounded-xl hover:bg-yellow-600 disabled:opacity-50"
-              title={selectedOrder ? "Order Add-ons" : "Select an order first"}
-            >
-              <Utensils size={20} />
-              <span className="text-sm mt-1">Order Add-ons</span>
-            </button>
-
-            <button
+              className="bg-yellow-500 hover:bg-yellow-600"
+            />
+            <ActionButton
+              label="Complete"
+              icon={<Check size={20} />}
               onClick={() => setConfirmAction("complete")}
               disabled={loading || !selectedOrder}
-              className="flex flex-col items-center justify-center p-3 bg-green-600 text-white rounded-xl hover:bg-green-700 disabled:opacity-50"
-            >
-              <Check size={20} />
-              <span className="text-sm mt-1">Complete</span>
-            </button>
-
-            <button
+              className="bg-green-600 hover:bg-green-700"
+            />
+            <ActionButton
+              label="Cancel"
+              icon={<AlertCircle size={20} />}
               onClick={() => setConfirmAction("cancel")}
               disabled={loading || !selectedOrder}
-              className="flex flex-col items-center justify-center p-3 bg-red-600 text-white rounded-xl hover:bg-red-700 disabled:opacity-50"
-            >
-              <AlertCircle size={20} />
-              <span className="text-sm mt-1">Cancel</span>
-            </button>
-
+              className="bg-red-600 hover:bg-red-700"
+            />
             <button
               onClick={() => setShowViewOrder(true)}
               disabled={!selectedOrder}
@@ -165,7 +172,7 @@ export default function TableActionDialog({
       {showAddOnModal && selectedOrder && (
         <AddOnModal
           orderId={selectedOrder.id}
-          dish={selectedOrder.items?.[0]?.dish} // or customize as needed
+          dish={selectedOrder.items?.[0]?.dish}
           onClose={() => setShowAddOnModal(false)}
         />
       )}
@@ -179,38 +186,46 @@ export default function TableActionDialog({
         />
       )}
 
-      {/* Confirmation Dialog */}
-      <Dialog open={!!confirmAction} onOpenChange={() => setConfirmAction(null)}>
-        <DialogContent className="max-w-xs text-center space-y-4">
-          <DialogHeader>
-            <DialogTitle>
+      {/* Alert Confirmation */}
+      <AlertDialog open={!!confirmAction} onOpenChange={() => setConfirmAction(null)}>
+        <AlertDialogContent className="text-center">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
               {confirmAction === "complete" ? "Complete Order" : "Cancel Order"}
-            </DialogTitle>
-          </DialogHeader>
+            </AlertDialogTitle>
+          </AlertDialogHeader>
 
-          <p className="text-gray-600 text-sm">
-            Are you sure you want to {confirmAction} order #
-            {selectedOrder?.id} at table {tableName}?
+          <p className="text-sm text-muted-foreground">
+            Are you sure you want to {confirmAction} order #{selectedOrder?.id} at
+            table {tableName}?
           </p>
 
-          <DialogFooter className="flex justify-between mt-4">
-            <Button
-              variant="outline"
-              onClick={() => setConfirmAction(null)}
-              disabled={loading}
-            >
-              No, Go Back
-            </Button>
-            <Button
-              variant={confirmAction === "cancel" ? "destructive" : "default"}
+          <AlertDialogFooter className="mt-4">
+            <AlertDialogCancel disabled={loading}>No, Go Back</AlertDialogCancel>
+            <AlertDialogAction
               onClick={handleConfirm}
               disabled={loading}
+              className={confirmAction === "cancel" ? "bg-red-600 hover:bg-red-700" : ""}
             >
               Yes, {confirmAction === "cancel" ? "Cancel" : "Complete"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
+  );
+}
+
+// Smaller reusable button
+function ActionButton({ label, icon, onClick, disabled, className }) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={`flex flex-col items-center justify-center p-3 text-white rounded-xl disabled:opacity-50 ${className}`}
+    >
+      {icon}
+      <span className="text-sm mt-1">{label}</span>
+    </button>
   );
 }

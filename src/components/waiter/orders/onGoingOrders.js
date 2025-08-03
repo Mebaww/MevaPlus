@@ -38,7 +38,6 @@ const OngoingOrders = ({ orders }) => {
     return () => clearInterval(interval);
   }, []);
 
-
   if (!orders || orders.length === 0) return null;
 
   return (
@@ -49,9 +48,9 @@ const OngoingOrders = ({ orders }) => {
           See All <ChevronRight className="w-3 h-3 ml-1" />
         </button>
       </div>
-
+      
       <div className="flex gap-3 overflow-x-auto pb-1 scrollbar-hide">
-        {orders.map((order, index) => {
+          {orders.map((order, index) => {
           const minutes = Math.floor((now - new Date(order.createdAt)) / 60000);
           return (
             <div

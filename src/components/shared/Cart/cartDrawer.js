@@ -65,7 +65,6 @@ const CartDrawer = () => {
       [itemName]: !prev[itemName],
     }));
   };
-
   const handleAssignClick = async () => {
     if (!selectedTable && !isDelivery) {
       router.push("/waiter/tables");
@@ -135,7 +134,6 @@ const CartDrawer = () => {
         };
       }
     );
-
     const orderPayload = {
       type: isDelivery ? "delivery" : "dine_in",
       tableId: isDelivery ? null : selectedTable?.id,
@@ -150,7 +148,6 @@ const CartDrawer = () => {
       const { data } = await axios.post("/api/order/create", orderPayload);
 
       console.log("Order payload:", orderPayload);
-
       if (data.success) {
         toast.success("Order placed successfully!");
         clearCart();
@@ -164,7 +161,6 @@ const CartDrawer = () => {
       console.error("Axios error:", error);
     }
   };
-
   return (
     <>
       <aside className="md:w-[240px] md:h-[calc(100vh-1rem)] lg:h-screen lg:w-[270px] bg-white border-l border-gray-200 shadow-xl fixed top-0 right-0 z-50 flex flex-col rounded-l-3xl overflow-hidden">

@@ -59,7 +59,6 @@ export async function POST(req) {
 
       return sum + itemBasePrice + addOnsTotal + modifiersTotal;
     }, 0);
-
     const newOrder = await prisma.$transaction(async (tx) => {
       let visitId = null;
 
@@ -149,8 +148,6 @@ export async function POST(req) {
     table: true,
   },
 });
-
-
       if (type === "dine_in" && tableId) {
         await tx.table.update({
           where: { id: tableId },
