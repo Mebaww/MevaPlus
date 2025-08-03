@@ -16,11 +16,11 @@ import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
 
 const CashierCard = ({ pendingOrders }) => {
-
+  const router = useRouter()
   if (!pendingOrders || pendingOrders.length === 0) {
     return <p className="text-muted-foreground">No pending orders.</p>;
   }
-  const router = useRouter()
+
   const handleSubmit = async (orderId) => {
     try {
       const res = await axios.patch(`/api/order/approve/cashier/${orderId}`);
