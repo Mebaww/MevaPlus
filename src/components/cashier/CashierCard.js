@@ -1,37 +1,51 @@
+// CashierCard.js
 "use client";
 
 import React from "react";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "../ui/card";
+// ... (all your existing imports)
+import { useSocket } from "@/hooks/use-socket";
+import { useSession } from "next-auth/react";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "../ui/card";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { CheckCircle, XCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
 import axios from "axios";
 import toast from "react-hot-toast";
-import { useRouter } from "next/navigation";
 
 const CashierCard = ({ pendingOrders }) => {
-  const router = useRouter()
+  const { data: session } = useSession();
+  const businessId = session?.user.businessId;
+  const socket = useSocket(businessId); // Pass the businessId to the hook!
+  const router = useRouter();
+
   if (!pendingOrders || pendingOrders.length === 0) {
     return <p className="text-muted-foreground">No pending orders.</p>;
   }
-
   const handleSubmit = async (orderId) => {
     try {
       const res = await axios.patch(`/api/order/approve/cashier/${orderId}`);
       if (res.status === 200) {
         toast.success("Order approved successfully");
-        router.refresh()
+        const updatedOrder = res.data; 
+
+        // The socket should now be stable.
+        if (socket && socket.connected) {
+          socket.emit("order-approved", { order: updatedOrder, room: businessId });
+          toast.success("sent order")
+        
+        } else {
+            console.warn("Socket not connected, resorting to a refresh.");
+            router.refresh();
+        }
       }
     } catch (err) {
       console.error("Error approving order:", err);
+      toast.error("Failed to approve order");
     }
+    router.refresh()
   };
+
 
   return (
     <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5 max-h-[calc(100vh-200px)] overflow-y-auto pr-2">

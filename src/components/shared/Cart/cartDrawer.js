@@ -11,6 +11,7 @@ import AddonControl from "./addOnControl";
 import axios from "axios";
 import toast from "react-hot-toast";
 import ModifierOptionRadio from "./modifiersRadio";
+import { useSocket } from "@/hooks/use-socket";
 
 const CartDrawer = () => {
   const cart = useCartStore((state) => state.cart);
@@ -24,10 +25,11 @@ const CartDrawer = () => {
   const clearCart = useCartStore((state) => state.clearCart);
   const { data: session } = useSession();
   const user = session?.user;
+  const businessId = session?.user.businessId
   const items = Object.values(cart);
   const pathname = usePathname();
   const isDelivery = pathname === "/waiter/delivery";
-
+  const socket = useSocket(businessId)
   // Calculate total price including modifiers and add-ons
   const total = items.reduce((sum, item) => {
     const basePrice = item.price * item.quantity;
@@ -137,7 +139,7 @@ const CartDrawer = () => {
     const orderPayload = {
       type: isDelivery ? "delivery" : "dine_in",
       tableId: isDelivery ? null : selectedTable?.id,
-      businessId: user.businessId,
+      businessId,
       guests: 1,
       userId: user.id,
       total,
@@ -147,9 +149,16 @@ const CartDrawer = () => {
     try {
       const { data } = await axios.post("/api/order/create", orderPayload);
 
-      console.log("Order payload:", orderPayload);
+    
       if (data.success) {
         toast.success("Order placed successfully!");
+        if(socket && socket.connected){
+           socket.emit("order-placed", { order: data.order, room: businessId });
+          console.log("Sent order to cashier", data.order)
+        } else {
+            console.warn("Socket not connected, resorting to a refresh.");
+            router.refresh();
+        }
         clearCart();
         router.push("/waiter");
       } else {

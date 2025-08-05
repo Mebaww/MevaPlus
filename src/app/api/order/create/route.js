@@ -85,7 +85,8 @@ export async function POST(req) {
         }
       }
 
-   const createdOrder = await tx.order.create({
+   const createdOrder = await tx.order.create(
+  {
   data: {
     type,
     status,
@@ -156,7 +157,8 @@ export async function POST(req) {
       }
 
       return createdOrder;
-    });
+    }, {timeout: 50000});
+  
 
     return NextResponse.json({ success: true, order: newOrder });
   } catch (err) {
