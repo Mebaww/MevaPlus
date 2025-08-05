@@ -13,37 +13,35 @@ import { useRouter } from "next/navigation";
 import axios from "axios";
 import toast from "react-hot-toast";
 
-const CashierCard = ({ pendingOrders }) => {
+const CashierCard = ({ pendingOrders, socket, isConnected }) => {
   const { data: session } = useSession();
   const businessId = session?.user.businessId;
-  const socket = useSocket(businessId); // Pass the businessId to the hook!
   const router = useRouter();
 
   if (!pendingOrders || pendingOrders.length === 0) {
     return <p className="text-muted-foreground">No pending orders.</p>;
   }
   const handleSubmit = async (orderId) => {
-    try {
+     try {
       const res = await axios.patch(`/api/order/approve/cashier/${orderId}`);
       if (res.status === 200) {
         toast.success("Order approved successfully");
-        const updatedOrder = res.data; 
+        const updatedOrder = res.data;
 
-        // The socket should now be stable.
-        if (socket && socket.connected) {
+        // Use the socket and isConnected props here
+        if (isConnected) { 
           socket.emit("order-approved", { order: updatedOrder, room: businessId });
-          toast.success("sent order")
-        
+          toast.success("sent order");
         } else {
-            console.warn("Socket not connected, resorting to a refresh.");
-            router.refresh();
+          console.warn("Socket not connected, resorting to a refresh.");
+          router.refresh();
         }
       }
     } catch (err) {
       console.error("Error approving order:", err);
       toast.error("Failed to approve order");
     }
-    router.refresh()
+    router.refresh();
   };
 
 

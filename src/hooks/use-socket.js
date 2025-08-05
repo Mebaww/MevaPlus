@@ -1,46 +1,51 @@
-// A more robust `useSocket` hook
-import { useEffect, useRef } from "react";
+// src/hooks/use-socket.js
+import { useEffect, useState } from "react";
 import { io } from "socket.io-client";
 
-let socketInstance;
+// Create a single, external socket instance. This is a singleton.
+// It's the cleanest way to ensure there's only one connection.
+const socket = io(process.env.NEXT_PUBLIC_SOCKET_URL, {
+  transports: ["websocket"],
+  autoConnect: false, // Prevents automatic connection on load
+});
 
 export function useSocket(roomId) {
-  const isMounted = useRef(false);
+  const [isConnected, setIsConnected] = useState(false);
 
   useEffect(() => {
-    // Only run this logic once when the hook is first used
-    if (!isMounted.current) {
-      if (!socketInstance) {
-        socketInstance = io(process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:4000", {
-          transports: ["websocket"],
-        });
-      }
-      isMounted.current = true;
+    // Manually connect the socket when the component mounts
+    if (!socket.connected) {
+      socket.connect();
     }
 
-    // Join the specified room
-    if (socketInstance && roomId) {
-      // Wait for the socket to connect before joining
-      if (socketInstance.connected) {
-          socketInstance.emit("join", roomId);
-          console.log(`✅ Joined room: ${roomId}`);
-      } else {
-          // Listen for the 'connect' event and then join the room
-          socketInstance.on('connect', () => {
-              socketInstance.emit("join", roomId);
-              console.log(`✅ Joined room (on connect): ${roomId}`);
-          });
+    // Event listeners to manage the connection state
+    const onConnect = () => {
+      setIsConnected(true);
+      console.log(`✅ Socket connected with ID: ${socket.id}`);
+      // Emit the 'join' event as soon as we connect
+      if (roomId) {
+        socket.emit("join", roomId);
+        console.log(`✅ Joined room: ${roomId}`);
       }
-    }
+    };
+    
+    const onDisconnect = () => {
+      setIsConnected(false);
+      console.log(`❌ Socket disconnected.`);
+    };
 
+    socket.on("connect", onConnect);
+    socket.on("disconnect", onDisconnect);
+    
+    // Cleanup function
     return () => {
-      // Leave the room on component unmount
-      if (socketInstance && roomId) {
-        socketInstance.emit("leave", roomId);
-        console.log(`👋 Left room: ${roomId}`);
-      }
+      // Disconnect the socket when the last component using it unmounts
+      // We also clean up the listeners
+      socket.off("connect", onConnect);
+      socket.off("disconnect", onDisconnect);
+      socket.disconnect();
     };
   }, [roomId]);
 
-  return socketInstance;
+  return { socket, isConnected };
 }

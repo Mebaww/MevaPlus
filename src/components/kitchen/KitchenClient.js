@@ -1,4 +1,3 @@
-// KitchenClientPage.js
 "use client";
 
 import { useEffect, useState } from "react";
@@ -10,31 +9,37 @@ import { useSocket } from "@/hooks/use-socket"; // <-- Use the robust hook
 export default function KitchenClientPage({ initialOrders }) {
   const [orders, setOrders] = useState(initialOrders);
   const { data: session } = useSession();
-  const businessId = session?.user.businessId; // <-- Get dynamic businessId
-  const socket = useSocket(businessId); // <-- Use the hook here
+  const businessId = session?.user.businessId;
+  console.log("Business ID for Kitchen:", businessId); 
+  // Use the new hook that returns a socket and an isConnected flag
+  const { socket, isConnected } = useSocket(businessId);
 
   useEffect(() => {
-    if (!socket || !socket.connected) return;
+    // We only attach listeners when the socket is fully connected.
+    if (!isConnected) {
+      console.log("Waiting for socket connection...");
+      return;
+    }
 
     console.log("✅ Kitchen Connected to socket:", socket.id);
 
-    // This listener is now correct and will update the kitchen UI
-    // when a cashier approves an order.
-    socket.on("order-approved", (updatedOrder) => {
+    const onOrderApproved = (updatedOrder) => {
       console.log("Received a new order update:", updatedOrder);
       setOrders((prev) => {
         // Find and replace the updated order in the state
         const withoutOld = prev.filter((o) => o.id !== updatedOrder.id);
         return [updatedOrder, ...withoutOld];
       });
-    });
+    };
 
-    // Cleanup function to remove the listener when the component unmounts
+    socket.on("order-approved", onOrderApproved);
+
+    // Cleanup function to remove the listener
     return () => {
-      socket.off("order-approved");
+      socket.off("order-approved", onOrderApproved);
     };
     
-  }, [socket]); // <-- Correct dependency array
+  }, [isConnected, socket]); // <-- Depend on isConnected and socket
 
   const grouped = {
     confirmed: [],

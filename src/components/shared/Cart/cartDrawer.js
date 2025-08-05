@@ -25,11 +25,11 @@ const CartDrawer = () => {
   const clearCart = useCartStore((state) => state.clearCart);
   const { data: session } = useSession();
   const user = session?.user;
-  const businessId = session?.user.businessId
+  const businessId = session?.user.businessId;
   const items = Object.values(cart);
   const pathname = usePathname();
   const isDelivery = pathname === "/waiter/delivery";
-  const socket = useSocket(businessId)
+  const { socket, isConnected } = useSocket(businessId);
   // Calculate total price including modifiers and add-ons
   const total = items.reduce((sum, item) => {
     const basePrice = item.price * item.quantity;
@@ -146,30 +146,36 @@ const CartDrawer = () => {
       items: orderItems,
     };
 
-    try {
-      const { data } = await axios.post("/api/order/create", orderPayload);
+   try {
+    const { data } = await axios.post("/api/order/create", orderPayload);
 
-    
-      if (data.success) {
-        toast.success("Order placed successfully!");
-        if(socket && socket.connected){
-           socket.emit("order-placed", { order: data.order, room: businessId });
-          console.log("Sent order to cashier", data.order)
-        } else {
-            console.warn("Socket not connected, resorting to a refresh.");
-            router.refresh();
-        }
-        clearCart();
-        router.push("/waiter");
+    if (data.success) {
+      toast.success("Order placed successfully!");
+      
+      // Use the isConnected flag to reliably send the real-time event
+      if (isConnected) {
+        socket.emit("order-placed", { order: data.order, room: businessId });
+        console.log("Sent order to cashier", data.order);
       } else {
-        toast.error(data.error || "Failed to place order.");
-        console.error("API error:", data.error);
+        // If the socket is not connected for some reason, just log it.
+        // We no longer need to force a refresh because the initial state fetch
+        // will get the new data. The page refresh was a workaround.
+        console.warn("Socket not connected, real-time update was skipped.");
       }
-    } catch (error) {
-      toast.error("An error occurred while placing the order.");
-      console.error("Axios error:", error);
+
+      clearCart();
+      router.push("/waiter");
+    } else {
+      toast.error(data.error || "Failed to place order.");
+      console.error("API error:", data.error);
     }
-  };
+  } catch (error) {
+    toast.error("An error occurred while placing the order.");
+    console.error("Axios error:", error);
+  } finally {
+    // setIsLoading(false);
+  }
+};
   return (
     <>
       <aside className="md:w-[240px] md:h-[calc(100vh-1rem)] lg:h-screen lg:w-[270px] bg-white border-l border-gray-200 shadow-xl fixed top-0 right-0 z-50 flex flex-col rounded-l-3xl overflow-hidden">
