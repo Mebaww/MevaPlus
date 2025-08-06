@@ -1,3 +1,4 @@
+// /app/waiter/components/TableActionModal.js
 "use client";
 
 import { useState } from "react";
@@ -16,7 +17,6 @@ import {
   AlertDialogCancel,
   AlertDialogAction,
 } from "@/components/ui/alert-dialog";
-
 import {
   X,
   Check,
@@ -31,6 +31,8 @@ import { useCartStore } from "@/lib/store/cart";
 import AddOnModal from "../../shared/Cart/addOnModal";
 import ViewOrderDialog from "./ViewOrderDialog";
 import { Button } from "@/components/ui/button";
+import { useSession } from "next-auth/react";
+import { useSocket } from "@/hooks/use-socket";
 
 export default function TableActionDialog({
   open,
@@ -41,6 +43,9 @@ export default function TableActionDialog({
 }) {
   const router = useRouter();
   const assignTable = useCartStore((s) => s.assignTable);
+  const { data: session } = useSession();
+  const businessId = session?.user?.businessId;
+  const { socket, isConnected } = useSocket(businessId);
 
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showAddOnModal, setShowAddOnModal] = useState(false);
@@ -73,10 +78,18 @@ export default function TableActionDialog({
           ? "/api/order/complete"
           : "/api/order/cancel";
 
-      await axios.post(endpoint, { orderId: selectedOrder.id });
+      const { data: updatedOrder } = await axios.post(endpoint, {
+        orderId: selectedOrder.id,
+      });
+
+      if (isConnected) {
+        socket.emit("order-status-update", { order: updatedOrder, room: businessId });
+        console.log("Sent order status update via socket:", updatedOrder.id);
+      } else {
+        console.warn("Socket not connected. The table status will not update in real-time.");
+      }
 
       onClose();
-      router.replace('/waiter/tables');
     } catch (err) {
       console.error(`${confirmAction} failed`, err);
       alert("Action failed. Please try again.");
@@ -168,7 +181,6 @@ export default function TableActionDialog({
         </DialogContent>
       </Dialog>
 
-      {/* Add-On Modal */}
       {showAddOnModal && selectedOrder && (
         <AddOnModal
           orderId={selectedOrder.id}
@@ -177,7 +189,6 @@ export default function TableActionDialog({
         />
       )}
 
-      {/* View Order Dialog */}
       {showViewOrder && selectedOrder && (
         <ViewOrderDialog
           order={selectedOrder}
@@ -186,7 +197,6 @@ export default function TableActionDialog({
         />
       )}
 
-      {/* Alert Confirmation */}
       <AlertDialog open={!!confirmAction} onOpenChange={() => setConfirmAction(null)}>
         <AlertDialogContent className="text-center">
           <AlertDialogHeader>
@@ -216,7 +226,6 @@ export default function TableActionDialog({
   );
 }
 
-// Smaller reusable button
 function ActionButton({ label, icon, onClick, disabled, className }) {
   return (
     <button

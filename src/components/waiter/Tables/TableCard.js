@@ -24,9 +24,9 @@ export default function TableCard({
   shape = "square",
   capacity = null,
   selected,
-  visits = [],          // <--  accepts visits (array)
-  activeVisit = null,   // optional single active visit
-  activeOrders = [],    // all active orders for this table
+  visits = [],          
+  activeVisit = null,   
+  activeOrders = [],    
   onSelect,
 }) {
   const [showModal, setShowModal] = useState(false);
@@ -47,8 +47,14 @@ export default function TableCard({
   const statusLabel =
     status === "on_dine" ? "In Use" : status.charAt(0).toUpperCase() + status.slice(1);
 
-  // Count total orders in all active visits
-  const totalOrders = visits.reduce((acc, visit) => acc + (visit.orders?.length || 0), 0);
+  // --- THIS IS THE CORRECTED LOGIC ---
+  // Count only the orders that are NOT completed or cancelled
+  const totalActiveOrders = visits.reduce((acc, visit) => {
+    const activeOrdersInVisit = visit.orders?.filter(
+      (order) => order.status !== "completed" && order.status !== "cancelled"
+    );
+    return acc + (activeOrdersInVisit?.length || 0);
+  }, 0);
 
   return (
     <>
@@ -71,7 +77,6 @@ export default function TableCard({
         `}
         title={status === "available" ? "Click to assign this table" : "Table in use"}
       >
-        {/* Action icon for active tables */}
         {status === "on_dine" && (
           <button
             type="button"
@@ -84,17 +89,16 @@ export default function TableCard({
           </button>
         )}
 
-        {/* Orders count badge */}
-        {totalOrders > 0 && (
+        {/* Use the new totalActiveOrders count */}
+        {totalActiveOrders > 0 && (
           <span
             className="absolute top-2 left-2 text-xs font-semibold text-white bg-primary px-2 py-0.5 rounded-full shadow-sm select-none"
-            aria-label={`${totalOrders} orders active`}
+            aria-label={`${totalActiveOrders} orders active`}
           >
-            {totalOrders} {totalOrders === 1 ? "order" : "orders"}
+            {totalActiveOrders} {totalActiveOrders === 1 ? "order" : "orders"}
           </span>
         )}
 
-        {/* Table Shape Display */}
         <div
           className={`w-20 h-20 mx-auto flex items-center justify-center text-center shadow-inner
             ${shape === "round" ? "rounded-full" : "rounded-lg"}
@@ -108,7 +112,6 @@ export default function TableCard({
           </div>
         </div>
 
-        {/* Status Label */}
         <div className="mt-2 text-center">
           <span
             className={`text-[11px] font-medium px-2 py-0.5 rounded-full select-none ${getStatusColor(
@@ -120,13 +123,12 @@ export default function TableCard({
         </div>
       </div>
 
-      {/* Order dialog */}
       <TableActionDialog
         open={showModal}
         onClose={closeModal}
         tableId={id}
-        visits={visits}            // pass all visits with orders to modal
-        activeVisit={activeVisit}  // optional single visit
+        visits={visits}
+        activeVisit={activeVisit}
         activeOrders={activeOrders}
         tableName={name}
       />

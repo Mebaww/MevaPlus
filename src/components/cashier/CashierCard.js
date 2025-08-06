@@ -1,49 +1,43 @@
-// CashierCard.js
 "use client";
 
 import React from "react";
-// ... (all your existing imports)
 import { useSocket } from "@/hooks/use-socket";
 import { useSession } from "next-auth/react";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "../ui/card";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { CheckCircle, XCircle } from "lucide-react";
-import { useRouter } from "next/navigation";
 import axios from "axios";
 import toast from "react-hot-toast";
 
 const CashierCard = ({ pendingOrders, socket, isConnected }) => {
   const { data: session } = useSession();
   const businessId = session?.user.businessId;
-  const router = useRouter();
 
   if (!pendingOrders || pendingOrders.length === 0) {
     return <p className="text-muted-foreground">No pending orders.</p>;
   }
+
   const handleSubmit = async (orderId) => {
-     try {
+    try {
       const res = await axios.patch(`/api/order/approve/cashier/${orderId}`);
       if (res.status === 200) {
         toast.success("Order approved successfully");
-        const updatedOrder = res.data;
+        const updatedOrder = res.data.order;
 
-        // Use the socket and isConnected props here
-        if (isConnected) { 
+        if (isConnected) {
+          // Emit the event to update the state in real-time
           socket.emit("order-approved", { order: updatedOrder, room: businessId });
-          toast.success("sent order");
         } else {
-          console.warn("Socket not connected, resorting to a refresh.");
-          router.refresh();
+          // This fallback is not ideal, but it's a way to handle no socket connection
+          console.warn("Socket not connected. The order will be removed on the next page visit.");
         }
       }
     } catch (err) {
       console.error("Error approving order:", err);
       toast.error("Failed to approve order");
     }
-    router.refresh();
   };
-
 
   return (
     <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5 max-h-[calc(100vh-200px)] overflow-y-auto pr-2">
@@ -62,8 +56,8 @@ const CashierCard = ({ pendingOrders, socket, isConnected }) => {
 
           <CardContent>
             <ul className="space-y-3">
-              {order.items.map((item, index) => (
-                <li key={index} className="text-sm">
+              {(order.items || []).map((item, index) => (
+                <li key={item.id || index} className="text-sm">
                   <div className="flex justify-between font-medium text-[#0f0f0f]">
                     <span>
                       <span className="font-bold">{item.quantity}x</span>{" "}

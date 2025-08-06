@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 
@@ -13,42 +14,52 @@ export async function POST(req) {
       );
     }
 
-    const result = await prisma.$transaction(async (tx) => {
-      // Find the order to get visitId
-      const order = await tx.order.findUnique({
+    const updatedOrder = await prisma.$transaction(async (tx) => {
+      // Find the order to get visitId and tableId
+      const orderToCancel = await tx.order.findUnique({
         where: { id: orderId },
-        select: { visitId: true },
+        select: { visitId: true, tableId: true },
       });
 
-      if (!order) {
-        throw new Error("Order not found");
+      if (!orderToCancel?.visitId) {
+        throw new Error("Order not found or visitId is missing");
       }
 
-      // Update order status to cancelled
+      const { visitId, tableId } = orderToCancel;
+
+      // 1. Update the order status to cancelled
       const cancelledOrder = await tx.order.update({
         where: { id: orderId },
         data: { status: "cancelled" },
       });
 
-      // Mark all order items as voided (isVoided = true)
+      // 2. Mark all order items as voided (isVoided = true)
       await tx.orderItem.updateMany({
         where: { orderId },
         data: { isVoided: true },
       });
-
-      // Free up tables linked to this order
-      await tx.table.updateMany({
-        where: { orderId },
-        data: {
-          status: "available",
-          orderId: null,
-        },
+      
+      // 3. Check if all orders for this visit are now complete or cancelled
+      const allOrdersInVisit = await tx.order.findMany({
+        where: { visitId },
       });
 
-      // Update endedAt on the visit if visitId exists
-      if (order.visitId) {
+      const hasIncompleteOrders = allOrdersInVisit.some(
+        (order) => order.status !== "completed" && order.status !== "cancelled"
+      );
+
+      // 4. If all orders are complete, update the table and visit
+      if (!hasIncompleteOrders) {
+        await tx.table.update({
+          where: { id: tableId },
+          data: {
+            status: "available",
+            orderId: null, // Clear the orderId
+          },
+        });
+
         await tx.visit.update({
-          where: { id: order.visitId },
+          where: { id: visitId },
           data: { endedAt: new Date() },
         });
       }
@@ -56,7 +67,9 @@ export async function POST(req) {
       return cancelledOrder;
     });
 
-    return NextResponse.json({ success: true, order: result });
+
+    return NextResponse.json(updatedOrder, { status: 200 });
+
   } catch (err) {
     console.error(err);
     return NextResponse.json(

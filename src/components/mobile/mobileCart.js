@@ -20,6 +20,7 @@ import axios from "axios";
 import AddonControl from "../shared/Cart/addOnControl";
 import ModifierOptionRadio from "../shared/Cart/modifiersRadio";
 import toast from "react-hot-toast"; // Ensure toast is imported
+import { useSocket } from "@/hooks/use-socket";
 
 export default function MobileCart() {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -44,7 +45,8 @@ export default function MobileCart() {
 
   const { data: session } = useSession();
   const user = session?.user;
-
+  const businessId = session?.user.businessId
+  const { socket, isConnected } = useSocket(businessId);
   const cartItems = Object.values(cart);
 
   // Calculate total price including modifiers and add-ons
@@ -188,6 +190,15 @@ export default function MobileCart() {
 
       if (data.success) {
         toast.success("Order placed successfully!");
+         if (isConnected) {
+        socket.emit("order-placed", { order: data.order, room: businessId });
+        console.log("Sent order to cashier", data.order);
+      } else {
+        // If the socket is not connected for some reason, just log it.
+        // We no longer need to force a refresh because the initial state fetch
+        // will get the new data. The page refresh was a workaround.
+        console.warn("Socket not connected, real-time update was skipped.");
+      }
         clearCart();
         clearSelectedTable(); // Ensure this is called if it's part of your desired flow
         router.push("/waiter"); // Assuming /waiter is the redirect target

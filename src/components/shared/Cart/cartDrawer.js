@@ -157,12 +157,9 @@ const CartDrawer = () => {
         socket.emit("order-placed", { order: data.order, room: businessId });
         console.log("Sent order to cashier", data.order);
       } else {
-        // If the socket is not connected for some reason, just log it.
-        // We no longer need to force a refresh because the initial state fetch
-        // will get the new data. The page refresh was a workaround.
+
         console.warn("Socket not connected, real-time update was skipped.");
       }
-
       clearCart();
       router.push("/waiter");
     } else {
@@ -173,7 +170,7 @@ const CartDrawer = () => {
     toast.error("An error occurred while placing the order.");
     console.error("Axios error:", error);
   } finally {
-    // setIsLoading(false);
+    setIsLoading(false);
   }
 };
   return (

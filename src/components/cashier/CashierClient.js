@@ -8,28 +8,27 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 
 export default function CashierClient({ initialOrders }) {
   const [pendingOrders, setPendingOrders] = useState(initialOrders);
-  const { data: session, status } = useSession();
-
-  // Conditionally call the hook only when the session data is ready
-  const businessId = session?.user?.businessId;
-  const { socket, isConnected } = useSocket(businessId);
-
-  // You can show a loading state if needed
-
+  const { data: session } = useSession();
+   const businessId = session?.user?.businessId;
+    const { socket, isConnected } = useSocket(businessId);
   useEffect(() => {
-    if (!isConnected) {
+    if (!isConnected || !socket) {
       console.log("Waiting for socket connection...");
       return;
     }
 
+   
+
     console.log("✅ Cashier Client Connected to socket:", socket.id);
 
-    const onOrderPlaced = (newOrder) => {
+    const onOrderPlaced = (payload) => {
+      const newOrder = payload.order;
       console.log("Received a new order from waiter:", newOrder);
       setPendingOrders((prev) => [newOrder, ...prev]);
     };
 
-    const onOrderApproved = (updatedOrder) => {
+    const onOrderApproved = (payload) => {
+      const updatedOrder = payload.order;
       console.log("Received an approved order update:", updatedOrder);
       setPendingOrders((prev) => prev.filter((o) => o.id !== updatedOrder.id));
     };
@@ -42,9 +41,6 @@ export default function CashierClient({ initialOrders }) {
       socket.off("order-approved", onOrderApproved);
     };
   }, [isConnected, socket]);
-  if (status === "loading") {
-    return <div>Loading session...</div>;
-  }
 
   return (
     <div className="p-6">
