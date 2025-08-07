@@ -29,7 +29,7 @@ export async function PATCH(req, { params }) {
       },
     });
 
-    // or "order-status-updated"
+
 
     return new Response(JSON.stringify(order), { status: 200 });
   } catch (error) {
