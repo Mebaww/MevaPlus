@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Box,
   ChevronDown,
@@ -41,7 +41,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useSession } from "next-auth/react";
+import { useSession, signOut } from "next-auth/react";
 
 const ROUTES = {
   dashboard: "/owner/dashboard",
@@ -58,7 +58,7 @@ const ROUTES = {
 export function AppSidebar() {
   const pathname = usePathname(); // Get the current pathname from Next.js
   const mounted = useMounted(); // Custom hook to check if component is mounted client-side
-
+  const router = useRouter()
   const normalize = (path) => path.replace(/\/+$/, "");
 
   const isPathActive = (path) => {
@@ -102,7 +102,9 @@ export function AppSidebar() {
 
   return (
     <Sidebar className={"w-[10rem]"}>
-      <SidebarHeader className="mx-4 text-xl font-bold">{user?.businessName}</SidebarHeader>
+      <SidebarHeader className="mx-4 text-xl font-bold">
+        {user?.businessName}
+      </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
@@ -358,7 +360,7 @@ export function AppSidebar() {
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
-                /* handle logout logic here */
+                signOut({ redirect: false }).then(() => router.push("/login"));
               }}
             >
               Logout

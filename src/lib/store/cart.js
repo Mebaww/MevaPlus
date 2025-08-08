@@ -147,8 +147,18 @@ export const useCartStore = create((set) => ({
         updated[itemName].quantity -= 1;
       }
 
+      
+
       return { cart: updated };
     }),
+
+    DeleteFromCartCompletely: (itemName) =>
+    set((state) => {
+      const updatedCart = { ...state.cart };
+      delete updatedCart[itemName];
+      return { cart: updatedCart };
+    }),
+    
 
   updateAddOnQuantity: (itemName, addonId, quantity) =>
     set((state) => {

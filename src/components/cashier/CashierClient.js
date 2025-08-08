@@ -1,5 +1,4 @@
-"use client";
-
+"use client"
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useSocket } from "@/hooks/use-socket";
@@ -7,38 +6,55 @@ import CashierCard from "@/components/cashier/CashierCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 
 export default function CashierClient({ initialOrders }) {
-  const [pendingOrders, setPendingOrders] = useState(initialOrders);
+  const [pendingOrders, setPendingOrders] = useState(initialOrders || '');
   const { data: session } = useSession();
-   const businessId = session?.user?.businessId;
-    const { socket, isConnected } = useSocket(businessId);
+  const businessId = session?.user?.businessId;
+  const { socket, isConnected } = useSocket(businessId);
+
+  useEffect(() => {
+    setPendingOrders(initialOrders);
+  }, [initialOrders]);
+
   useEffect(() => {
     if (!isConnected || !socket) {
       console.log("Waiting for socket connection...");
       return;
     }
 
-   
-
     console.log("✅ Cashier Client Connected to socket:", socket.id);
 
-    const onOrderPlaced = (payload) => {
-      const newOrder = payload.order;
-      console.log("Received a new order from waiter:", newOrder);
-      setPendingOrders((prev) => [newOrder, ...prev]);
-    };
-
-    const onOrderApproved = (payload) => {
+    const onOrderUpdate = (payload) => {
+   
+      if (!payload || !payload.order) {
+        console.error("Received an invalid order update payload:", payload);
+        return;
+      }
       const updatedOrder = payload.order;
-      console.log("Received an approved order update:", updatedOrder);
-      setPendingOrders((prev) => prev.filter((o) => o.id !== updatedOrder.id));
+
+      setPendingOrders((prev) => {
+        const orderExists = prev.some((order) => order.id === updatedOrder.id);
+
+        if (updatedOrder.status === 'confirmed') {
+          // If the order is confirmed, remove it from the pending list.
+          return prev.filter(order => order.id !== updatedOrder.id);
+        }
+        
+        if (orderExists) {
+          // If the order exists, and it's not confirmed, update its details.
+          return prev.map(order => (order.id === updatedOrder.id ? updatedOrder : order));
+        } else {
+          // If the order doesn't exist, it's a new pending order.
+          return [updatedOrder, ...prev];
+        }
+      });
     };
 
-    socket.on("order-placed", onOrderPlaced);
-    socket.on("order-approved", onOrderApproved);
+    socket.on("order-placed", onOrderUpdate);
+    socket.on("order-approved", onOrderUpdate);
 
     return () => {
-      socket.off("order-placed", onOrderPlaced);
-      socket.off("order-approved", onOrderApproved);
+      socket.off("order-placed", onOrderUpdate);
+      socket.off("order-approved", onOrderUpdate);
     };
   }, [isConnected, socket]);
 

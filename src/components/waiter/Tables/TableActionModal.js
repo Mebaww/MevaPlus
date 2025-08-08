@@ -1,4 +1,3 @@
-// /app/waiter/components/TableActionModal.js
 "use client";
 
 import { useState } from "react";

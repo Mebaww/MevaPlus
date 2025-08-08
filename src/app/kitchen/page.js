@@ -27,7 +27,7 @@ export default async function KitchenPage() {
       },
       table: true,
     },
-    orderBy: { createdAt: "desc" },
+    orderBy: { createdAt: "asc" },
   });
 
   return (

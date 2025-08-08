@@ -1,45 +1,62 @@
+// components/kitchen/KitchenClientPage.js
 "use client";
 
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { KitchenOrderCard } from "./KitchenOrderCard";
-import { useSocket } from "@/hooks/use-socket"; // <-- Use the robust hook
+import { useSocket } from "@/hooks/use-socket";
 
 export default function KitchenClientPage({ initialOrders }) {
   const [orders, setOrders] = useState(initialOrders);
   const { data: session } = useSession();
   const businessId = session?.user.businessId;
-  console.log("Business ID for Kitchen:", businessId); 
-  // Use the new hook that returns a socket and an isConnected flag
+
   const { socket, isConnected } = useSocket(businessId);
 
+  // Synchronize local state with initialOrders prop
   useEffect(() => {
-    // We only attach listeners when the socket is fully connected.
-    if (!isConnected) {
+    setOrders(initialOrders);
+  }, [initialOrders]);
+
+  useEffect(() => {
+    if (!isConnected || !socket) {
       console.log("Waiting for socket connection...");
       return;
     }
 
     console.log("✅ Kitchen Connected to socket:", socket.id);
 
-    const onOrderApproved = (updatedOrder) => {
-      console.log("Received a new order update:", updatedOrder);
+    const onOrderUpdate = (payload) => {
+      // ✅ Defensive check for payload validity
+      if (!payload || !payload.order) {
+        console.error("Received an invalid order update payload:", payload);
+        return;
+      }
+      const updatedOrder = payload.order;
+
+      console.log(`Received order update: Order ${updatedOrder.id} is now ${updatedOrder.status}.`);
       setOrders((prev) => {
-        // Find and replace the updated order in the state
-        const withoutOld = prev.filter((o) => o.id !== updatedOrder.id);
-        return [updatedOrder, ...withoutOld];
+        const existingIndex = prev.findIndex((o) => o.id === updatedOrder.id);
+        
+        if (existingIndex > -1) {
+          const newOrders = [...prev];
+          newOrders[existingIndex] = updatedOrder;
+          return newOrders;
+        }
+        
+        return [updatedOrder, ...prev];
       });
     };
 
-    socket.on("order-approved", onOrderApproved);
+    socket.on("order-approved", onOrderUpdate);
+    socket.on("order-status-update", onOrderUpdate);
 
-    // Cleanup function to remove the listener
     return () => {
-      socket.off("order-approved", onOrderApproved);
+      socket.off("order-approved", onOrderUpdate);
+      socket.off("order-status-update", onOrderUpdate);
     };
-    
-  }, [isConnected, socket]); // <-- Depend on isConnected and socket
+  }, [isConnected, socket]);
 
   const grouped = {
     confirmed: [],
@@ -50,6 +67,7 @@ export default function KitchenClientPage({ initialOrders }) {
   for (const order of orders) {
     if (grouped[order.status]) grouped[order.status].push(order);
   }
+  
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4">
       {["confirmed", "preparing", "ready"].map((status) => (

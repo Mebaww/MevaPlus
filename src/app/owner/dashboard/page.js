@@ -52,17 +52,7 @@ export default async function OverviewDashboard({ searchParams }) {
   const session = await getServerSession(authOptions);
   const businessId = session?.user?.businessId;
 
-  // Handle unauthorized access
-  if (session?.user?.role !== "owner") {
-    return (
-      <div className="min-h-screen bg-neutral-50 flex-col flex items-center justify-center">
-        <p className="text-xl text-red-600">Unauthorized Access</p>
-        <Link href="/login" className="text-blue-500 hover:underline">
-          Go to Login
-        </Link>
-      </div>
-    );
-  }
+
 
   // A more robust way to get searchParams.timeRange to avoid a Next.js warning
   // without using direct destructuring or property access in a way that might be flagged.

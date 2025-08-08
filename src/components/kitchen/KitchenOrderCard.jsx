@@ -2,20 +2,33 @@
 
 import { Button } from "@/components/ui/button";
 import { formatDistanceToNow } from "date-fns";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import axios from "axios";
+import { useSocket } from "@/hooks/use-socket";
+import { useSession } from "next-auth/react";
 
 export function KitchenOrderCard({ order }) {
+  // ✅ ADD THIS CHECK AT THE BEGINNING
+  if (!order || !order.id) {
+    return null; // Don't render anything if the order prop is invalid
+  }
+
   const [loading, setLoading] = useState(false);
-  const router = useRouter();
+  const { socket, isConnected } = useSocket();
+  const { data: session } = useSession();
+  const businessId = session?.user.businessId;
 
   const timeWaiting = formatDistanceToNow(new Date(order.createdAt), {
     addSuffix: true,
   });
 
   const updateStatus = async (nextStatus) => {
+    if (!isConnected || !socket) {
+      toast.error("Real-time updates are unavailable. Please refresh manually.");
+      return;
+    }
+
     try {
       setLoading(true);
       const res = await axios.patch(`/api/kitchen/${order.id}`, {
@@ -23,8 +36,13 @@ export function KitchenOrderCard({ order }) {
       });
 
       if (res.status === 200) {
-        toast.success(`Order marked as ${nextStatus}`);
-        router.refresh(); // ✅ trigger kitchen refresh
+        toast.success(`Order marked as ${nextStatus}`);  
+        const updatedOrder = res.data;
+        socket.emit("order-status-update", { 
+          order: updatedOrder, 
+          room: businessId 
+        });
+        console.log("Order Status updated: ", updatedOrder)
       } else {
         toast.error("Failed to update status");
       }
@@ -45,7 +63,7 @@ export function KitchenOrderCard({ order }) {
       <div>
         <h3 className="font-semibold">Items:</h3>
         <ul className="pl-4 list-disc space-y-2 text-sm">
-          {order.items.map((item) => (
+          {(order.items || []).map((item) => (
             <li key={item.id}>
               <div>
                 {item.dish?.name} × {item.quantity} —{" "}
@@ -58,8 +76,8 @@ export function KitchenOrderCard({ order }) {
                 <div className="text-xs text-muted-foreground mt-1">
                   Modifiers:
                   <ul className="pl-4 list-disc">
-                    {item.modifierSelections.map((mod) => (
-                      <li key={mod.id}>Option: {mod.modifierOption.name}</li>
+                    {item.modifierSelections?.map((mod) => (
+                      <li key={mod.id}>Option: {mod?.modifierOption?.name}</li>
                     ))}
                   </ul>
                 </div>

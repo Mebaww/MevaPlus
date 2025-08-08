@@ -24,8 +24,7 @@ const Cashier = async () => {
         },
       },
       table: true,
-      user: true,
-    },
+      user: true    },
     orderBy: { createdAt: "desc" },
   });
  

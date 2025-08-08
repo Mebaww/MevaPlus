@@ -32,12 +32,13 @@ export default function MobileCart() {
     cart,
     addToCart,
     removeFromCart,
+    DeleteFromCartCompletely,
     updateNote,
     updateAddOnQuantity,
     selectModifierOption,
     clearCart,
     clearSelectedTable,
-    selectedTable, // ✅ add it here
+    selectedTable,
   } = useCartStore();
   const router = useRouter();
   const pathname = usePathname();
@@ -85,9 +86,6 @@ export default function MobileCart() {
     }));
   };
 
-  const removeItemCompletely = (name) => {
-    while (cart[name]) removeFromCart(name);
-  };
 
   if (cartItems.length === 0) return null;
 
@@ -240,7 +238,17 @@ export default function MobileCart() {
               <X className="w-6 h-6 text-gray-600" />
             </button>
           </div>
-
+ {noteTargetItem && (
+        <Modal
+          title={`Note for ${noteTargetItem.name}`}
+          initialNote={noteTargetItem.note || ""}
+          onClose={() => setNoteTargetItem(null)}
+          onSave={(note) => {
+            updateNote(noteTargetItem.name, note);
+            setNoteTargetItem(null);
+          }}
+        />
+      )}
           {/* Cart Items */}
           <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
             {cartItems.map((item) => {
@@ -319,7 +327,7 @@ export default function MobileCart() {
                         <Plus className="w-4 h-4" />
                       </button>
                       <button
-                        onClick={() => removeItemCompletely(item.name)}
+                        onClick={() => DeleteFromCartCompletely(item.name)}
                         className="text-red-400 ml-2"
                         aria-label={`Remove all ${item.name}`}
                       >
@@ -455,19 +463,7 @@ export default function MobileCart() {
           </div>
         </div>
       )}
-
-      {/* Note Modal */}
-      {noteTargetItem && (
-        <Modal
-          title={`Note for ${noteTargetItem.name}`}
-          initialNote={noteTargetItem.note || ""}
-          onClose={() => setNoteTargetItem(null)}
-          onSave={(note) => {
-            updateNote(noteTargetItem.name, note);
-            setNoteTargetItem(null);
-          }}
-        />
-      )}
+     
     </>
   );
 }

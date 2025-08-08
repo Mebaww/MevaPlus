@@ -154,6 +154,14 @@ export async function POST(req) {
         },
       });
 
+        await tx.table.update({
+      where: { id: tableId },
+      data: { 
+        status: "on_dine",
+        orderId: createdOrder.id, 
+      },
+    });
+
       return createdOrder;
     }, { timeout: 50000 });
 

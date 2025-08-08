@@ -1,8 +1,6 @@
-// CashierCard.js
 "use client";
 
 import React from "react";
-// ... (all your existing imports)
 import { useSocket } from "@/hooks/use-socket";
 import { useSession } from "next-auth/react";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "../ui/card";
@@ -26,26 +24,22 @@ const CashierCard = ({ pendingOrders, socket, isConnected }) => {
       const res = await axios.patch(`/api/order/approve/cashier/${orderId}`);
       if (res.status === 200) {
         toast.success("Order approved successfully");
-        const updatedOrder = res.data; 
-        console.log("updated Data: ",updatedOrder)
-       
+        const updatedOrder = res.data;
+        console.log("updated Data: ", updatedOrder);
+        
         if (socket && isConnected) {
           socket.emit("order-approved", { order: updatedOrder, room: businessId });
-          toast.success("sent order")
-        
-        
+          toast.success("Sent order to kitchen");
         } else {
-            console.warn("Socket not connected, resorting to a refresh.");
-            router.refresh();
+          console.warn("Socket not connected, resorting to a refresh.");
+          router.refresh();
         }
       }
     } catch (err) {
       console.error("Error approving order:", err);
       toast.error("Failed to approve order");
     }
-    router.refresh()
   };
-
 
   return (
     <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5 max-h-[calc(100vh-200px)] overflow-y-auto pr-2">
@@ -144,4 +138,5 @@ const CashierCard = ({ pendingOrders, socket, isConnected }) => {
     </div>
   );
 };
+
 export default CashierCard;

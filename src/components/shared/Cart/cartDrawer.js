@@ -58,7 +58,7 @@ const CartDrawer = () => {
   // Local state for note modal and expanded items toggle
   const [noteModalItem, setNoteModalItem] = useState(null);
   const [expandedItems, setExpandedItems] = useState({});
-
+  const [loading, setIsLoading] = useState()
   if (items.length === 0) return null;
 
   const toggleExpand = (itemName) => {
@@ -72,8 +72,6 @@ const CartDrawer = () => {
       router.push("/waiter/tables");
       return;
     }
-
-    // Build order items payload with modifiers and add-ons selected only
     const orderItems = items.map(
       ({
         dishId,
@@ -147,12 +145,13 @@ const CartDrawer = () => {
     };
 
    try {
+    
     const { data } = await axios.post("/api/order/create", orderPayload);
 
     if (data.success) {
       toast.success("Order placed successfully!");
       
-      // Use the isConnected flag to reliably send the real-time event
+     
       if (isConnected) {
         socket.emit("order-placed", { order: data.order, room: businessId });
         console.log("Sent order to cashier", data.order);

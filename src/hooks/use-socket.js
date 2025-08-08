@@ -1,9 +1,7 @@
-// src/hooks/use-socket.js
+
 import { useEffect, useState } from "react";
 import { io } from "socket.io-client";
 
-// Create a single, external socket instance. This is a singleton.
-// It's the cleanest way to ensure there's only one connection.
 const socket = io(process.env.NEXT_PUBLIC_SOCKET_URL, {
   transports: ["websocket"],
   autoConnect: false, // Prevents automatic connection on load
