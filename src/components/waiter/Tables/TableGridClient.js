@@ -142,8 +142,8 @@ export default function TableGridClient({ tables, visits }) {
             key={table.id}
             id={table.id}
             name={table.name}
-            status={table.status || "available"}
-            shape={table.shape || "square"}
+            status={table.status}
+            shape={table.shape}
             capacity={table.seats}
             selected={selectedTable?.id === table.id}
             visits={tableVisits}

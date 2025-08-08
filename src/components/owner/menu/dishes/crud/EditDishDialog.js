@@ -16,11 +16,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import Image from "next/image";
 
 import { useState, useEffect } from "react";
 import { toast } from "react-hot-toast";
 import axios from "axios";
 import { useRouter } from "next/navigation";
+import { updateFoodSchema } from "@/lib/schema/forms";
+import { ImagePickerModal } from "./ImagePicker";
 
 export function EditDishDialog({ dish, categories, onUpdate }) {
   const [name, setName] = useState(dish.name || "");
@@ -31,10 +35,13 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
   );
   const [isAvailable, setIsAvailable] = useState(dish.available || false);
   const [isFasting, setIsFasting] = useState(dish.isFasting || false);
+  const [imageUrl, setImageUrl] = useState(dish.image || "");
+  const [isImageModalOpen, setIsImageModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [isOpen, setIsOpen] = useState(false); // State to control dialog open/close
+  const [isOpen, setIsOpen] = useState(false);
   const router = useRouter();
 
+  // Reset state whenever the dish prop changes
   useEffect(() => {
     setName(dish.name || "");
     setPrice(dish.price || 0);
@@ -42,53 +49,80 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
     setCategoryIdString(dish.categoryId != null ? String(dish.categoryId) : "");
     setIsAvailable(dish.available || false);
     setIsFasting(dish.isFasting || false);
+    setImageUrl(dish.image || "");
     setLoading(false);
   }, [dish]);
 
   const handleUpdate = async () => {
     setLoading(true);
 
+    const formValues = {
+      name: name,
+      price: price,
+      description: description,
+      categoryId:
+        categoryIdString === "" ? null : parseInt(categoryIdString, 10),
+      isAvailable: isAvailable,
+      isFasting: isFasting,
+      imageUrl: imageUrl,
+    };
+
+    // Zod schema to validate the form data
+    const parsed = updateFoodSchema.safeParse(formValues);
+    if (!parsed.success) {
+      toast.error("Validation failed. Check your input.");
+      console.error(parsed.error.issues);
+      setLoading(false);
+      return;
+    }
+
     const dataToSend = {};
+    const parsedData = parsed.data;
+    console.log("parsedData: ", parsedData);
 
-    if (name !== (dish.name || "")) {
-      dataToSend.name = name;
+    // Check for changes in each field and add to dataToSend if changed
+    if (parsedData.name !== (dish.name || "")) {
+      dataToSend.name = parsedData.name;
     }
-    if (price !== (dish.price || 0)) {
-      dataToSend.price = price;
+    if (parsedData.price !== (dish.price || 0)) {
+      dataToSend.price = parsedData.price;
     }
-    if (description !== (dish.description || "")) {
-      dataToSend.description = description;
-    }
-
-    const newCategoryId = categoryIdString === "" ? undefined : Number(categoryIdString);
-    if (newCategoryId !== dish.categoryId) {
-      dataToSend.categoryId = newCategoryId;
+    if (parsedData.description !== (dish.description || "")) {
+      dataToSend.description = parsedData.description;
     }
 
-    if (isAvailable !== (dish.available || false)) {
-      dataToSend.isAvailable = isAvailable;
+    if (parsedData.categoryId !== (dish.categoryId ?? null)) {
+      dataToSend.categoryId = parsedData.categoryId;
     }
-    if (isFasting !== (dish.isFasting || false)) {
-      dataToSend.isFasting = isFasting;
+
+    if (parsedData.isAvailable !== Boolean(dish.available)) {
+      dataToSend.isAvailable = parsedData.isAvailable;
+    }
+    if (parsedData.isFasting !== Boolean(dish.isFasting)) {
+      dataToSend.isFasting = parsedData.isFasting;
+    }
+
+  
+    if (parsedData.imageUrl !== (dish.image || "")) {
+      dataToSend.imageUrl = parsedData.imageUrl;
     }
 
     if (Object.keys(dataToSend).length === 0) {
       toast("No changes to update.");
       setLoading(false);
-      setIsOpen(false); // Close dialog if no changes
+      setIsOpen(false);
       return;
     }
-
+    console.log("Data to send", dataToSend);
     try {
-      await axios.put(`/api/admin/menu/dishes/${dish.id}`, dataToSend);
-
+      await axios.patch(`/api/admin/menu/dishes/${dish.id}`, dataToSend);
       toast.success("Dish updated!");
       router.refresh();
       onUpdate?.();
-      setIsOpen(false); // Close dialog on success
-
+      setIsOpen(false);
     } catch (err) {
-      toast.error(errorMessage);
+      console.error(err);
+      toast.error("Failed to update dish.");
     } finally {
       setLoading(false);
     }
@@ -120,7 +154,10 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
           </div>
 
           <div className="flex flex-col space-y-1">
-            <label htmlFor="price" className="text-sm font-medium text-gray-700">
+            <label
+              htmlFor="price"
+              className="text-sm font-medium text-gray-700"
+            >
               Price
             </label>
             <input
@@ -134,11 +171,20 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
           </div>
 
           <div className="flex flex-col space-y-1 md:col-span-2">
-            <label htmlFor="category" className="text-sm font-medium text-gray-700">
+            <label
+              htmlFor="category"
+              className="text-sm font-medium text-gray-700"
+            >
               Category
             </label>
-            <Select value={categoryIdString} onValueChange={setCategoryIdString}>
-              <SelectTrigger id="category" className="bg-white border border-gray-300 rounded-md px-3 py-2 text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+            <Select
+              value={categoryIdString}
+              onValueChange={setCategoryIdString}
+            >
+              <SelectTrigger
+                id="category"
+                className="bg-white border border-gray-300 rounded-md px-3 py-2 text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              >
                 <SelectValue placeholder="Select category" />
               </SelectTrigger>
               <SelectContent className="bg-white border border-gray-300 rounded-md shadow-lg">
@@ -153,21 +199,40 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
 
           <div className="flex flex-col md:flex-row md:items-center gap-4 md:col-span-2 mt-2">
             <div className="flex items-center gap-2">
-              <Checkbox id="isAvailable" checked={isAvailable} onCheckedChange={setIsAvailable} className="border-gray-300" />
-              <label htmlFor="isAvailable" className="text-sm font-medium text-gray-700 cursor-pointer">
+              <Checkbox
+                id="isAvailable"
+                checked={isAvailable}
+                onCheckedChange={setIsAvailable}
+                className="border-gray-300"
+              />
+              <label
+                htmlFor="isAvailable"
+                className="text-sm font-medium text-gray-700 cursor-pointer"
+              >
                 Available
               </label>
             </div>
             <div className="flex items-center gap-2">
-              <Checkbox id="isFasting" checked={isFasting} onCheckedChange={setIsFasting} className="border-gray-300 bg-white" />
-              <label htmlFor="isFasting" className="text-sm font-medium text-gray-700 cursor-pointer">
+              <Checkbox
+                id="isFasting"
+                checked={isFasting}
+                onCheckedChange={setIsFasting}
+                className="border-gray-300 bg-white"
+              />
+              <label
+                htmlFor="isFasting"
+                className="text-sm font-medium text-gray-700 cursor-pointer"
+              >
                 Fasting
               </label>
             </div>
           </div>
 
           <div className="flex flex-col space-y-1 md:col-span-2">
-            <label htmlFor="description" className="text-sm font-medium text-gray-700">
+            <label
+              htmlFor="description"
+              className="text-sm font-medium text-gray-700"
+            >
               Description
             </label>
             <textarea
@@ -178,13 +243,50 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
               rows={4}
             />
           </div>
+
+          {/* Image Picker Section */}
+          <div className="flex flex-col space-y-1 md:col-span-2">
+            <label className="text-sm font-medium text-gray-700">Image</label>
+            <div className="flex items-center gap-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsImageModalOpen(true)}
+              >
+                Choose Image
+              </Button>
+              {imageUrl && (
+                <Image
+                  src={imageUrl}
+                  alt="Dish Preview"
+                  width={64}
+                  height={64}
+                  className="w-16 h-16 object-cover border rounded-md"
+                />
+              )}
+            </div>
+          </div>
         </div>
 
         <div className="mt-6 flex justify-end">
-          <Button onClick={handleUpdate} disabled={loading} className="px-6 py-2 text-base font-semibold rounded-md transition-colors duration-200 ease-in-out">
+          <Button
+            onClick={handleUpdate}
+            disabled={loading}
+            className="px-6 py-2 text-base font-semibold rounded-md transition-colors duration-200 ease-in-out"
+          >
             {loading ? "Updating..." : "Update Dish"}
           </Button>
         </div>
+
+        {/* Image Picker Modal */}
+        <ImagePickerModal
+          isOpen={isImageModalOpen}
+          onClose={() => setIsImageModalOpen(false)}
+          onSelect={(selectedUrl) => {
+            setImageUrl(selectedUrl);
+            setIsImageModalOpen(false);
+          }}
+        />
       </DialogContent>
     </Dialog>
   );

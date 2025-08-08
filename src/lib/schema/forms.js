@@ -33,7 +33,7 @@ export const updateFoodSchema = z.object({
   .refine(
     (val) => val.startsWith("/") || val.startsWith("http"),
     "Must be a valid image path or URL"
-  )
+  ).optional()
 ,
 });
 

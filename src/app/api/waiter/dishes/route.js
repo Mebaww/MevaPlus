@@ -15,7 +15,7 @@ export async function GET(req) {
 
   const [allDishes, categories, orders] = await Promise.all([
     prisma.dish.findMany({
-      where: { businessId },
+      where: { businessId, available: true },
       include: {
         category: true,
         directAddOns: true,

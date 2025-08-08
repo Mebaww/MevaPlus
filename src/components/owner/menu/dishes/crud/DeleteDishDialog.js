@@ -11,11 +11,12 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Trash2 } from "lucide-react";
+import { Terminal, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import axios from "axios";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export function DeleteDishDialog({ dishId, onDelete }) {
   const [loading, setLoading] = useState(false);
@@ -54,7 +55,13 @@ export function DeleteDishDialog({ dishId, onDelete }) {
         <DialogHeader>
           <DialogTitle>Delete Dish</DialogTitle>
           <DialogDescription>
-            Are you sure you want to delete this dish? This action is permanent.
+            <Alert variant="destructive">
+              <Trash2 className="text-lg" />
+              <AlertTitle>Delete dish</AlertTitle>
+              <AlertDescription>
+            Are you sure you want to delete this dish? This action cannot be undone.
+              </AlertDescription>
+            </Alert>
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

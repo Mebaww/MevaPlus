@@ -16,7 +16,7 @@ export async function GET() {
   });
 
   const allDishes = await prisma.dish.findMany({
-    where: { businessId },
+    where: { businessId, available: true },
     include: {
       category: true,
       directAddOns: true,
