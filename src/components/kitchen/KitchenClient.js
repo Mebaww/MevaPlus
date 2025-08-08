@@ -11,7 +11,7 @@ export default function KitchenClientPage({ initialOrders }) {
   const { data: session } = useSession();
   const businessId = session?.user.businessId;
 
-  // This hook call is the key. Ensure it's inside the component.
+
   const { socket, isConnected } = useSocket(businessId);
 
   // Synchronize local state with initialOrders prop
@@ -20,7 +20,7 @@ export default function KitchenClientPage({ initialOrders }) {
   }, [initialOrders]);
 
   useEffect(() => {
-    // Only run this effect if we have a connected socket
+    // Only runs this effect if its connected to socket
     if (!socket || !isConnected) {
       console.log("Waiting for socket connection...");
       return;
@@ -28,7 +28,7 @@ export default function KitchenClientPage({ initialOrders }) {
 
     console.log("✅ Kitchen Connected to socket:", socket.id);
 
-    // This callback function has a stable reference because it's defined inside the effect
+    //  callback function has a stable reference because it's defined inside the effect
     const onOrderUpdate = (payload) => {
       if (!payload || !payload.order) {
         console.error("Received an invalid order update payload:", payload);
@@ -44,8 +44,7 @@ export default function KitchenClientPage({ initialOrders }) {
           newOrders[existingIndex] = updatedOrder;
           return newOrders;
         }
-        
-        // Add the new order if it doesn't exist
+
         return [updatedOrder, ...prev];
       });
     };
@@ -53,14 +52,13 @@ export default function KitchenClientPage({ initialOrders }) {
     socket.on("order-approved", onOrderUpdate);
     socket.on("order-status-update", onOrderUpdate);
 
-    // Cleanup function to remove event listeners when the component unmounts
+    
     return () => {
       console.log("Removing socket event listeners.");
       socket.off("order-approved", onOrderUpdate);
       socket.off("order-status-update", onOrderUpdate);
     };
 
-    // Dependencies are correct here, but the issue is likely in a parent component
   }, [socket, isConnected]);
 
   const grouped = { confirmed: [], preparing: [], ready: [] };

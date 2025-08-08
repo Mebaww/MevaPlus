@@ -353,7 +353,7 @@ export function AppSidebar() {
             sideOffset={8}
           >
             <DropdownMenuItem asChild>
-              <Link href="/waiter">Pos</Link>
+              <a href="/waiter">Pos</a>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link href="/owner/settings">Settings</Link>
