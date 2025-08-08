@@ -8,14 +8,13 @@ import axios from "axios";
 import { useSocket } from "@/hooks/use-socket";
 import { useSession } from "next-auth/react";
 
-export function KitchenOrderCard({ order }) {
+export function KitchenOrderCard({ order, socket,isConnected  }) {
   // ✅ ADD THIS CHECK AT THE BEGINNING
   if (!order || !order.id) {
     return null; // Don't render anything if the order prop is invalid
   }
 
   const [loading, setLoading] = useState(false);
-  const { socket, isConnected } = useSocket();
   const { data: session } = useSession();
   const businessId = session?.user.businessId;
 

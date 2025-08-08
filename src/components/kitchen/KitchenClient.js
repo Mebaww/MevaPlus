@@ -79,7 +79,7 @@ export default function KitchenClientPage({ initialOrders }) {
             <CardContent className="space-y-4 max-h-[calc(100vh-150px)] overflow-y-auto">
               {grouped[status].length > 0 ? (
                 grouped[status].map((order) => (
-                  <KitchenOrderCard key={order.id} order={order} />
+                  <KitchenOrderCard key={order.id} order={order} socket={socket} isConnected={isConnected} />
                 ))
               ) : (
                 <p className="text-muted-foreground text-center">
