@@ -7,10 +7,10 @@ export default function AddonControl({ itemName, addon, onAddonChange }) { // Ch
   const quantity = addon.quantity ?? 0;
 
   return (
-    <div className="flex justify-between items-center px-3 py-1 bg-gray-100 rounded">
+    <div className="flex justify-between items-center px-3 py-1.5 bg-background rounded-xl">
       <div>
         <p className="text-sm font-medium">{addon.name}</p>
-        <p className="text-xs text-gray-500">{addon.price.toFixed(2)} Birr</p>
+        <p className="text-xs text-muted-foreground">{addon.price.toFixed(2)} Birr</p>
       </div>
       <div className="flex items-center gap-2">
         <button
@@ -18,7 +18,7 @@ export default function AddonControl({ itemName, addon, onAddonChange }) { // Ch
             if (quantity > 0)
               onAddonChange(itemName, addon.id, quantity - 1); // Pass itemName and addon.id
           }}
-          className="px-2 py-1 rounded-full bg-gray-200 hover:bg-gray-300"
+          className="px-2 py-1 rounded-full bg-card hover:cursor-pointer"
         >
           <Minus size={14} />
         </button>
@@ -27,7 +27,7 @@ export default function AddonControl({ itemName, addon, onAddonChange }) { // Ch
           onClick={() =>
             onAddonChange(itemName, addon.id, quantity + 1) // Pass itemName and addon.id
           }
-          className="px-2 py-1 rounded-full bg-gray-200 hover:bg-gray-300"
+          className="px-2 py-1 rounded-full bg-card hover:cursor-pointer"
         >
           <Plus size={14} />
         </button>
