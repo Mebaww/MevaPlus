@@ -40,12 +40,12 @@ export default function DeliveryPage() {
           </div>
 
           {/* Dish Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
+           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mt-4">
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="p-3 rounded-xl border bg-white shadow-sm space-y-3">
-                <Skeleton className="h-32 w-full rounded-lg bg-muted/50" />
-                <Skeleton className="h-5 w-3/4 bg-muted/50" />
-                <Skeleton className="h-4 w-1/2 bg-muted/50" />
+              <div key={i} className="space-y-2">
+                <Skeleton className="h-24 w-full rounded-xl bg-muted/50" />
+                <Skeleton className="h-3 w-3/4 bg-muted/50" />
+                <Skeleton className="h-3 w-1/2 bg-muted/50" />
               </div>
             ))}
           </div>

@@ -23,7 +23,7 @@ export function AddonCard({ addon, dishName, dishes }) {
     }
   };
   return (
-    <Card className="w-full p-3 rounded-xl bg-white dark:bg-muted/20 hover:shadow-md transition-shadow flex flex-col justify-between">
+    <Card className="w-full p-3 rounded-xl bg-card hover:shadow-md transition-shadow flex flex-col justify-between">
       <CardHeader className="p-0 mb-2 flex items-start justify-between">
         <div>
           <CardTitle className="text-sm text-primary">{addon.name}</CardTitle>
@@ -32,7 +32,7 @@ export function AddonCard({ addon, dishName, dishes }) {
           )}
         </div>
         <Button onClick={handleDelete} variant="destructive" size="icon" className="text-muted-foreground w-6 h-6">
-         <Trash2 className="h-4 w-4  text-white"/>
+         <Trash2 className="h-4 w-4  text-card-foreground"/>
         </Button>
       </CardHeader>
       <CardContent className="p-0 flex justify-between text-sm text-muted-foreground mb-2">

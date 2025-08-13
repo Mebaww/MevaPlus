@@ -118,11 +118,11 @@ export function AppSidebar() {
                     href={ROUTES.dashboard}
                     className={cn(
                       "flex w-full items-center gap-2",
-                      "hover:bg-[#7aba9a] hover:text-primary", // Hover styles
+                      "hover:bg-[#7aba9a] hover:text-accent-foreground", // Hover styles
                       // Apply active background and text color if dashboard route is active
                       mounted &&
                         isPathActive(ROUTES.dashboard) &&
-                        "bg-[#7aba9a] text-primary"
+                        "bg-[#7aba9a] text-accent-foreground"
                     )}
                   >
                     <LayoutDashboard className="h-4 w-4" />
@@ -142,7 +142,7 @@ export function AppSidebar() {
                     <SidebarMenuButton
                       className={cn(
                         "group flex w-full items-center justify-between gap-1",
-                        "hover:bg-[#7aba9a] hover:text-primary", // Hover styles
+                        "hover:bg-[#7aba9a] hover:text-accent-foreground", // Hover styles
                         // Apply active text color to the parent trigger if any menu-related path is active
                         mounted &&
                           isParentActive(ROUTES.menu, [
@@ -150,7 +150,7 @@ export function AppSidebar() {
                             ROUTES.menuCategories,
                             ROUTES.menuTables,
                           ]) &&
-                          "text-primary"
+                          "text-accent-foreground"
                       )}
                     >
                       <div className="flex items-center gap-2">
@@ -169,11 +169,11 @@ export function AppSidebar() {
                           href={ROUTES.menu}
                           className={cn(
                             "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
-                            "hover:bg-[#7aba9a] hover:text-primary",
+                            "hover:bg-[#7aba9a] hover:text-accent-foreground",
                             // Apply active background and text color if this specific sub-route is active
                             mounted &&
                               isPathActive(ROUTES.menu) &&
-                              "bg-[#7aba9a] text-primary"
+                              "bg-[#7aba9a] text-accent-foreground"
                           )}
                         >
                           Dishes
@@ -185,10 +185,10 @@ export function AppSidebar() {
                           href={ROUTES.menuCategories}
                           className={cn(
                             "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
-                            "hover:bg-[#7aba9a] hover:text-primary",
+                            "hover:bg-[#7aba9a] hover:text-accent-foreground",
                             mounted &&
                               isPathActive(ROUTES.menuCategories) &&
-                              "bg-[#7aba9a] text-primary"
+                              "bg-[#7aba9a] text-accent-foreground"
                           )}
                         >
                           Categories
@@ -200,10 +200,10 @@ export function AppSidebar() {
                           href={ROUTES.menuTables}
                           className={cn(
                             "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
-                            "hover:bg-[#7aba9a] hover:text-primary",
+                            "hover:bg-[#7aba9a] hover:text-accent-foreground",
                             mounted &&
                               isPathActive(ROUTES.menuTables) &&
-                              "bg-[#7aba9a] text-primary"
+                              "bg-[#7aba9a] text-accent-foreground"
                           )}
                         >
                           Tables
@@ -212,10 +212,10 @@ export function AppSidebar() {
                           href={ROUTES.addons}
                           className={cn(
                             "flex w-full items-center gap-2 rounded-md px-2 py-2",
-                            "hover:bg-[#7aba9a] hover:text-primary",
+                            "hover:bg-[#7aba9a] hover:text-accent-foreground",
                             mounted &&
                               isPathActive(ROUTES.addons) &&
-                              "bg-[#7aba9a] text-primary"
+                              "bg-[#7aba9a] text-accent-foreground"
                           )}
                         >
                           Addons
@@ -237,14 +237,14 @@ export function AppSidebar() {
                     <SidebarMenuButton
                       className={cn(
                         "group flex w-full items-center justify-between gap-1",
-                        "hover:bg-[#7aba9a] hover:text-primary", // Hover styles
+                        "hover:bg-[#7aba9a] hover:text-accent-foreground", // Hover styles
                         // Apply active text color to the parent trigger if any team-related path is active
                         mounted &&
                           isParentActive(ROUTES.teamMembers, [
                             ROUTES.teamMembers,
                             ROUTES.teamPermissions,
                           ]) &&
-                          "text-primary"
+                          "text-accent-foreground"
                       )}
                     >
                       <div className="flex items-center gap-2">
@@ -262,10 +262,10 @@ export function AppSidebar() {
                           href={ROUTES.teamMembers}
                           className={cn(
                             "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
-                            "hover:bg-[#7aba9a] hover:text-primary",
+                            "hover:bg-[#7aba9a] hover:text-accent-foreground",
                             mounted &&
                               isPathActive(ROUTES.teamMembers) &&
-                              "bg-[#7aba9a] text-primary"
+                              "bg-[#7aba9a] text-accent-foreground"
                           )}
                         >
                           Members
@@ -277,10 +277,10 @@ export function AppSidebar() {
                           href={ROUTES.teamPermissions}
                           className={cn(
                             "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
-                            "hover:bg-[#7aba9a] hover:text-primary",
+                            "hover:bg-[#7aba9a] hover:text-accent-foreground",
                             mounted &&
                               isPathActive(ROUTES.teamPermissions) &&
-                              "bg-[#7aba9a] text-primary"
+                              "bg-[#7aba9a] text-accent-foreground"
                           )}
                         >
                           Permissions
@@ -298,10 +298,10 @@ export function AppSidebar() {
                     href={ROUTES.inventory}
                     className={cn(
                       "flex w-full items-center gap-2",
-                      "hover:bg-[#7aba9a] hover:text-primary",
+                      "hover:bg-[#7aba9a] hover:text-accent-foreground",
                       mounted &&
                         isPathActive(ROUTES.inventory) &&
-                        "bg-[#7aba9a] text-primary"
+                        "bg-[#7aba9a] text-accent-foreground"
                     )}
                   >
                     <Box className="h-4 w-4" />
@@ -317,10 +317,10 @@ export function AppSidebar() {
                     href={ROUTES.settings}
                     className={cn(
                       "flex w-full items-center gap-2",
-                      "hover:bg-[#7aba9a] hover:text-primary",
+                      "hover:bg-[#7aba9a] hover:text-accent-foreground",
                       mounted &&
                         isPathActive(ROUTES.settings) &&
-                        "bg-[#7aba9a] text-primary"
+                        "bg-[#7aba9a] text-accent-foreground"
                     )}
                   >
                     <Settings className="h-4 w-4" />
@@ -336,7 +336,7 @@ export function AppSidebar() {
       <SidebarFooter className="border-t p-3">
         <DropdownMenu>
           <DropdownMenuTrigger className="w-full">
-            <div className="flex items-center border-1 bg-sidebar-primary-foreground dark:bg-sidebar-accent gap-2 rounded-lg px-2 py-1.5 transition hover:bg-[#7aba9a] cursor-pointer">
+            <div className="flex items-center border-1 bg-sidebar-sidebartext-accent-foreground-foreground dark:bg-sidebar-accent gap-2 rounded-lg px-2 py-1.5 transition hover:bg-[#7aba9a] cursor-pointer">
               <Avatar className="h-8 w-8">
                 <AvatarImage src={user?.logo} alt="User avatar" />
                 <AvatarFallback>ME</AvatarFallback>

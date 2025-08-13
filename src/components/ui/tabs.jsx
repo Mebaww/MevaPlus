@@ -22,7 +22,7 @@ function TabsList({ className, ...props }) {
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        "inline-flex w-full justify-between rounded-xl bg-accent/20 p-1",
+        "inline-flex w-full justify-between rounded-xl bg-card p-1",
         className
       )}
       {...props}
@@ -37,7 +37,7 @@ function TabsTrigger({ className, ...props }) {
       data-slot="tabs-trigger"
       className={cn(
         "text-sm font-medium px-4 py-2 w-full rounded-lg transition-colors",
-        "text-primary hover:bg-accent cursor-pointer",
+        "text-foreground hover:bg-secondary cursor-pointer",
         "data-[state=active]:bg-primary data-[state=active]:text-white",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
         className

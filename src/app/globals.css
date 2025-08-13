@@ -20,6 +20,7 @@ body {
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }
+
 .scrollbar-hide {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -65,7 +66,7 @@ body {
 
 :root {
   --radius: 0.625rem;
-  --background:#fafafa;
+  --background: #fafafa;
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: #03513e;
@@ -84,10 +85,15 @@ body {
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
   --chart-1: #03513e;
+  /* Primary green – main revenue */
   --chart-2: #F0B949;
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
+  /* Accent yellow – secondary metric */
+  --chart-3: #0f766e;
+  /* Teal/green for contrast */
+  --chart-4: #b59f3b;
+  /* Muted gold – subtle highlight */
+  --chart-5: #82a67d;
+  /* Soft green for other metrics */
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -117,11 +123,18 @@ body {
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
+  --chart-1: #0f766e;
+  /* Slightly brighter primary green for dark bg */
+  --chart-2: #F0B949;
+  /* Brand accent yellow stays vibrant */
+  --chart-3: #1f594f;
+  /* Darker green for contrast */
+  --chart-4: #d1b451;
+  /* Muted gold highlight */
+  --chart-5: #5a8a66;
+  /* Softer green for tertiary metric */
+
+
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
@@ -136,6 +149,7 @@ body {
   * {
     @apply border-border outline-ring/50;
   }
+
   body {
     @apply bg-background text-foreground;
   }

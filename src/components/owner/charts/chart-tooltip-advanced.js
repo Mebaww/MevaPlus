@@ -25,7 +25,7 @@ const chartConfig = {
   },
   delivery: {
     label: "Delivery",
-    color: "var(--color-accent)",
+    color: "var(--color-secondary)",
   },
 }
 
@@ -55,7 +55,7 @@ export function ChartTooltipAdvanced({ chartData, timeRange }) {
             <Bar
               dataKey="delivery"
               stackId="a"
-              fill="var(--color-accent)"
+              fill="var(--color-secondary)"
               radius={[4, 4, 0, 0]}
             />
             <ChartTooltip

@@ -113,7 +113,7 @@ export default function TableActionDialog({
               </label>
               <select
                 id="order-select"
-                className="w-full border rounded p-2"
+                className="w-full  rounded-xl px-2 py-3 bg-card"
                 value={selectedOrder?.id || ""}
                 onChange={(e) => {
                   const order = allOrders.find(
@@ -171,7 +171,7 @@ export default function TableActionDialog({
             <button
               onClick={() => setShowViewOrder(true)}
               disabled={!selectedOrder}
-              className="col-span-2 flex items-center bg-black/80 justify-center gap-2 mt-1 py-2.5 cursor-pointer border rounded-xl text-sm text-white hover:bg-gray-300 hover:text-black"
+              className="col-span-2 flex items-center bg-neutral-700 dark:bg-card text-white justify-center gap-2 mt-1 py-2.5 cursor-pointer border rounded-xl text-sm "
             >
               <Eye size={16} />
               View Order

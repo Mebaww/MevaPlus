@@ -28,7 +28,7 @@ const AddonPage = async () => {
   return (
     <main className="p-6 space-y-4">
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold text-primary">Add-ons & Modifiers</h1>
+        <h1 className="text-2xl font-semibold text-foreground">Add-ons & Modifiers</h1>
         <p className="text-muted-foreground">Manage optional extras and modifier groups.</p>
       </header>
 

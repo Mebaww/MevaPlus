@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { loginSchema } from "@/lib/schema/auth";
 import toast from "react-hot-toast";
 import { ModeToggle } from "@/components/mode-toggle";
+import { Button } from "@/components/ui/button";
 
 const LoginForm = () => {
   const router = useRouter();
@@ -54,7 +55,7 @@ const LoginForm = () => {
          <div className="bottom-0">
             <ModeToggle />
       </div>
-        <h2 className="text-3xl font-bold text-primary text-center">
+        <h2 className="text-3xl font-bold text-primary  text-center">
           Welcome Back
         </h2>
         <p className="text-muted-foreground text-center">Login to your account</p>
@@ -103,13 +104,14 @@ const LoginForm = () => {
             )}
           </div>
 
-          <button
+          <Button
+          variant={''}
             type="submit"
             disabled={isLoading}
             className="w-full bg-secondary text-primary font-semibold py-2 rounded-lg hover:bg-yellow-400 transition"
           >
             {isLoading ? "Loading..." : "Login"}
-          </button>
+          </Button>
         </form>
 
         <p className="text-sm text-center text-muted-foreground">

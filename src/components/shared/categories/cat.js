@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import {
   LayoutGrid,
   Pizza,
@@ -77,17 +78,20 @@ export default function CategorySelector({
             </div>
           </div>
 
-          <button
+          <Button
+            variant={"outline"}
+            size={"icon"}
             onClick={handleSearchToggle}
-            className="p-1.5 rounded-full shadow-lg cursor-pointer bg-popover  transition"
+            className="rounded-full shadow-lg cursor-pointer bg-card text-card-foreground  transition"
           >
-            {searchOpen ? <X size={20} /> : <Search size={22} />}
-          </button>
-
-          <Settings2
-            size={31}
-            className="cursor-pointer  p-1.5 rounded-full shadow-lg bg-popover  transition"
-          />
+            {searchOpen ? <X size={25} /> : <Search size={25} />}
+          </Button>
+          <Button variant={'outline'} size={'icon'} className={'rounded-full shadow-lg cursor-pointer bg-card text-card-foreground  transition'}>
+            <Settings2
+              size={31}
+              className="cursor-pointer rounded-full shadow-lg bg-card  transition"
+            />
+          </Button>
         </div>
       </div>
 

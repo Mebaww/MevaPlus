@@ -66,8 +66,6 @@ export async function POST(req) {
 
       return cancelledOrder;
     });
-
-
     return NextResponse.json(updatedOrder, { status: 200 });
 
   } catch (err) {

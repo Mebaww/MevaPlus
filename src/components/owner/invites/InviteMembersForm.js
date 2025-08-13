@@ -51,7 +51,7 @@ export default function InviteMembersForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="bg-neutral-900 p-4 border rounded-lg space-y-4"
+      className="bg-card p-4 border rounded-lg space-y-4"
     >
       <div className="flex flex-col md:flex-row md:items-center gap-4">
         <Input

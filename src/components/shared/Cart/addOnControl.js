@@ -7,7 +7,7 @@ export default function AddonControl({ itemName, addon, onAddonChange }) { // Ch
   const quantity = addon.quantity ?? 0;
 
   return (
-    <div className="flex justify-between items-center px-3 py-1.5 bg-background rounded-xl">
+    <div className="flex justify-between items-center px-2 py-1.5 mt-1 bg-card border rounded-xl">
       <div>
         <p className="text-sm font-medium">{addon.name}</p>
         <p className="text-xs text-muted-foreground">{addon.price.toFixed(2)} Birr</p>

@@ -3,7 +3,13 @@
 import React from "react";
 import { useSocket } from "@/hooks/use-socket";
 import { useSession } from "next-auth/react";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "../ui/card";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../ui/card";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { CheckCircle, XCircle } from "lucide-react";
@@ -26,9 +32,12 @@ const CashierCard = ({ pendingOrders, socket, isConnected }) => {
         toast.success("Order approved successfully");
         const updatedOrder = res.data;
         console.log("updated Data: ", updatedOrder);
-        
+
         if (socket && isConnected) {
-          socket.emit("order-approved", { order: updatedOrder, room: businessId });
+          socket.emit("order-approved", {
+            order: updatedOrder,
+            room: businessId,
+          });
           toast.success("Sent order to kitchen");
         } else {
           console.warn("Socket not connected, resorting to a refresh.");
@@ -40,11 +49,23 @@ const CashierCard = ({ pendingOrders, socket, isConnected }) => {
       toast.error("Failed to approve order");
     }
   };
+  const handeCancel = async (orderId) => {
+    try {
+      const res = await axios.post("/api/order/cancel", { orderId });
+      if (res.status === 200) {
+        toast.success("Order Cancelled successfully");
+        router.refresh();
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to cancel order");
+    }
+  };
 
   return (
     <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5 max-h-[calc(100vh-200px)] overflow-y-auto pr-2">
       {pendingOrders.map((order) => (
-        <Card key={order.id} className="border border-gray-200 shadow-sm">
+        <Card key={order.id} className="border  shadow-sm">
           <CardHeader>
             <CardTitle className="flex justify-between items-center text-base">
               <span className="font-semibold text-card-foreground">
@@ -122,7 +143,10 @@ const CashierCard = ({ pendingOrders, socket, isConnected }) => {
               Total: {order.total} Birr
             </span>
             <div className="flex gap-2">
-              <Button variant="destructive">
+              <Button
+                variant="destructive"
+                onClick={() => handeCancel(order.id)}
+              >
                 <XCircle className="w-4 h-4 mr-2" /> Cancel
               </Button>
               <Button

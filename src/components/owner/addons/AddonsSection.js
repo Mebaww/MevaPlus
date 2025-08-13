@@ -37,7 +37,7 @@ export function AddonSection({ addons, dishes }) {
       {/* Top bar */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 sticky top-0 z-10 pb-2">
         <div className="flex flex-col">
-          <h2 className="text-xl font-semibold text-primary">Manage Add-ons</h2>
+          <h2 className="text-xl font-semibold text-foreground">Manage Add-ons</h2>
           <p className="text-sm text-muted-foreground">Grouped by dish</p>
         </div>
 

@@ -87,10 +87,10 @@ export default async function OverviewDashboard({ searchParams }) {
           {/* Total Revenue Card */}
           <Card className="bg-primary border-primary shadow-sm">
             <CardHeader className="flex items-center justify-between pb-2">
-              <CardTitle className="text-sm font-semibold text-foreground">
+              <CardTitle className="text-sm font-semibold text-white">
                 Total Revenue ({timeRange})
               </CardTitle>
-              <DollarSign className="h-5 w-5 text-accent" />
+              <DollarSign className="h-5 w-5 text-secondary" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-secondary">
