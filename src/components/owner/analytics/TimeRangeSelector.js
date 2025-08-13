@@ -23,7 +23,7 @@ export default function TimeRangeSelector() {
   };
 
   return (
-    <div className="flex gap-2 mb-4 sticky top-0 z-20 bg-neutral-50 py-2">
+    <div className="flex gap-2 mb-4 sticky top-0 z-20 bg-background py-2">
       {timeRanges.map(({ label, value }) => (
         <button
           key={value}
@@ -31,7 +31,7 @@ export default function TimeRangeSelector() {
           className={`px-3 py-1 rounded-full cursor-pointer text-sm font-medium border ${
             current === value
               ? "bg-primary text-white border-primary"
-              : "bg-white text-primary border-gray-300"
+              : "bg-card text-foreground "
           }`}
         >
           {label}

@@ -35,7 +35,7 @@ export function EditTableDialog({ table, onUpdate }) {
       <DialogTrigger asChild>
         <Button size="sm" variant="outline" className="w-full">Edit Table</Button>
       </DialogTrigger>
-      <DialogContent className="space-y-4 bg-neutral-100">
+      <DialogContent className="space-y-4 bg-card">
         <DialogHeader>
           <DialogTitle>Edit Table</DialogTitle>
         </DialogHeader>
@@ -44,20 +44,20 @@ export function EditTableDialog({ table, onUpdate }) {
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full px-3 py-2 rounded-md border bg-white"
+            className="w-full px-3 py-2 rounded-md border bg-card"
           />
           <label>Seats</label>
           <input
             type="number"
             value={seats}
             onChange={(e) => setSeats(e.target.value)}
-            className="w-full px-3 py-2 rounded-md border bg-white"
+            className="w-full px-3 py-2 rounded-md border bg-card"
           />
           <label>Shape</label>
           <select
             value={shape}
             onChange={(e) => setShape(e.target.value)}
-            className="w-full px-3 py-2 rounded-md border bg-white"
+            className="w-full px-3 py-2 rounded-md border bg-card"
           >
             <option value="square">Square</option>
             <option value="round">Round</option>

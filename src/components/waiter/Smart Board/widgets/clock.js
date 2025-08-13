@@ -10,7 +10,7 @@ export function Clock() {
   }, []);
 
   return (
-    <div className="text-3xl font-semibold text-primary">
+    <div className="text-3xl font-semibold text-card-foreground">
       {time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
     </div>
   );

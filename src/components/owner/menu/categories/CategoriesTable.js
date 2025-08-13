@@ -55,9 +55,9 @@ export default function CategoriesTable({ categories }) {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-md border bg-white shadow-md">
+      <div className="overflow-x-auto rounded-md border bg-card shadow-md">
         <Table className="min-w-[500px]">
-          <TableHeader className="bg-neutral-300">
+          <TableHeader className="bg-sidebar-accent">
             <TableRow>
               <TableHead className="w-10">
                 <input
@@ -80,8 +80,8 @@ export default function CategoriesTable({ categories }) {
             {categories.map((cat) => (
               <TableRow
                 key={cat.id}
-                className={`hover:bg-gray-50 ${
-                  isSelected(cat.id) ? "bg-gray-100" : ""
+                className={`hover:bg-sidebar-border ${
+                  isSelected(cat.id) ? "bg-primary" : ""
                 }`}
               >
                 <TableCell>

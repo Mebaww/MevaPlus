@@ -174,14 +174,14 @@ const CartDrawer = () => {
 };
   return (
     <>
-      <aside className="md:w-[240px] md:h-[calc(100vh-1rem)] lg:h-screen lg:w-[270px] bg-white border-l border-gray-200 shadow-xl fixed top-0 right-0 z-50 flex flex-col rounded-l-3xl overflow-hidden">
+      <aside className="md:w-[240px] md:h-[calc(100vh-1rem)] lg:h-screen lg:w-[270px] bg-card border-l fixed top-0 right-0 z-50 flex flex-col rounded-l-3xl overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-gray-200 bg-white">
-          <h2 className="text-lg font-semibold text-primary">Current Order</h2>
+        <div className="px-5 py-4 border-b bg-card">
+          <h2 className="text-lg font-semibold text-card-foreground">Current Order</h2>
         </div>
 
         {/* Order Items List */}
-        <div className="flex-1 overflow-y-auto px-2 py-3 space-y-3 bg-neutral-50">
+        <div className="flex-1 overflow-y-auto px-2 py-3 space-y-3 bg-background">
           {items.map((item, idx) => {
             const basePrice = item.price * item.quantity;
 
@@ -206,20 +206,20 @@ const CartDrawer = () => {
             return (
               <div
                 key={idx}
-                className="bg-white border border-neutral-200 p-3 rounded-xl shadow-md space-y-2 relative"
+                className="bg-card border p-3 rounded-xl shadow-md space-y-2 relative"
               >
                 <div className="flex justify-between items-start gap-4">
                   {/* Left Column: Dish name, quantity and modifiers */}
                   <div className="flex-1">
-                    <p className="font-medium text-gray-800">{item.name}</p>
-                    <p className="text-xs text-gray-500">
+                    <p className="font-medium text-card-foreground">{item.name}</p>
+                    <p className="text-xs text-muted-foreground">
                       {item.quantity} × {item.price.toFixed(2)} Birr
                     </p>
 
                     {/* Modifier Groups */}
                     {item.modifierGroups?.map((group, gi) => (
                       <div key={gi} className="mb-2 mt-1">
-                        <p className="font-semibold text-sm">{group.name}</p>
+                        <p className="font-semibold text-sm text-muted-foreground">{group.name}</p>
                         {(group.options || []).map((opt, oi) => {
                           const isSelected = (group.selectedOptions || []).some(
                             (sel) => sel.id === opt.id
@@ -249,7 +249,7 @@ const CartDrawer = () => {
                     {/* Expanded Add-ons List */}
                     {expandedItems[item.name] &&
                       item.directAddOns?.some((a) => a.quantity > 0) && (
-                        <div className="mt-1 text-xs text-gray-600 space-y-1 ml-3">
+                        <div className="mt-1 text-xs text-card-foreground space-y-1 ml-3">
                           <span className="font-semibold">
                             Add-ons Selected:
                           </span>
@@ -268,17 +268,17 @@ const CartDrawer = () => {
 
                     {/* Note */}
                     {item.note && (
-                      <p className="text-[11px] text-gray-500 italic mt-1">
+                      <p className="text-[11px] text-card-foreground italic mt-1">
                         📝 {item.note}
                       </p>
                     )}
                   </div>
 
                   {/* Right Column: Total price */}
-                  <div className="text-right text-sm font-semibold text-gray-800 whitespace-nowrap">
+                  <div className="text-right text-sm font-semibold text-popover-foreground whitespace-nowrap">
                     <p>{totalPrice.toFixed(2)} Br</p>
                     {(addOnsTotal > 0 || modifiersTotal > 0) && (
-                      <p className="text-xs text-accent font-medium">
+                      <p className="text-xs text-secondary font-medium">
                         + {(addOnsTotal + modifiersTotal).toFixed(2)} Br
                       </p>
                     )}
@@ -290,14 +290,14 @@ const CartDrawer = () => {
                   <div className="flex gap-2">
                     <button
                       onClick={() => removeFromCart(item.name)}
-                      className="px-2 py-1 rounded-full bg-gray-100 hover:bg-gray-200"
+                      className="px-2 py-1 border cursor-pointer rounded-full bg-card "
                     >
                       <Minus size={14} />
                     </button>
-                    <span className="text-sm font-medium">{item.quantity}</span>
+                    <span className="text-sm text-muted-foreground font-medium">{item.quantity}</span>
                     <button
                       onClick={() => addToCart(item)}
-                      className="px-2 py-1 rounded-full bg-gray-100 hover:bg-gray-200"
+                      className="px-2 py-1 border cursor-pointer rounded-full bg-card "
                     >
                       <Plus size={14} />
                     </button>
@@ -305,17 +305,16 @@ const CartDrawer = () => {
                   <div className="flex gap-2 items-center relative">
                     <button
                       onClick={() => setNoteModalItem(item)}
-                      className="text-xs text-primary flex items-center gap-1"
+                      className="text-xs  text-secondary flex items-center gap-1"
                     >
                       <StickyNote size={14} />
                       Add Note
                     </button>
-
                     {(item.directAddOns?.length > 0 ||
                       item.modifierGroups?.length > 0) && (
                       <button
                         onClick={() => toggleExpand(item.name)}
-                        className="text-xs text-primary flex items-center gap-1"
+                        className="text-xs text-card-foreground flex items-center gap-1"
                       >
                         <ChevronDown
                           size={14}
@@ -331,7 +330,7 @@ const CartDrawer = () => {
 
                 {/* Expanded Add-ons Controls */}
                 {expandedItems[item.name] && (
-                  <div className="mt-2 space-y-2 border-t border-gray-200 pt-2">
+                  <div className="mt-2 space-y-2 border-t pt-2">
                     {/* Direct Add-ons controls */}
                     {item.directAddOns?.length > 0 && (
                       <div>
@@ -349,7 +348,7 @@ const CartDrawer = () => {
                       </div>
                     )}
 
-                    {/* Modifier controls could be added here if needed */}
+                  
                   </div>
                 )}
               </div>
@@ -358,17 +357,17 @@ const CartDrawer = () => {
         </div>
 
         {/* Footer with total and submit button */}
-        <div className="px-5 py-4 border-t border-gray-200 bg-white">
-          <div className="flex justify-between text-sm font-semibold text-gray-800 mb-3">
+        <div className="px-5 py-4 border-t bg-card">
+          <div className="flex justify-between text-sm font-semibold text-muted-foreground mb-3">
             <span>Total</span>
             <span>{total.toFixed(2)} Birr</span>
           </div>
           <button
             onClick={handleAssignClick}
-            className={`w-full py-2.5 rounded-xl font-semibold text-sm transition ${
+            className={`w-full py-2.5 rounded-xl font-semibold bg-primary text-sm transition ${
               selectedTable
-                ? "bg-green-600 hover:bg-green-700 text-white"
-                : "bg-primary hover:bg-primary/90 text-white"
+                ? "bg-green-600 hover:bg-green-700 text-foreground"
+                : "bg-cardfotext-card-foreground hover:bg-cardfotext-card-foreground/90 text-white"
             }`}
           >
             {isDelivery

@@ -25,26 +25,26 @@ export function ModifierGroupCard({ group, onDeleted, onUpdated, dishes }) {
     }
   };
   return (
-    <Card className="shadow-md hover:shadow-lg transition-shadow bg-white">
+    <Card className="shadow-md hover:shadow-lg transition-shadow bg-card">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="text-base text-primary">{group?.dish?.name}</CardTitle>
+        <CardTitle className="text-base text-foreground">{group?.dish?.name}</CardTitle>
         <Button
-          variant="ghost"
+          variant="destructive"
           size="icon"
           onClick={handleDelete}
           disabled={loading}
-          className="text-muted-foreground hover:bg-red-600 hover:text-white"
+          className="text-white"
         >
           <Trash2 />
         </Button>
       </CardHeader>
       <CardContent className="space-y-1">
-        <h2 className="text-base text-primary underline">{group?.name}</h2>
+        <h2 className="text-base text-card-foreground underline">{group?.name}</h2>
         {group.options.length === 0 ? (
           <p className="text-sm text-muted-foreground">No options</p>
         ) : (
           group.options.map((opt) => (
-            <div key={opt.id} className="text-sm flex justify-between">
+            <div key={opt.id} className="text-sm flex text-muted-foreground justify-between">
               <span>{opt.name}</span>
               <span>{opt.price} ETB</span>
             </div>
@@ -53,7 +53,7 @@ export function ModifierGroupCard({ group, onDeleted, onUpdated, dishes }) {
       </CardContent>
       <CardFooter className="flex justify-end">
         <AddModifierGroupDialog existingGroup={group} onUpdated={onUpdated} dishes={dishes}>
-           <Button>Edit Group</Button>
+           <Button className={'text-white'}>Edit Group</Button>
         </AddModifierGroupDialog>
       </CardFooter>
     </Card>

@@ -9,7 +9,6 @@ import { useSocket } from "@/hooks/use-socket";
 import { useSession } from "next-auth/react";
 
 export function KitchenOrderCard({ order, socket,isConnected  }) {
-  // ✅ ADD THIS CHECK AT THE BEGINNING
   if (!order || !order.id) {
     return null; // Don't render anything if the order prop is invalid
   }
@@ -53,7 +52,7 @@ export function KitchenOrderCard({ order, socket,isConnected  }) {
   };
 
   return (
-    <div className="border rounded-xl p-4 shadow-sm bg-white space-y-3">
+    <div className="border rounded-xl p-4 shadow-sm bg-background space-y-3">
       <div className="text-sm text-muted-foreground">
         Table: <span className="font-medium">{order.table?.name || "N/A"}</span> ·{" "}
         Guests: {order.guests} · <span className="italic">{timeWaiting}</span>
@@ -100,14 +99,14 @@ export function KitchenOrderCard({ order, socket,isConnected  }) {
 
       <div className="mt-2 space-x-2">
         {order.status === "confirmed" && (
-          <Button onClick={() => updateStatus("preparing")} disabled={loading}>
+          <Button variant={'outline'} onClick={() => updateStatus("preparing")} disabled={loading}>
             {loading ? "Updating..." : "Mark as Preparing"}
           </Button>
         )}
         {order.status === "preparing" && (
           <Button
             onClick={() => updateStatus("ready")}
-            variant="secondary"
+            variant="default"
             disabled={loading}
           >
             {loading ? "Updating..." : "Mark as Ready"}

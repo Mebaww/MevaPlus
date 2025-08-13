@@ -44,11 +44,11 @@ export default function CreateTableDialog({ onCreated }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant="outline" className="bg-primary text-accent">
+        <Button variant="outline">
           Add Table
         </Button>
       </DialogTrigger>
-      <DialogContent className="bg-neutral-100 space-y-4">
+      <DialogContent className="bg-card space-y-4">
         <DialogHeader>
           <DialogTitle>Create Table</DialogTitle>
         </DialogHeader>
@@ -56,7 +56,7 @@ export default function CreateTableDialog({ onCreated }) {
           <input
             required
             type="text"
-            className="bg-white p-1.5 rounded-lg"
+            className="bg-card p-1.5 rounded-lg"
             placeholder="Table Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -64,13 +64,13 @@ export default function CreateTableDialog({ onCreated }) {
           <input
             required
             type="number"
-            className="bg-white p-1.5 rounded-lg"
+            className="bg-card p-1.5 rounded-lg"
             placeholder="Seats"
             value={seats}
             onChange={(e) => setSeats(e.target.value)}
           />
           <select
-            className="w-full px-2 py-1.5 border rounded-lg bg-white"
+            className="w-full px-2 py-1.5 border rounded-lg bg-card"
             value={shape}
             onChange={(e) => setShape(e.target.value)}
           >

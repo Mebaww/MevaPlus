@@ -21,6 +21,7 @@ import AddonControl from "../shared/Cart/addOnControl";
 import ModifierOptionRadio from "../shared/Cart/modifiersRadio";
 import toast from "react-hot-toast"; // Ensure toast is imported
 import { useSocket } from "@/hooks/use-socket";
+import { Button } from "../ui/button";
 
 export default function MobileCart() {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -214,29 +215,29 @@ export default function MobileCart() {
   return (
     <>
       {!isExpanded && (
-        <button
+        <Button
           onClick={() => setIsExpanded(true)}
-          className="fixed bottom-20 right-4 z-[1500] bg-primary text-white px-5 py-3 rounded-full shadow-xl flex items-center gap-2"
+          className="fixed bottom-20 right-4 z-[1500] bg-primary text-foreground px-5 py-3 rounded-full shadow-xl flex items-center gap-2"
           aria-label="Open cart"
         >
           <ShoppingCart className="w-5 h-5" />
           <span className="text-sm font-semibold">
             {totalAmount.toFixed(2)} Br
           </span>
-        </button>
+        </Button>
       )}
 
       {isExpanded && (
-        <div className="fixed inset-0 bg-white z-[9999] flex flex-col rounded-t-3xl shadow-2xl">
+        <div className="fixed inset-0 bg-background z-[9999] flex flex-col rounded-t-3xl shadow-2xl">
           {/* Header */}
           <div className="flex justify-between items-center px-4 py-3 border-b shadow-sm">
             <h2 className="text-lg font-bold text-primary">Current Order</h2>
-            <button
+            <Button
               onClick={() => setIsExpanded(false)}
               aria-label="Close cart"
             >
-              <X className="w-6 h-6 text-gray-600" />
-            </button>
+              <X className="w-6 h-6 text-card-foreground" />
+            </Button>
           </div>
  {noteTargetItem && (
         <Modal
@@ -277,21 +278,21 @@ export default function MobileCart() {
               return (
                 <div
                   key={item.name}
-                  className="bg-gray-50 rounded-xl p-3 shadow-sm space-y-2"
+                  className="bg-card rounded-xl p-3 shadow-sm space-y-2"
                   role="region"
                   aria-label={`Cart item: ${item.name}`}
                 >
                   {/* Item Header */}
                   <div className="flex justify-between items-center">
                     <div>
-                      <p className="font-medium text-gray-800">{item.name}</p>
-                      <p className="text-xs text-gray-500">
+                      <p className="font-medium text-muted-foreground">{item.name}</p>
+                      <p className="text-xs text-muted-foreground">
                         Base: {item.price.toFixed(2)} Br × {item.quantity} ={" "}
                         {basePriceTotal.toFixed(2)} Br
                       </p>
 
                       {(addOnsTotal > 0 || modifiersTotal > 0) && (
-                        <p className="text-xs text-gray-600">
+                        <p className="text-xs text-muted-foreground">
                           Extras: +{(addOnsTotal + modifiersTotal).toFixed(2)}{" "}
                           Br
                         </p>
@@ -302,52 +303,55 @@ export default function MobileCart() {
                       </p>
 
                       {item.note && (
-                        <p className="text-[11px] text-gray-600 italic mt-1">
+                        <p className="text-[11px] text-muted-foreground italic mt-1">
                           📝 {item.note}
                         </p>
                       )}
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <button
+                      <Button
+                      variant={'outline'}
                         onClick={() => removeFromCart(item.name)}
-                        className="p-1 bg-neutral-200 rounded-full"
+                        className="p-1  rounded-full"
                         aria-label={`Decrease quantity of ${item.name}`}
                       >
                         <Minus className="w-4 h-4" />
-                      </button>
+                      </Button>
                       <span className="text-sm font-semibold">
                         {item.quantity}
                       </span>
-                      <button
+                      <Button
+                      variant={'outline'}
                         onClick={() => addToCart(item)}
-                        className="p-1 bg-neutral-200 rounded-full"
+                        className="p-1  text-card-foreground rounded-full"
                         aria-label={`Increase quantity of ${item.name}`}
                       >
                         <Plus className="w-4 h-4" />
-                      </button>
-                      <button
+                      </Button>
+                      <Button
+                      variant={'destructive'}
                         onClick={() => DeleteFromCartCompletely(item.name)}
-                        className="text-red-400 ml-2"
+                        className=" ml-2"
                         aria-label={`Remove all ${item.name}`}
                       >
                         <Trash className="w-4 h-4" />
-                      </button>
+                      </Button>
                     </div>
                   </div>
 
                   {/* Actions */}
                   <div className="flex justify-between text-xs text-primary font-medium">
-                    <button
+                    <Button
                       onClick={() => setNoteTargetItem(item)}
                       className="flex items-center gap-1"
                     >
                       <StickyNote size={14} />
                       Add Note
-                    </button>
+                    </Button>
 
                     {(item.directAddOns?.length ?? 0) > 0 && (
-                      <button
+                      <Button
                         onClick={() => toggleAddOnVisibility(item.name)}
                         className="flex items-center gap-1"
                         aria-expanded={showAddOns}
@@ -359,11 +363,11 @@ export default function MobileCart() {
                           <ChevronDown size={14} />
                         )}
                         Add-ons
-                      </button>
+                      </Button>
                     )}
 
                     {(item.modifierGroups?.length ?? 0) > 0 && (
-                      <button
+                      <Button
                         onClick={() => toggleModifierVisibility(item.name)}
                         className="flex items-center gap-1"
                         aria-expanded={showModifiers}
@@ -375,7 +379,7 @@ export default function MobileCart() {
                           <ChevronDown size={14} />
                         )}
                         Modifiers
-                      </button>
+                      </Button>
                     )}
                   </div>
 
@@ -440,16 +444,16 @@ export default function MobileCart() {
           </div>
 
           {/* Footer */}
-          <div className="border-t px-4 py-4 bg-white shadow-inner">
+          <div className="border-t px-4 py-4 bg-card shadow-inner">
             <div className="flex justify-between text-sm font-semibold mb-3">
               <span>Total</span>
               <span>{totalAmount.toFixed(2)} Br</span>
             </div>
-            <button
+            <Button
               className={`w-full py-3 rounded-xl font-semibold text-sm transition ${
                 selectedTable
-                  ? "bg-green-600 hover:bg-green-700 text-white"
-                  : "bg-primary hover:bg-primary/90 text-white"
+                  ? "bg-green-600 hover:bg-green-700 text-foreground"
+                  : "bg-primary hover:bg-primary/90 text-foreground"
               }`}
               onClick={handlePlaceOrder}
               disabled={false}
@@ -459,7 +463,7 @@ export default function MobileCart() {
                 : selectedTable
                   ? `Submit Order for Table: ${selectedTable.name}`
                   : "Assign Table"}
-            </button>
+            </Button>
           </div>
         </div>
       )}

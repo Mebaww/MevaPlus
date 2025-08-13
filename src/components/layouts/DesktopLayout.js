@@ -15,7 +15,7 @@ export default function DesktopLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
   return (
-    <div className="flex h-screen w-screen  bg-neutral-50 font-poppins overflow-hidden">
+    <div className="flex h-screen w-screen  bg-background font-poppins overflow-hidden">
       {/* Sidebar */}
       <Sidebar visible={sidebarOpen} />
       {/* Main Area */}

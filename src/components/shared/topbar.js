@@ -15,6 +15,7 @@ import {
 import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { ModeToggle } from "../mode-toggle";
 
 const TopBar = () => {
   const { data: session } = useSession();
@@ -102,11 +103,12 @@ const TopBar = () => {
   if (!user) return null;
 
   return (
-    <header className="px-2 py-4 flex items-center justify-between z-20">
+    <header className="px-2 py-4 flex items-center justify-between z-20 dark:bg-background">
+    <ModeToggle />
       <div className="flex items-center gap-5">
         <div className="flex items-center gap-3">
           {user.logo && (
-            <div className="relative w-10 h-10 rounded-full overflow-hidden border-2 border-neutral-400">
+            <div className="relative w-10 h-10 rounded-full overflow-hidden">
               <Image
                 src={user.logo}
                 alt="Business Logo"
@@ -115,11 +117,11 @@ const TopBar = () => {
               />
             </div>
           )}
-          <div className="text-gray-800 leading-tight">
+          <div className="text-card-foreground leading-tight">
             <p className="font-semibold text-xl">
               {user.businessName || "Business"}
             </p>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-muted-foreground">
               {date} • {time}
             </p>
           </div>
@@ -127,7 +129,7 @@ const TopBar = () => {
       </div>
       <button
         onClick={toggleFullscreen}
-        className="p-3 bg-white rounded-full shadow-lg cursor-pointer lg:hidden hover:shadow-lg transition-all text-primary focus:outline-none focus:ring-2 focus:ring-primary"
+        className="p-3 bg-white dark:bg-card-foreground rounded-full shadow-lg cursor-pointer lg:hidden hover:shadow-lg transition-all text-primary focus:outline-none focus:ring-2 focus:ring-primary"
       >
         {isFullscreen ? (
           <div className="flex items-center gap-1 flex-wrap">
@@ -143,8 +145,8 @@ const TopBar = () => {
       </button>
 
       <div className="flex items-center gap-4">
-        <button className="relative p-3 bg-white rounded-full shadow-md hover:shadow-lg transition-all focus:outline-none focus:ring-2 focus:ring-primary/50">
-          <Bell className="w-5 h-5 text-gray-700" />
+        <button className="relative p-3 bg-white dark:bg-primary-foreground  rounded-full shadow-md hover:shadow-lg transition-all focus:outline-none focus:ring-2 focus:ring-primary/50">
+          <Bell className="w-5 h-5 dark:text-foreground" />
           <span className="absolute top-1 right-1 h-2 w-2 bg-red-500 rounded-full animate-pulse"></span>
         </button>
 
@@ -152,7 +154,7 @@ const TopBar = () => {
         <div className="relative" ref={profileRef}>
           <button
             onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
-            className="flex items-center gap-2 bg-white rounded-full pl-2 pr-4 py-2 shadow-md hover:shadow-lg transition-all focus:outline-none focus:ring-2 focus:ring-primary/50 cursor-pointer"
+            className="flex items-center gap-2 bg-white dark:bg-primary-foreground rounded-full pl-2 pr-4 py-2 shadow-md hover:shadow-lg transition-all focus:outline-none focus:ring-2 focus:ring-primary/50 cursor-pointer"
           >
             {user.image ? (
               <div className="relative w-9 h-9 rounded-full overflow-hidden border-2 border-white shadow-sm">
@@ -164,26 +166,26 @@ const TopBar = () => {
                 />
               </div>
             ) : (
-              <div className="w-8 h-8 rounded-full  flex items-center justify-center text-primary font-bold text-base border-2 border-primary shadow-sm">
+              <div className="w-8 h-8 rounded-full  flex items-center justify-center text-popover-foreground font-bold text-base border-2 border-primary shadow-sm">
                 {getUserInitials(user.name)}
               </div>
             )}
             <div className="text-sm leading-tight text-left hidden sm:block">
-              <p className="font-medium text-gray-800 line-clamp-1 max-w-[120px]">
+              <p className="font-medium text-foreground line-clamp-1 max-w-[120px]">
                 {user.name || "User"}
               </p>
-              <p className="text-xs text-gray-500 capitalize">
+              <p className="text-xs text-muted-foreground capitalize">
                 {user.role || "Employee"}
               </p>
             </div>
             <ChevronDown
-              className={`w-4 h-4 text-gray-500 transition-transform duration-200 ${isProfileDropdownOpen ? "rotate-180" : ""}`}
+              className={`w-4 h-4 text-muted-foreground transition-transform duration-200 ${isProfileDropdownOpen ? "rotate-180" : ""}`}
             />
           </button>
 
           {/* Dropdown content unchanged */}
           {isProfileDropdownOpen && (
-            <div className="absolute top-full right-0 mt-2 w-60 bg-white rounded-lg shadow-xl py-2 animate-fade-in z-30">
+            <div className="absolute top-full right-0 mt-2 w-60 bg-background rounded-lg shadow-xl py-2 animate-fade-in z-30">
               <div className="flex items-center gap-3 px-4 py-2 border-b border-gray-100 mb-1">
                 {user.image ? (
                   <img
@@ -197,19 +199,19 @@ const TopBar = () => {
                   </div>
                 )}
                 <div>
-                  <p className="font-semibold text-gray-800 truncate">
+                  <p className="font-semibold text-muted-foreground truncate">
                     {user.name || "User"}
                   </p>
-                  <p className="text-xs text-gray-500 truncate">
+                  <p className="text-xs text-muted-foreground truncate">
                     {user.email || "No Email"}
                   </p>
                 </div>
               </div>
-              <button className="flex items-center w-full px-4 py-2 text-gray-700 hover:bg-gray-100 transition rounded-md text-sm">
+              <button className="flex items-center w-full px-4 py-2 text-muted-foreground hover:bg-gray-100 transition rounded-md text-sm">
                 <UserPen className="w-4 h-4 mr-2" /> Profile
               </button>
               <button
-                className="flex items-center w-full px-4 py-2 text-gray-700 hover:bg-gray-100 transition rounded-md text-sm"
+                className="flex items-center w-full px-4 py-2 text-muted-foreground hover:bg-gray-100 transition rounded-md text-sm"
                 onClick={() => {
                   signOut({ redirect: false }).then(() =>
                     router.push("/login")
@@ -220,7 +222,7 @@ const TopBar = () => {
                 <Users className="w-4 h-4 mr-2" /> Switch Account
               </button>
               <button
-                className="flex items-center w-full px-4 py-2 text-red-600 hover:bg-red-50 hover:text-red-700 transition rounded-md text-sm border-t border-gray-100 mt-1 pt-2"
+                className="flex items-center w-full px-4 py-2 text-red-600 hover:text-red-700 transition rounded-md text-sm  mt-1 pt-2"
                 onClick={() => {
                   signOut({ redirect: false }).then(() =>
                     router.push("/login")

@@ -24,9 +24,9 @@ export default function TableCard({
   shape = "square",
   capacity = null,
   selected,
-  visits = [],          
-  activeVisit = null,   
-  activeOrders = [],    
+  visits = [],
+  activeVisit = null,
+  activeOrders = [],
   onSelect,
 }) {
   const [showModal, setShowModal] = useState(false);
@@ -45,7 +45,9 @@ export default function TableCard({
   }, [status, onSelect]);
 
   const statusLabel =
-    status === "on_dine" ? "In Use" : status.charAt(0).toUpperCase() + status.slice(1);
+    status === "on_dine"
+      ? "In Use"
+      : status.charAt(0).toUpperCase() + status.slice(1);
 
   // --- THIS IS THE CORRECTED LOGIC ---
   // Count only the orders that are NOT completed or cancelled
@@ -70,18 +72,20 @@ export default function TableCard({
             ? `Assign table ${name}`
             : `Table ${name} is currently in use`
         }
-        className={`relative p-3 rounded-xl shadow-sm max-w-[200px] transition cursor-pointer border bg-white
+        className={`relative p-3 rounded-xl shadow-sm max-w-[200px] transition cursor-pointer  bg-card
           hover:shadow-md focus:outline-none focus:ring-2 focus:ring-primary
           ${selected ? "ring-2 ring-primary border-primary" : "border-gray-200"}
           ${status !== "available" ? "cursor-default hover:shadow-sm" : ""}
         `}
-        title={status === "available" ? "Click to assign this table" : "Table in use"}
+        title={
+          status === "available" ? "Click to assign this table" : "Table in use"
+        }
       >
         {status === "on_dine" && (
           <button
             type="button"
             onClick={openModal}
-            className="absolute top-2 right-2 text-gray-500 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary rounded"
+            className="absolute top-2 right-2  text-muted-foreground hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary rounded"
             title="View Order Details"
             aria-label={`View order details for table ${name}`}
           >
@@ -92,7 +96,7 @@ export default function TableCard({
         {/* Use the new totalActiveOrders count */}
         {totalActiveOrders > 0 && (
           <span
-            className="absolute top-2 left-2 text-xs font-semibold text-white bg-primary px-2 py-0.5 rounded-full shadow-sm select-none"
+            className="absolute top-2 left-2 text-xs font-semibold text-secondary-foreground bg-secondary px-2 py-0.5 rounded-full shadow-sm select-none"
             aria-label={`${totalActiveOrders} orders active`}
           >
             {totalActiveOrders} {totalActiveOrders === 1 ? "order" : "orders"}
@@ -102,13 +106,15 @@ export default function TableCard({
         <div
           className={`w-20 h-20 mx-auto flex items-center justify-center text-center shadow-inner
             ${shape === "round" ? "rounded-full" : "rounded-lg"}
-            bg-gradient-to-br from-gray-100 to-gray-200
+            bg-sidebar-accent
           `}
           aria-hidden="true"
         >
           <div>
-            <p className="font-bold text-lg text-gray-700">{name}</p>
-            {capacity && <p className="text-xs text-gray-500">Seats {capacity}</p>}
+            <p className="font-bold text-lg text-card-foreground">{name}</p>
+            {capacity && (
+              <p className="text-xs text-muted-foreground">Seats {capacity}</p>
+            )}
           </div>
         </div>
 

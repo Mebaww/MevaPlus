@@ -35,7 +35,7 @@ useEffect(() => {
   if (!visible || !showNav) return null;
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t shadow-md flex justify-around items-center py-2 px-3 transition-transform duration-300">
+    <nav className="fixed bottom-0 left-0 right-0 z-40 bg-card border-t shadow-md flex justify-around items-center py-2 px-3 transition-transform duration-300">
       {items.map(({ label, icon: Icon, path }) => {
         // FIX: Treat root path `/waiter` differently
         const isActive =

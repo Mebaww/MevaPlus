@@ -7,7 +7,7 @@ export default function ModifierOptionRadio({ itemName, groupName, option, isSel
     onSelect(itemName, groupName, option.id); // <--- ENSURE THIS IS option.id
 };
   return (
-    <div className="flex items-center text-xs text-gray-600 cursor-pointer py-1">
+    <div className="flex items-center text-xs text-muted-foreground cursor-pointer py-1">
       <input
         type="radio"
         id={`${itemName}-${groupName}-${option.id}`}

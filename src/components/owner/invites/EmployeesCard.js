@@ -34,7 +34,7 @@ export default function EmployeesCard({ member, onEdit, onRemove, onChangeRole }
   const role = member.role || '—'
 
   return (
-    <div className="p-4 bg-white border rounded-lg shadow-sm hover:bg-gray-50 transition">
+    <div className="p-4 bg-card border rounded-lg shadow-sm transition">
       {/* Avatar and Name */}
       <div className="flex items-center gap-4 mb-4">
         <div
@@ -43,21 +43,21 @@ export default function EmployeesCard({ member, onEdit, onRemove, onChangeRole }
         >
           {initials}
         </div>
-        <h3 className="text-lg font-semibold text-gray-900">{name}</h3>
+        <h3 className="text-lg font-semibold text-card-foreground">{name}</h3>
       </div>
 
       {/* Info Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-sm text-gray-700">
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-sm text-muted-foreground">
         <div>
-          <span className="block font-medium text-gray-500 mb-1">Email</span>
+          <span className="block font-medium text-muted-foreground mb-1">Email</span>
           <span className="break-words">{email}</span>
         </div>
         <div>
-          <span className="block font-medium text-gray-500 mb-1">Phone</span>
+          <span className="block font-medium text-muted-foreground mb-1">Phone</span>
           <span>{phone}</span>
         </div>
         <div>
-          <span className="block font-medium text-gray-500 mb-1">Role</span>
+          <span className="block font-medium text-muted-foreground mb-1">Role</span>
           <Badge variant="secondary" className="uppercase">{role}</Badge>
         </div>
 
@@ -65,7 +65,7 @@ export default function EmployeesCard({ member, onEdit, onRemove, onChangeRole }
         <div className="flex items-center justify-end">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="text-gray-500 hover:text-gray-900">
+              <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-gray-900">
                 <MoreVertical className="w-5 h-5" />
               </Button>
             </DropdownMenuTrigger>

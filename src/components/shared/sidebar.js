@@ -23,7 +23,7 @@ export default function Sidebar({ visible = true }) {
   if (!visible) return null;
 
   return (
-    <div className="bg-white h-screen shadow-md rounded-2xl flex flex-col justify-between px-3 py-8 w-22">
+    <div className="bg-card h-screen shadow-md  rounded-r-xl flex flex-col justify-between px-3 py-8 w-22">
       <nav className="flex flex-col gap-6 items-center">
         {navItems.map(({ label, icon: Icon, path, isReactIcon }) => {
           let isActive = false;
@@ -53,12 +53,12 @@ export default function Sidebar({ visible = true }) {
               className={`flex flex-col items-center justify-center gap-1 cursor-pointer px-2 py-3 w-full rounded-2xl transition-all ${
                 isActive
                   ? "bg-primary text-white shadow-md"
-                  : "text-gray-600 hover:bg-primary/10 hover:text-primary"
+                  : "text-muted-foreground hover:bg-primary/30 hover:text-foreground"
               }`}
             >
               <Icon
                 className={`${isReactIcon ? "w-6 h-6" : "w-5 h-5"} ${
-                  isActive ? "text-white" : "text-gray-600"
+                  isActive ? "text-white" : "text-muted-foreground"
                 }`}
               />
               <span className="text-xs font-medium">{label}</span>

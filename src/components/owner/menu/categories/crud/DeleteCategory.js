@@ -30,13 +30,12 @@ export function DeleteCategoryDialog({ categoryId, onDelete }) {
       setLoading(false);
     }
   };
-
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button size="sm" variant="destructive">Delete</Button>
       </DialogTrigger>
-      <DialogContent className="bg-neutral-100 space-y-4">
+      <DialogContent className="bg-card space-y-4">
         <DialogHeader>
           <DialogTitle>Confirm Delete</DialogTitle>
         </DialogHeader>

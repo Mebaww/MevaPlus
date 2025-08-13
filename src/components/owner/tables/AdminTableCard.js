@@ -24,7 +24,7 @@ export default function TableAdminCard({ table, onUpdate }) {
 
   return (
     <>
-      <div className="relative p-2 rounded-xl shadow-sm max-w-[200px] hover:shadow-md transition cursor-pointer bg-white border border-gray-200">
+      <div className="relative p-2 rounded-xl shadow-sm max-w-[200px] hover:shadow-md transition cursor-pointer bg-card border">
         {/* Manage icon */}
         <button
           onClick={(e) => {
@@ -65,7 +65,7 @@ export default function TableAdminCard({ table, onUpdate }) {
 
       {/* Dialog with Edit/Delete Options */}
       <Dialog open={showOptions} onOpenChange={setShowOptions}>
-        <DialogContent className="bg-neutral-100 max-w-sm space-y-4">
+        <DialogContent className="bg-card max-w-sm space-y-4">
           <DialogHeader>
             <DialogTitle>Manage Table: {table.name}</DialogTitle>
           </DialogHeader>

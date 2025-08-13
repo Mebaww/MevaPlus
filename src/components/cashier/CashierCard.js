@@ -47,7 +47,7 @@ const CashierCard = ({ pendingOrders, socket, isConnected }) => {
         <Card key={order.id} className="border border-gray-200 shadow-sm">
           <CardHeader>
             <CardTitle className="flex justify-between items-center text-base">
-              <span className="font-semibold text-[#0f0f0f]">
+              <span className="font-semibold text-card-foreground">
                 Order #{order.id}
               </span>
               <Badge variant="default" className="capitalize">
@@ -60,7 +60,7 @@ const CashierCard = ({ pendingOrders, socket, isConnected }) => {
             <ul className="space-y-3">
               {order.items.map((item, index) => (
                 <li key={index} className="text-sm">
-                  <div className="flex justify-between font-medium text-[#0f0f0f]">
+                  <div className="flex justify-between font-medium text-card-foreground">
                     <span>
                       <span className="font-bold">{item.quantity}x</span>{" "}
                       {item.name}

@@ -25,7 +25,7 @@ export function ChartBarMixed({ chartData }) {
   const data = chartData || []
 
   return (
-    <Card className="bg-white dark:bg-card">
+    <Card className="bg-card ">
       <CardHeader className={'flex justify-between w-full'}>
         <CardTitle>Popular Dishes</CardTitle>
         <CardDescription>Top-selling dishes</CardDescription>
@@ -66,7 +66,7 @@ export function ChartBarMixed({ chartData }) {
 
       <CardFooter className="flex-col items-center  text-sm">
         <div className="flex gap-2 leading-none font-medium">
-          <p className="text-primary">Trending up by 5.2% this month </p><TrendingUp className="h-4 w-4 text-primary" />
+          <p className="text-accent-foreground">Trending up by 5.2% this month </p><TrendingUp className="h-4 w-4 text-primary" />
         </div>
         
       </CardFooter>

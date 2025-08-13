@@ -26,7 +26,7 @@ const getStatusColor = (status) => {
     case "preparing":
       return "bg-blue-100 text-blue-800 border border-blue-200";
     default:
-      return "bg-gray-100 text-gray-700 border border-gray-200";
+      return "bg-card text-card-foreground border border-gray-200";
   }
 };
 
@@ -43,7 +43,7 @@ const OngoingOrders = ({ orders }) => {
   return (
     <div className="px-4 py-2">
       <div className="flex items-center justify-between mb-1">
-        <h1 className="text-lg font-semibold text-primary">Order Queue</h1>
+        <h1 className="text-lg font-semibold text-foreground">Order Queue</h1>
         <button className="flex items-center text-primary font-medium text-xs hover:underline hover:text-primary-dark">
           See All <ChevronRight className="w-3 h-3 ml-1" />
         </button>
@@ -55,7 +55,7 @@ const OngoingOrders = ({ orders }) => {
           return (
             <div
               key={index}
-              className="min-w-[200px] max-w-[220px] bg-white shadow-sm rounded-xl px-3 py-2 text-sm flex flex-col justify-between border border-gray-100 hover:shadow-md hover:scale-[1.01] transition-all"
+              className="min-w-[200px] max-w-[220px] bg-card shadow-sm rounded-xl px-3 py-2 text-sm flex flex-col justify-between border  hover:shadow-md hover:scale-[1.01] transition-all"
             >
               {/* Top: Status + Time */}
               <div className="flex justify-between items-center mb-2">
@@ -78,7 +78,7 @@ const OngoingOrders = ({ orders }) => {
 
               {/* Info */}
               <div className="space-y-1">
-                <div className="flex items-center text-gray-800 font-semibold text-base">
+                <div className="flex items-center text-muted-foreground font-semibold text-base">
                   {order.type == "dine_in" ? (
                     <div className="flex items-center">
                       <UtensilsCrossed className="w-4 h-4 mr-1 text-primary" />
@@ -90,12 +90,12 @@ const OngoingOrders = ({ orders }) => {
                         size={22}
                         className=" mr-1 text-primary"
                       />
-                      Delivery
+                    <span className="text-card-foreground">Delivery</span>
                     </div>
                   )}
                 </div>
-                <div className="flex items-center text-gray-600 text-xs">
-                  <ListOrdered className="w-3.5 h-3.5 mr-1 text-gray-400" />
+                <div className="flex items-center text-muted-foreground text-xs">
+                  <ListOrdered className="w-3.5 h-3.5 mr-1 text-muted-foreground" />
                   Items: {order._count?.items ?? order.items?.length ?? 0}
                 </div>
               </div>

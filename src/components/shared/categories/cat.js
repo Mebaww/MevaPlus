@@ -47,9 +47,9 @@ export default function CategorySelector({
   };
 
   return (
-    <section className="mt-2">
+    <section className="mt-2 bg-background">
       <div className="flex justify-between items-center">
-        <h1 className="text-xl font-semibold text-primary mb-3">Menu</h1>
+        <h1 className="text-xl font-semibold text-foreground mb-3">Menu</h1>
 
         <div className="flex gap-2 items-center">
           <div
@@ -57,21 +57,21 @@ export default function CategorySelector({
           >
             <div className="flex items-center ">
               {searchOpen && (
-                <div className=" rounded-full bg-white border border-neutral-300 px-2 py-1 overflow-hidden flex items-center">
+                <div className=" rounded-full bg-card border  px-2 py-1 overflow-hidden flex items-center">
                   <input
                     ref={inputRef}
                     type="text"
                     value={searchValue}
                     onChange={(e) => onSearchChange(e.target.value)}
                     placeholder="Search..."
-                    className="ml-2 outline-none bg-white text-sm w-full"
+                    className="ml-2 outline-none bg-card text-sm w-full"
                   />
                 </div>
               )}
               {searchOpen && searchValue && (
                 <X
                   onClick={() => onSearchChange("")} // Clear search via parent's setter
-                  className="w-4 h-4 ml-2 cursor-pointer text-gray-500 hover:text-red-500"
+                  className="w-4 h-4 ml-2 cursor-pointer text-muted-foreground hover:text-red-500"
                 />
               )}
             </div>
@@ -79,14 +79,14 @@ export default function CategorySelector({
 
           <button
             onClick={handleSearchToggle}
-            className="p-1.5 rounded-full shadow-lg cursor-pointer bg-white  transition"
+            className="p-1.5 rounded-full shadow-lg cursor-pointer bg-popover  transition"
           >
             {searchOpen ? <X size={20} /> : <Search size={22} />}
           </button>
 
           <Settings2
             size={31}
-            className="cursor-pointer  p-1.5 rounded-full shadow-lg bg-white  transition"
+            className="cursor-pointer  p-1.5 rounded-full shadow-lg bg-popover  transition"
           />
         </div>
       </div>
@@ -104,7 +104,7 @@ export default function CategorySelector({
                 ${
                   isActive
                     ? "bg-primary text-white"
-                    : "bg-white text-gray-700 hover:bg-primary/10 hover:text-primary"
+                    : "bg-card text-card-foreground hover:bg-primary/10 hover:text-primary"
                 }
               `}
             >

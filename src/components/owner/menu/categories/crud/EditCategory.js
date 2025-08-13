@@ -37,14 +37,14 @@ export function EditCategoryDialog({ category, onUpdate }) {
       <DialogTrigger asChild>
         <Button size="sm" variant="outline">Edit</Button>
       </DialogTrigger>
-      <DialogContent className="space-y-4 bg-neutral-100">
+      <DialogContent className="space-y-4 bg-card">
         <DialogHeader>
           <DialogTitle>Edit Category</DialogTitle>
         </DialogHeader>
         <div className="space-y-2">
           <label>Name</label>
           <input
-            className="w-full border px-3 py-2 rounded-xl bg-white"
+            className="w-full border px-3 py-2 rounded-xl bg-card"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />

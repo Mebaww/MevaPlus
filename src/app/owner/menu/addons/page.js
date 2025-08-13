@@ -33,7 +33,7 @@ const AddonPage = async () => {
       </header>
 
       <Tabs defaultValue="addons" className="w-full">
-        <TabsList className="border bg-white rounded-full w-full">
+        <TabsList className="border bg-card rounded-full w-full">
           <TabsTrigger value="addons" className="w-1/2 rounded-full">Add-ons</TabsTrigger>
           <TabsTrigger value="modifiers" className="w-1/2 rounded-full">Modifiers</TabsTrigger>
         </TabsList>

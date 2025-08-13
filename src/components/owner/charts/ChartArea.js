@@ -57,8 +57,8 @@ export function ChartAreaInteractive({ chartData, businessId }) {
   };
 
   return (
-    <Card className="pt-0 bg-white dark:bg-card">
-      <CardHeader className="flex items-center space-y-0 border-b py-2 sm:flex-row">
+    <Card className="pt-0 bg-white dark:bg-card dark:border-none dark:text-white">
+      <CardHeader className="flex items-center space-y-0 border-b dark:border-none py-2 sm:flex-row">
         <div className="grid flex-1 gap-0.5">
           <CardTitle>Revenue - Interactive</CardTitle>
           <CardDescription>
@@ -78,7 +78,7 @@ export function ChartAreaInteractive({ chartData, businessId }) {
             {/* The placeholder text will be replaced by the actual selected value */}
             <SelectValue placeholder="Last 3 months" />
           </SelectTrigger>
-          <SelectContent className="rounded-xl">
+          <SelectContent className="rounded-xl dark:bg-[#000] dark:border-none dark:text-white">
             <SelectItem value="7d">Last 7 days</SelectItem>
             <SelectItem value="30d">Last 30 days</SelectItem>
             <SelectItem value="90d">Last 3 months</SelectItem>

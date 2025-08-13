@@ -27,10 +27,10 @@ export default function InvitationCard({ invite, onResend, onCancel }) {
   const statusKey = invite.accepted ? 'accepted' : 'pending'
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-4 items-center bg-white border rounded-md p-4 shadow-sm hover:bg-gray-50 transition">
+    <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-4 items-center bg-card border rounded-md p-4 shadow-smtransition">
       <div>
-        <p className="text-sm font-medium text-gray-900 break-words">{invite.email}</p>
-        <p className="text-xs text-gray-500">{invite.role}</p>
+        <p className="text-sm font-medium text-card-foreground break-words">{invite.email}</p>
+        <p className="text-xs text-muted-foreground">{invite.role}</p>
       </div>
 
       <div className="flex items-center gap-3 justify-end">
@@ -49,12 +49,12 @@ export default function InvitationCard({ invite, onResend, onCancel }) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="icon" variant="ghost">
-              <MoreVertical className="w-4 h-4 text-gray-600" />
+              <MoreVertical className="w-4 h-4 text-muted-foreground" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => onResend?.(invite.id)}>Resend</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onCancel?.(invite.id)} className="text-red-600">
+            <DropdownMenuItem onClick={() => onCancel?.(invite.id)} className="text-red-500">
               Cancel
             </DropdownMenuItem>
           </DropdownMenuContent>

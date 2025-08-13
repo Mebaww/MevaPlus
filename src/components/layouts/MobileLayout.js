@@ -4,7 +4,7 @@ import MobileCart from "../mobile/mobileCart";
 
 export default function MobileLayout({ children }) {
   return (
-    <div className="flex flex-col h-screen bg-neutral-50 relative">
+    <div className="flex flex-col h-screen bg-background relative">
       {/* Make main scrollable with padding bottom so content is not hidden behind BottomNavBar */}
       <main className="flex-1 p-3 overflow-auto pb-[72px]">
         {children}

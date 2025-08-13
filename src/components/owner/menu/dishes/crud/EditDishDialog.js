@@ -135,28 +135,28 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
           Edit
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto bg-neutral-100 p-6 sm:p-8">
+      <DialogContent className="max-h-[90vh] overflow-y-auto bg-card p-6 sm:p-8">
         <DialogHeader>
           <DialogTitle className="text-2xl font-bold">Edit Dish</DialogTitle>
         </DialogHeader>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5 mt-4">
           <div className="flex flex-col space-y-1">
-            <label htmlFor="name" className="text-sm font-medium text-gray-700">
+            <label htmlFor="name" className="text-sm font-medium text-muted-foreground">
               Name
             </label>
             <input
               id="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="bg-white border border-gray-300 rounded-md px-3 py-2 text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="bg-card  border border-gray-300 rounded-md px-3 py-2 text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             />
           </div>
 
           <div className="flex flex-col space-y-1">
             <label
               htmlFor="price"
-              className="text-sm font-medium text-gray-700"
+              className="text-sm font-medium text-muted-foreground"
             >
               Price
             </label>
@@ -166,14 +166,14 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
               step="0.01"
               value={price}
               onChange={(e) => setPrice(parseFloat(e.target.value))}
-              className="bg-white border border-gray-300 rounded-md px-3 py-2 text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="bg-card border border-gray-300 rounded-md px-3 py-2 text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             />
           </div>
 
           <div className="flex flex-col space-y-1 md:col-span-2">
             <label
               htmlFor="category"
-              className="text-sm font-medium text-gray-700"
+              className="text-sm font-medium text-muted-foreground"
             >
               Category
             </label>
@@ -183,11 +183,11 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
             >
               <SelectTrigger
                 id="category"
-                className="bg-white border border-gray-300 rounded-md px-3 py-2 text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="bg-card border border-gray-300 rounded-md px-3 py-2 text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               >
                 <SelectValue placeholder="Select category" />
               </SelectTrigger>
-              <SelectContent className="bg-white border border-gray-300 rounded-md shadow-lg">
+              <SelectContent className="bg-card border border-gray-300 rounded-md shadow-lg">
                 {categories.map((cat) => (
                   <SelectItem key={cat.id} value={String(cat.id)}>
                     {cat.name}
@@ -207,7 +207,7 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
               />
               <label
                 htmlFor="isAvailable"
-                className="text-sm font-medium text-gray-700 cursor-pointer"
+                className="text-sm font-medium text-muted-foreground cursor-pointer"
               >
                 Available
               </label>
@@ -217,11 +217,11 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
                 id="isFasting"
                 checked={isFasting}
                 onCheckedChange={setIsFasting}
-                className="border-gray-300 bg-white"
+                className="border-gray-300 bg-card"
               />
               <label
                 htmlFor="isFasting"
-                className="text-sm font-medium text-gray-700 cursor-pointer"
+                className="text-sm font-medium text-muted-foreground cursor-pointer"
               >
                 Fasting
               </label>
@@ -231,7 +231,7 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
           <div className="flex flex-col space-y-1 md:col-span-2">
             <label
               htmlFor="description"
-              className="text-sm font-medium text-gray-700"
+              className="text-sm font-medium text-muted-foreground"
             >
               Description
             </label>
@@ -239,14 +239,14 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
               id="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full border border-gray-300 rounded-md p-3 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full border border-gray-300 rounded-md p-3 bg-card text-card-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               rows={4}
             />
           </div>
 
           {/* Image Picker Section */}
           <div className="flex flex-col space-y-1 md:col-span-2">
-            <label className="text-sm font-medium text-gray-700">Image</label>
+            <label className="text-sm font-medium text-muted-foreground">Image</label>
             <div className="flex items-center gap-4">
               <Button
                 type="button"

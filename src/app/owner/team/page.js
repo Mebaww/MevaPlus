@@ -17,10 +17,10 @@ export default async function TeamPage() {
   });
 
   return (
-    <div className="bg-[#f8f9fa] min-h-screen py-10 px-4">
-      <div className="max-w-4xl mx-auto bg-white border border-gray-200 shadow-sm rounded-xl p-6 md:p-8">
-        <h1 className="text-3xl font-bold text-[#03513e] mb-1">Team Management</h1>
-        <p className="text-gray-600 mb-6">Invite and manage employees with assigned roles.</p>
+    <div className="bg-background min-h-screen py-10 px-4">
+      <div className="max-w-4xl mx-auto bg-card border shadow-sm rounded-xl p-6 md:p-8">
+        <h1 className="text-3xl font-bold text-card-foreground mb-1">Team Management</h1>
+        <p className="text-muted-foreground mb-6">Invite and manage employees with assigned roles.</p>
 
         <TeamManagementClient invitations={invitations} employees={employees} />
       </div>

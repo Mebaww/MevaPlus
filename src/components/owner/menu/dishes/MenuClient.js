@@ -30,7 +30,7 @@ export default function MenuClient({ categories, foods }) {
           placeholder="Search foods..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="flex-grow max-w-full sm:max-w-sm bg-white"
+          className="flex-grow max-w-full sm:max-w-sm bg-card"
         />
         <div className="flex gap-2">
 

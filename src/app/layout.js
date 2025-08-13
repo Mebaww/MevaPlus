@@ -3,7 +3,8 @@ import "./globals.css";
 import AuthProvider from "@/components/auth/authProvider";
 import { Toaster } from "react-hot-toast";
 import Head from "next/head";
-
+import { ThemeProvider } from "@/components/ThemeProvider";
+import ThemeMetaUpdater from "@/components/Theme-Updater";
 const poppins = Poppins({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
@@ -24,12 +25,19 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
-      <Head>
-        <meta name="theme-color" content="#F0B949" />
-      </Head>
+    <html lang="en" suppressHydrationWarning>
+  
       <body className={`${poppins.variable} antialiased`}>
-        <AuthProvider>{children}</AuthProvider>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="light"
+          enableSystem={true}
+          disableTransitionOnChange
+        >
+          <AuthProvider>{children}</AuthProvider>
+           <ThemeMetaUpdater /> 
+        </ThemeProvider>
+
         <Toaster
           position="bottom-center"
           toastOptions={{

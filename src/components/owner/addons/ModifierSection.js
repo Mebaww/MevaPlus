@@ -34,11 +34,11 @@ export function ModifierSection({ modifierGroups, dishes }) {
   }, [modifierGroups, search]);
 
   return (
-    <div className="bg-white dark:bg-muted/10 rounded-2xl p-6 shadow-sm space-y-6 mt-6">
+    <div className="bg-card  rounded-2xl p-6 shadow-sm space-y-6 mt-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 sticky top-0 z-10 bg-white dark:bg-muted/10 pb-2">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 sticky top-0 z-10 bg-card pb-2">
         <div>
-          <h2 className="text-xl font-semibold text-primary">Manage Modifier Groups</h2>
+          <h2 className="text-xl font-semibold text-card-foreground">Manage Modifier Groups</h2>
           <p className="text-sm text-muted-foreground">Grouped by dish</p>
         </div>
 
@@ -65,10 +65,10 @@ export function ModifierSection({ modifierGroups, dishes }) {
         <Accordion type="multiple" className="space-y-3">
           {Object.entries(groupedModifiers).map(([dishName, group]) => (
             <AccordionItem key={dishName} value={dishName}>
-              <AccordionTrigger className="text-primary text-base">
+              <AccordionTrigger className="text-card-foreground text-base">
                 <div className="flex justify-between w-full">
                   <span>{dishName}</span>
-                  <span className="text-xs bg-accent text-primary px-2 py-0.5 rounded-full">
+                  <span className="text-xs bg-accent text-muted-foreground px-2 py-0.5 rounded-full">
                     {group.length} group{group.length > 1 && "s"}
                   </span>
                 </div>

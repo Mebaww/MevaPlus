@@ -36,19 +36,19 @@ export default function FoodsTable({ foods, categories }) {
   return (
     <div className="space-y-4 pb-6">
       {selected.length > 0 && (
-        <div className="flex items-center justify-between bg-primary border-primary p-3 rounded-lg border-2">
-          <p className="text-sm font-medium text-white">
+        <div className="flex items-center justify-between bg-card border-primary p-3 rounded-lg border-2">
+          <p className="text-sm font-medium text-card-foreground">
             {selected.length} item{selected.length > 1 ? "s" : ""} selected
           </p>
           <div className="flex gap-2">
             <Button
               variant="outline"
               size="sm"
-              className="bg-blue-600 border-0 text-white"
+              className="bg-blue-600 border-0 text-card-foreground"
             >
               Mark Unavailable
             </Button>
-            <Button variant="outline" size="sm" className="bg-accent border-0 text-white">
+            <Button variant="outline" size="sm" className="bg-accent border-0 text-card-foreground">
               Set Discount
             </Button>
             <Button variant="destructive" size="sm">
@@ -58,7 +58,7 @@ export default function FoodsTable({ foods, categories }) {
         </div>
       )}
 
-      <div className="rounded-md border overflow-auto bg-white shadow-md">
+      <div className="rounded-md border overflow-auto bg-card shadow-md">
         <Table>
           <TableHeader className="bg-accent">
             <TableRow>
@@ -86,7 +86,7 @@ export default function FoodsTable({ foods, categories }) {
             {foods.map((food) => (
               <TableRow
                 key={food.id}
-                className={`hover:bg-gray-100 ${isSelected(food.id) ? "bg-gray-200" : ""}`}
+                className={`hover:bg-primary ${isSelected(food.id) ? "bg-gray-200" : ""}`}
               >
                 <TableCell onClick={(e) => e.stopPropagation()}>
                   <input

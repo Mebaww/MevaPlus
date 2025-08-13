@@ -31,7 +31,7 @@ const chartConfig = {
 
 export function ChartTooltipAdvanced({ chartData, timeRange }) {
   return (
-    <Card className="bg-white">
+    <Card className="bg-card">
       <CardHeader>
         <CardTitle>Orders by Type ({timeRange})</CardTitle>
         <CardDescription>Stacked chart of dine-in and delivery orders.</CardDescription>
@@ -74,7 +74,7 @@ export function ChartTooltipAdvanced({ chartData, timeRange }) {
                       {chartConfig[name]?.label || name}
                       <div className="text-foreground ml-auto flex items-baseline gap-0.5 font-mono font-medium tabular-nums">
                         {value}
-                        <span className="text-muted-foreground font-normal">
+                        <span className="text-muted-foreground dark:text-white font-normal">
                           Orders
                         </span>
                       </div>
@@ -83,7 +83,7 @@ export function ChartTooltipAdvanced({ chartData, timeRange }) {
                           Total
                           <div className="text-foreground ml-auto flex items-baseline gap-0.5 font-mono font-medium tabular-nums">
                             {item.payload.dineIn + item.payload.delivery}
-                            <span className="text-muted-foreground font-normal">
+                            <span className="text-muted-foreground dark:text-white font-normal">
                               Orders
                             </span>
                           </div>

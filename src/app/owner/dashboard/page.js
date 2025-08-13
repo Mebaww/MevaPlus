@@ -72,10 +72,10 @@ export default async function OverviewDashboard({ searchParams }) {
   const topDish = topDishes?.[0];
 
   return (
-    <div className="min-h-screen bg-neutral-50">
+    <div className="min-h-screen bg-background">
       <main className="flex-1 px-4 md:px-3 lg:px-5">
         <div>
-          <h1 className="text-2xl font-semibold text-neutral-800">
+          <h1 className="text-2xl font-semibold text-foreground">
             Overview Dashboard
           </h1>
           {/* Component to select the time range */}
@@ -87,13 +87,13 @@ export default async function OverviewDashboard({ searchParams }) {
           {/* Total Revenue Card */}
           <Card className="bg-primary border-primary shadow-sm">
             <CardHeader className="flex items-center justify-between pb-2">
-              <CardTitle className="text-sm font-semibold text-white">
+              <CardTitle className="text-sm font-semibold text-foreground">
                 Total Revenue ({timeRange})
               </CardTitle>
               <DollarSign className="h-5 w-5 text-accent" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-accent">
+              <div className="text-2xl font-bold text-secondary">
                 ETB {totalRevenue.toLocaleString()}
               </div>
               <p className="text-xs text-neutral-200">
@@ -103,15 +103,15 @@ export default async function OverviewDashboard({ searchParams }) {
           </Card>
 
           {/* Revenue Growth Card */}
-          <Card className="bg-white border shadow-sm">
+          <Card className="bg-card  shadow-sm">
             <CardHeader className="flex items-center justify-between pb-2">
-              <CardTitle className="text-sm font-semibold text-primary">
+              <CardTitle className="text-sm font-semibold text-card-foreground">
                 Revenue Growth
               </CardTitle>
-              <TrendingUp className="h-5 w-5 text-primary" />
+              <TrendingUp className="h-5 w-5 text-card-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-xl font-semibold text-primary">
+              <div className="text-xl font-semibold text-card-foreground">
                 {growth === null
                   ? "N/A"
                   : growth === Infinity
@@ -127,15 +127,15 @@ export default async function OverviewDashboard({ searchParams }) {
           </Card>
 
           {/* Peak Ordering Hour Card (static) */}
-          <Card className="bg-white border shadow-sm">
+          <Card className="bg-card border shadow-sm ">
             <CardHeader className="flex items-center justify-between pb-2">
-              <CardTitle className="text-sm font-semibold text-primary">
+              <CardTitle className="text-sm font-semibold text-card-foreground">
                 Peak Ordering Hour
               </CardTitle>
-              <Clock className="h-5 w-5 text-primary" />
+              <Clock className="h-5 w-5 text-card-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-xl font-medium text-primary">1PM - 2PM</div>
+              <div className="text-xl font-medium text-card-foreground">1PM - 2PM</div>
               <p className="text-xs text-muted-foreground">
                 Most active customer window
               </p>
@@ -143,15 +143,15 @@ export default async function OverviewDashboard({ searchParams }) {
           </Card>
 
           {/* Most Ordered Dish Card */}
-          <Card className="bg-white border border-gray-200 shadow-sm">
+          <Card className="bg-card border   shadow-sm">
             <CardHeader className="flex items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-primary">
+              <CardTitle className="text-sm font-medium text-card-foreground">
                 Most Ordered Dish
               </CardTitle>
-              <Utensils className="h-5 w-5 text-primary" />
+              <Utensils className="h-5 w-5 text-card-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-xl font-medium text-primary">
+              <div className="text-xl font-medium text-accent-foreground">
                 {topDish?.label ?? "N/A"}
               </div>
               <p className="text-xs text-muted-foreground">
