@@ -48,7 +48,7 @@ export default function CategorySelector({
   };
 
   return (
-    <section className="mt-2 bg-background">
+    <section className="mt-2">
       <div className="flex justify-between items-center">
         <h1 className="text-xl font-semibold text-foreground mb-3">Menu</h1>
 
@@ -58,7 +58,7 @@ export default function CategorySelector({
           >
             <div className="flex items-center ">
               {searchOpen && (
-                <div className=" rounded-full bg-card border  px-2 py-1 overflow-hidden flex items-center">
+                <div className=" rounded-full bg-card  px-2 py-1 overflow-hidden flex items-center">
                   <input
                     ref={inputRef}
                     type="text"
@@ -108,7 +108,7 @@ export default function CategorySelector({
                 ${
                   isActive
                     ? "bg-primary text-white"
-                    : "bg-card text-card-foreground hover:bg-primary/10 hover:text-primary"
+                    : "bg-card text-card-foreground  hover:bg-primary/10 hover:text-primary"
                 }
               `}
             >

@@ -29,6 +29,7 @@ const chartConfig = {
   },
 }
 
+
 export function ChartTooltipAdvanced({ chartData, timeRange }) {
   return (
     <Card className="bg-card">

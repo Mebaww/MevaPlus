@@ -4,87 +4,142 @@ import { ChartAreaInteractive } from "@/components/owner/charts/ChartArea";
 import { ChartTooltipAdvanced } from "@/components/owner/charts/chart-tooltip-advanced";
 import { ChartBarMixed } from "@/components/owner/charts/BarChart";
 import { getServerSession } from "next-auth";
+
 import { authOptions } from "@/lib/authOptions";
 import { getTopDishes } from "@/components/owner/analytics/TopDishes";
 import { getOrderTypeAnalytics } from "@/components/owner/analytics/Order-By-Type";
-import { getRevenueData } from "@/components/owner/analytics/revenue";
+import { getRevenueData, getPeakOrderingHour } from "@/components/owner/analytics/revenue";
 import TimeRangeSelector from "@/components/owner/analytics/TimeRangeSelector";
 import Link from "next/link";
 
-/**
- * Calculates the percentage growth for a given time period.
- * Compares the total revenue of the current period to the previous, equal-length period.
- *
- * @param {Array} data The array of revenue data objects, sorted by date.
- * @param {string} timeRange The time range string (e.g., "7d", "30d", "90d").
- * @returns {number | null} The growth percentage or null if not enough data is available.
- */
 function calculateGrowth(data, timeRange) {
-  // Parse the timeRange string to get the number of days for the period
   const periodLength = parseInt(timeRange.replace("d", ""));
-
-  // A comparison requires data for two full periods.
-  // We need to fetch at least double the period length of data to make a comparison.
   if (data.length < periodLength * 2) {
-    return null; // Not enough data to compare two periods
+    return null;
   }
-
-  // Slice the data to get the current period's data
   const lastPeriodData = data.slice(-periodLength);
   const lastPeriodTotal = lastPeriodData.reduce((sum, entry) => sum + entry.total, 0);
 
-  // Slice the data to get the previous period's data
   const previousPeriodData = data.slice(-periodLength * 2, -periodLength);
   const previousPeriodTotal = previousPeriodData.reduce((sum, entry) => sum + entry.total, 0);
 
-  // Handle cases where the previous period had zero revenue
   if (previousPeriodTotal === 0) {
-    if (lastPeriodTotal === 0) {
-      return 0; // No change from zero
-    }
-    return null; // Infinite growth, handled by showing "N/A"
+    return lastPeriodTotal === 0 ? 0 : null;
   }
-
   return ((lastPeriodTotal - previousPeriodTotal) / previousPeriodTotal) * 100;
 }
 
-export default async function OverviewDashboard({ searchParams }) {
+// Helper function to group daily data into weeks
+function groupDataByWeek(data) {
+  const weeklyData = [];
+  let currentWeekTotal = 0;
+  let weekCounter = 1;
+
+  for (let i = 0; i < data.length; i++) {
+    currentWeekTotal += data[i].total;
+    if ((i + 1) % 7 === 0 || i === data.length - 1) {
+      weeklyData.push({
+        label: `Week ${weekCounter}`,
+        total: currentWeekTotal,
+      });
+      currentWeekTotal = 0;
+      weekCounter++;
+    }
+  }
+  return weeklyData;
+}
+function groupDataByMonth(data) {
+  const monthlyMap = {};
+
+  data.forEach((entry) => {
+    const date = new Date(entry.date);
+    if (isNaN(date.getTime())) return;
+
+    const key = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '2'); // YYYY-MM
+
+    if (!monthlyMap[key]) {
+      monthlyMap[key] = {
+        date: entry.date,
+        dineIn: 0,
+        delivery: 0,
+        total: 0,
+        label: date.toLocaleString('default', { month: 'short' }), // "Jan", "Feb", ...
+      };
+    }
+
+    monthlyMap[key].dineIn += entry.dineIn || 0;
+    monthlyMap[key].delivery += entry.delivery || 0;
+    monthlyMap[key].total += entry.total || 0;
+  });
+
+  // Sort months chronologically
+  const sorted = Object.values(monthlyMap).sort((a, b) => new Date(a.date) - new Date(b.date));
+
+  return sorted;
+}
+
+
+export default  async function OverviewDashboard({ searchParams }) {
   const session = await getServerSession(authOptions);
   const businessId = session?.user?.businessId;
 
-
-
-  // A more robust way to get searchParams.timeRange to avoid a Next.js warning
-  // without using direct destructuring or property access in a way that might be flagged.
   const timeRange = searchParams?.timeRange || "7d";
 
-  // Fetch all necessary data for the dashboard
-  // NOTE: getRevenueData must return data for at least 2x the period length for a valid comparison
-  const revenueData = await getRevenueData(businessId, timeRange);
-  const topDishes = await getTopDishes(6, businessId, timeRange);
-  const orderByType = await getOrderTypeAnalytics(businessId, timeRange);
+  let periodLength;
+  switch (timeRange) {
+    case "7d":
+      periodLength = 7;
+      break;
+    case "30d":
+      periodLength = 30;
+      break;
+    case "90d":
+      periodLength = 90;
+      break;
+    case "180d":
+      periodLength = 180;
+      break;
+    case "365d":
+      periodLength = 365;
+      break;
+    default:
+      periodLength = 7;
+  }
 
-  // Calculate total revenue and growth
-  const totalRevenue = revenueData.reduce((sum, entry) => sum + entry.total, 0);
+  const comparisonPeriod = `${periodLength * 2}d`;
+  const [revenueData, topDishes, orderByType, peakOrderingHour] = await Promise.all([
+    getRevenueData(businessId, comparisonPeriod),
+    getTopDishes(6, businessId, timeRange),
+    getOrderTypeAnalytics(businessId, timeRange),
+    getPeakOrderingHour(businessId, timeRange),
+  ]);
+  
+  const rawChartData = revenueData.slice(-periodLength);
+  
+  let chartData;
+  if (timeRange === "7d") {
+    chartData = rawChartData;
+  } else if (timeRange === "30d") {
+    chartData = groupDataByWeek(rawChartData);
+  } else {
+    // For 90d, 180d, 365d, etc. we group by month
+    chartData = groupDataByMonth(rawChartData);
+  }
+  
+  const totalRevenue = chartData.reduce((sum, entry) => sum + entry.total, 0);
   const growth = calculateGrowth(revenueData, timeRange);
 
-  // Get the most ordered dish for display
   const topDish = topDishes?.[0];
-
   return (
-    <div className="min-h-screen bg-background">
+    <div className="bg-background">
       <main className="flex-1 px-4 md:px-3 lg:px-5">
         <div>
           <h1 className="text-2xl font-semibold text-foreground">
             Overview Dashboard
           </h1>
-          {/* Component to select the time range */}
           <TimeRangeSelector />
         </div>
-
-        {/* Top-level summary cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 md:gap-2 gap-2 mb-4">
-          {/* Total Revenue Card */}
           <Card className="bg-primary border-primary shadow-sm">
             <CardHeader className="flex items-center justify-between pb-2">
               <CardTitle className="text-sm font-semibold text-white">
@@ -102,8 +157,7 @@ export default async function OverviewDashboard({ searchParams }) {
             </CardContent>
           </Card>
 
-          {/* Revenue Growth Card */}
-          <Card className="bg-card  shadow-sm">
+          <Card className="bg-card shadow-sm">
             <CardHeader className="flex items-center justify-between pb-2">
               <CardTitle className="text-sm font-semibold text-card-foreground">
                 Revenue Growth
@@ -126,8 +180,7 @@ export default async function OverviewDashboard({ searchParams }) {
             </CardContent>
           </Card>
 
-          {/* Peak Ordering Hour Card (static) */}
-          <Card className="bg-card border shadow-sm ">
+          <Card className="bg-card border shadow-sm">
             <CardHeader className="flex items-center justify-between pb-2">
               <CardTitle className="text-sm font-semibold text-card-foreground">
                 Peak Ordering Hour
@@ -135,15 +188,16 @@ export default async function OverviewDashboard({ searchParams }) {
               <Clock className="h-5 w-5 text-card-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-xl font-medium text-card-foreground">1PM - 2PM</div>
+              <div className="text-xl font-medium text-card-foreground">
+                {peakOrderingHour}
+              </div>
               <p className="text-xs text-muted-foreground">
                 Most active customer window
               </p>
             </CardContent>
           </Card>
 
-          {/* Most Ordered Dish Card */}
-          <Card className="bg-card border   shadow-sm">
+          <Card className="bg-card border shadow-sm">
             <CardHeader className="flex items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium text-card-foreground">
                 Most Ordered Dish
@@ -161,8 +215,7 @@ export default async function OverviewDashboard({ searchParams }) {
           </Card>
         </div>
 
-        {/* Interactive Charts */}
-        <ChartAreaInteractive chartData={revenueData} businessId={businessId} />
+        <ChartAreaInteractive chartData={chartData} businessId={businessId} />
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 mt-4 pb-10">
           <ChartTooltipAdvanced

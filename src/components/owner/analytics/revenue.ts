@@ -1,18 +1,17 @@
 import {
   startOfDay,
   endOfDay,
-  startOfMonth,
-  endOfMonth,
-  startOfYear,
   startOfWeek,
   endOfWeek,
-  addWeeks,
+  startOfMonth,
+  addMonths,
   subWeeks,
+  addWeeks,
 } from "date-fns";
 import { format, getISOWeek, getISOWeekYear } from "date-fns";
 import prisma from "@/lib/prisma";
 
-type TimeRange = "7d" | "30d" | "90d" | "180d" | "365d";
+type TimeRange = "7d" | "30d" | "90d" | "180d" | "365d" | `${number}d` | `${number}w` | `${number}m`;
 
 type RevenueData = {
   date: string;
@@ -22,68 +21,40 @@ type RevenueData = {
   label: string;
 };
 
-// 🧠 Converts 'YYYY-W##' to the Monday of that ISO week
-function parseISOWeekStringToDate(isoWeekString: string): Date {
-  const [yearStr, weekStr] = isoWeekString.split("-W");
-  const year = parseInt(yearStr, 10);
-  const weekNumber = parseInt(weekStr, 10);
-
-  if (isNaN(year) || isNaN(weekNumber)) {
-    console.error("Invalid ISO week string:", isoWeekString);
-    return new Date("Invalid Date");
-  }
-
-  let date = new Date(year, 0, 4); // ISO week 1 always contains Jan 4
-  date = startOfWeek(date, { weekStartsOn: 1 });
-  return addWeeks(date, weekNumber - 1);
-}
-
-// 📅 Key for grouping based on range
-function formatKey(date: string | Date, range: TimeRange): string {
-  const d = new Date(date);
-
-  switch (range) {
-    case "7d":
-      return d.toISOString().split("T")[0]; // YYYY-MM-DD
-    case "30d":
-    case "90d":
-      const year = getISOWeekYear(d);
-      const week = getISOWeek(d);
-      return `${year}-W${String(week).padStart(2, "0")}`;
-    case "180d":
-    case "365d":
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    default:
-      return d.toISOString().split("T")[0];
-  }
-}
-
 // 🏷️ Display label for chart
 function formatLabel(key: string, range: TimeRange): string {
   let d: Date;
-
-  if (range === "30d" || range === "90d") {
-    d = parseISOWeekStringToDate(key);
-  } else {
-    d = new Date(range === "180d" || range === "365d" ? key + "-01" : key);
+  if (range.endsWith("d")) {
+    d = new Date(key);
+    return format(d, "EEE"); // day of week
+  } else if (range.endsWith("w")) {
+    const [yearStr, weekStr] = key.split("-W");
+    const year = parseInt(yearStr, 10);
+    const week = parseInt(weekStr, 10);
+    d = startOfWeek(new Date(year, 0, 4), { weekStartsOn: 1 });
+    d = addWeeks(d, week - 1);
+    return `Week ${getISOWeek(d)}`;
+  } else if (range.endsWith("m")) {
+    d = new Date(key + "-01");
+    return format(d, "MMM yyyy"); // e.g., "Jul 2025"
   }
+  return key;
+}
 
-  if (isNaN(d.getTime())) {
-    return "Invalid Date";
-  }
+// 🏷️ Key for grouping
+function formatKey(date: string | Date, range: TimeRange): string {
+  const d = new Date(date);
 
-  switch (range) {
-    case "7d":
-      return format(d, "EEE");
-    case "30d":
-    case "90d":
-      return `Week ${getISOWeek(d)}`;
-    case "180d":
-    case "365d":
-      return format(d, "MMM");
-    default:
-      return key;
+  if (range.endsWith("d")) {
+    return d.toISOString().split("T")[0]; // YYYY-MM-DD
+  } else if (range.endsWith("w")) {
+    const year = getISOWeekYear(d);
+    const week = getISOWeek(d);
+    return `${year}-W${String(week).padStart(2, "0")}`;
+  } else if (range.endsWith("m")) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; // YYYY-MM
   }
+  return d.toISOString().split("T")[0];
 }
 
 // 🚀 Main fetch function
@@ -94,35 +65,28 @@ export async function getRevenueData(
   const now = new Date();
   let start: Date, end: Date;
 
-  switch (range) {
-    case "7d":
-      start = startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6));
-      end = endOfDay(now);
-      break;
-    case "30d":
-    case "90d":
-      const weeksBack = range === "30d" ? 4 : 12;
-      start = startOfWeek(subWeeks(now, weeksBack), { weekStartsOn: 1 });
-      end = endOfWeek(now, { weekStartsOn: 1 });
-      break;
-    case "180d":
-      start = startOfMonth(new Date(now.getFullYear(), now.getMonth() - 5));
-      end = endOfDay(now);
-      break;
-    case "365d":
-      start = startOfYear(new Date(now.getFullYear() - 1, 0, 1));
-      end = endOfDay(now);
-      break;
-    default:
-      start = startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29));
-      end = endOfDay(now);
+  if (range.endsWith("d")) {
+    const days = parseInt(range.replace("d", ""));
+    start = startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + 1));
+    end = endOfDay(now);
+  } else if (range.endsWith("w")) {
+    const weeks = parseInt(range.replace("w", ""));
+    start = startOfWeek(subWeeks(now, weeks), { weekStartsOn: 1 });
+    end = endOfWeek(now, { weekStartsOn: 1 });
+  } else if (range.endsWith("m")) {
+    const months = parseInt(range.replace("m", ""));
+    start = startOfMonth(new Date(now.getFullYear(), now.getMonth() - (months - 1)));
+    end = startOfMonth(addMonths(start, months)); // first day of month after range
+  } else {
+    start = startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29));
+    end = endOfDay(now);
   }
 
   const orders = await prisma.order.findMany({
     where: {
       businessId,
       status: "completed",
-      createdAt: { gte: start, lte: end },
+      createdAt: { gte: start, lt: end }, // < end ensures strict calendar month
     },
     select: {
       id: true,
@@ -149,22 +113,71 @@ export async function getRevenueData(
     }
   }
 
-  const sorted = Object.values(revenueByKey).sort((a, b) => {
-    const getDate = (entry: typeof a) => {
-      if (range === "30d" || range === "90d") {
-        return parseISOWeekStringToDate(entry.date);
-      } else if (range === "7d") {
-        return new Date(entry.date);
-      } else {
-        return new Date(entry.date + "-01");
-      }
-    };
-    return getDate(a).getTime() - getDate(b).getTime();
-  });
+  const sorted = Object.values(revenueByKey).sort((a, b) => new Date(a.date + "-01").getTime() - new Date(b.date + "-01").getTime());
 
   return sorted.map(item => ({
     ...item,
     total: item.dineIn + item.delivery,
     label: formatLabel(item.date, range),
   }));
+}
+export async function getPeakOrderingHour(
+  businessId: number,
+  range: TimeRange = "7d"
+): Promise<string> {
+  const now = new Date();
+  let start: Date, end: Date;
+
+  if (range.endsWith("d")) {
+    const days = parseInt(range.replace("d", ""));
+    start = startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + 1));
+    end = endOfDay(now);
+  } else if (range.endsWith("w")) {
+    const weeks = parseInt(range.replace("w", ""));
+    start = startOfWeek(subWeeks(now, weeks), { weekStartsOn: 1 });
+    end = endOfWeek(now, { weekStartsOn: 1 });
+  } else if (range.endsWith("m")) {
+    const months = parseInt(range.replace("m", ""));
+    start = startOfMonth(new Date(now.getFullYear(), now.getMonth() - (months - 1)));
+    end = startOfMonth(addMonths(start, months));
+  } else {
+    start = startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6));
+    end = endOfDay(now);
+  }
+
+  const orders = await prisma.order.findMany({
+    where: {
+      businessId,
+      status: "completed",
+      createdAt: { gte: start, lt: end }, // strictly within the range
+    },
+    select: { createdAt: true },
+  });
+
+  if (orders.length === 0) return "N/A";
+
+  const hourCounts: Record<number, number> = {};
+  for (const order of orders) {
+    const hour = new Date(order.createdAt).getHours();
+    hourCounts[hour] = (hourCounts[hour] || 0) + 1;
+  }
+
+  let peakHour = -1;
+  let maxOrders = 0;
+  for (const hour in hourCounts) {
+    if (hourCounts[hour] > maxOrders) {
+      maxOrders = hourCounts[hour];
+      peakHour = parseInt(hour, 10);
+    }
+  }
+
+  if (peakHour === -1) return "N/A";
+
+  const startMeridiem = peakHour < 12 ? "AM" : "PM";
+  const endMeridiem = (peakHour + 1) < 12 || (peakHour + 1) === 24 ? "AM" : "PM";
+  const startHour = peakHour % 12 === 0 ? 12 : peakHour % 12;
+  const endHour = (peakHour + 1) % 12 === 0 ? 12 : (peakHour + 1) % 12;
+
+  if (peakHour === 23) return "11PM - 12AM";
+  return `${startHour}${startMeridiem} - ${endHour}${endMeridiem}`;
 }

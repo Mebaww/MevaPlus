@@ -16,7 +16,7 @@ export const MenuCard = ({
   const isSelected = !!cart[name];
 
   return (
-    <div className="bg-card rounded-xl shadow-sm hover:shadow-md flex flex-col text-sm">
+    <div className="bg-card border rounded-xl shadow-sm hover:shadow-md flex flex-col text-sm">
       <div className="relative w-full h-32 sm:h-24 rounded-t-xl overflow-hidden">
         <Image src={image} alt={name} fill className="object-cover" />
       </div>
@@ -26,7 +26,7 @@ export const MenuCard = ({
           <p className="text-[10px] text-muted-foreground">{category}</p>
           <span
             className={`text-[10px] w-max px-2 py-[1px] rounded-full font-medium ${
-              isFasting ? "bg-green-100 text-green-700" : "bg-accent text-accent-foreground"
+              isFasting ? "bg-green-100 text-green-700" : "border text-accent-foreground"
             }`}
           >
             {isFasting ? "Fasting" : "Non-Fasting"}
