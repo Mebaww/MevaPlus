@@ -19,7 +19,8 @@ import {
 
 export const description = "A mixed bar chart"
 
-export function ChartBarMixed({ chartData }) {
+
+export function ChartBarMixed({ chartData, timeRange }) {
 
 
   const data = chartData || []
@@ -66,7 +67,7 @@ export function ChartBarMixed({ chartData }) {
 
       <CardFooter className="flex-col items-center  text-sm">
         <div className="flex gap-2 leading-none font-medium">
-          <p className="text-accent-foreground">Trending up by 5.2% this month </p><TrendingUp className="h-4 w-4 text-primary" />
+          <p className="text-muted-foreground">Popular dishes ({timeRange}) </p>
         </div>
         
       </CardFooter>

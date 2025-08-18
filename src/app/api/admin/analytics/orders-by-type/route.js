@@ -1,4 +1,4 @@
-import { startOfMonth, endOfMonth, startOfWeek, differenceInCalendarWeeks } from "date-fns";
+import { startOfMonth, endOfMonth, startOfWeek, endOfWeek, format } from "date-fns";
 import prisma from "@/lib/prisma";
 
 export async function GET(request) {
@@ -51,11 +51,13 @@ export async function GET(request) {
       const order = orders.find((o) => o.id === item.orderId);
       if (!order) continue;
 
-      // Monday as start of week
+      // Monday as start of week, compute explicit range label
       const weekStart = startOfWeek(order.createdAt, { weekStartsOn: 1 });
-      // Calculate week number relative to start of month (Week 1, Week 2, ...)
-      const weekNumber = differenceInCalendarWeeks(weekStart, start, { weekStartsOn: 1 }) + 1;
-      const weekLabel = `Week ${weekNumber}`;
+      const weekEnd = endOfWeek(order.createdAt, { weekStartsOn: 1 });
+      const sameMonth = weekStart.getMonth() === weekEnd.getMonth();
+      const weekLabel = sameMonth
+        ? `${format(weekStart, "MMM d")}-${format(weekEnd, "d")}`
+        : `${format(weekStart, "MMM d")} - ${format(weekEnd, "MMM d")}`;
 
       if (!dataByWeek[weekLabel]) {
         dataByWeek[weekLabel] = {
@@ -72,11 +74,13 @@ export async function GET(request) {
       }
     }
 
-    // Sort by week number ascending
+    // Sort by week range start date ascending
     const result = Object.values(dataByWeek).sort((a, b) => {
-      const aNum = parseInt(a.week.replace("Week ", ""), 10);
-      const bNum = parseInt(b.week.replace("Week ", ""), 10);
-      return aNum - bNum;
+      const parseStart = (label) => {
+        const normalized = label.includes(" - ") ? label.split(" - ")[0] : label.split("-")[0];
+        return new Date(normalized + ", " + new Date().getFullYear());
+      };
+      return parseStart(a.week) - parseStart(b.week);
     });
 
     return new Response(JSON.stringify(result), {

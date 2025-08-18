@@ -1,4 +1,4 @@
-import { TrendingUp, Clock, DollarSign, Utensils } from "lucide-react";
+import { TrendingUp, Clock, DollarSign, Utensils, ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartAreaInteractive } from "@/components/owner/charts/ChartArea";
 import { ChartTooltipAdvanced } from "@/components/owner/charts/chart-tooltip-advanced";
@@ -11,6 +11,7 @@ import { getOrderTypeAnalytics } from "@/components/owner/analytics/Order-By-Typ
 import { getRevenueData, getPeakOrderingHour } from "@/components/owner/analytics/revenue";
 import TimeRangeSelector from "@/components/owner/analytics/TimeRangeSelector";
 import Link from "next/link";
+import { format } from "date-fns";
 
 function calculateGrowth(data, timeRange) {
   const periodLength = parseInt(timeRange.replace("d", ""));
@@ -33,17 +34,24 @@ function calculateGrowth(data, timeRange) {
 function groupDataByWeek(data) {
   const weeklyData = [];
   let currentWeekTotal = 0;
-  let weekCounter = 1;
+  let chunkStartIndex = 0;
 
   for (let i = 0; i < data.length; i++) {
     currentWeekTotal += data[i].total;
-    if ((i + 1) % 7 === 0 || i === data.length - 1) {
+    const isChunkEnd = ((i + 1) % 7 === 0) || i === data.length - 1;
+    if (isChunkEnd) {
+      const startDate = new Date(data[chunkStartIndex].date);
+      const endDate = new Date(data[i].date);
+      const sameMonth = startDate.getMonth() === endDate.getMonth();
+      const label = sameMonth
+        ? `${format(startDate, "MMM d")}-${format(endDate, "d")}`
+        : `${format(startDate, "MMM d")} - ${format(endDate, "MMM d")}`;
       weeklyData.push({
-        label: `Week ${weekCounter}`,
+        label,
         total: currentWeekTotal,
       });
       currentWeekTotal = 0;
-      weekCounter++;
+      chunkStartIndex = i + 1;
     }
   }
   return weeklyData;
@@ -130,7 +138,21 @@ export default  async function OverviewDashboard({ searchParams }) {
   const growth = calculateGrowth(revenueData, timeRange);
 
   const topDish = topDishes?.[0];
-  console.log(revenueData)
+  const isGrowthAvailable = growth !== null && growth !== undefined;
+  const isPositive = isGrowthAvailable && isFinite(growth) && growth > 0;
+  const isNegative = isGrowthAvailable && isFinite(growth) && growth < 0;
+  const growthText = !isGrowthAvailable
+    ? "N/A"
+    : !isFinite(growth)
+    ? "∞"
+    : `${growth > 0 ? "+" : ""}${growth.toFixed(1)}%`;
+  const growthColorClass = !isGrowthAvailable
+    ? "text-muted-foreground"
+    : isPositive
+    ? "text-emerald-600 dark:text-emerald-400"
+    : isNegative
+    ? "text-rose-600 dark:text-rose-400"
+    : "text-muted-foreground";
   return (
     <div className="bg-background">
       <main className="flex-1 px-4 md:px-3 lg:px-5">
@@ -141,18 +163,18 @@ export default  async function OverviewDashboard({ searchParams }) {
           <TimeRangeSelector />
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 md:gap-2 gap-2 mb-4">
-          <Card className="bg-primary border-primary shadow-sm">
+          <Card className="bg-card shadow-sm">
             <CardHeader className="flex items-center justify-between pb-2">
-              <CardTitle className="text-sm font-semibold text-white">
+              <CardTitle className="text-sm font-semibold text-card-foreground">
                 Total Revenue ({timeRange})
               </CardTitle>
-              <DollarSign className="h-5 w-5 text-secondary" />
+              <DollarSign className="h-5 w-5 text-emerald-600" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-secondary">
+              <div className="text-2xl font-bold text-emerald-600">
                 ETB {totalRevenue.toLocaleString()}
               </div>
-              <p className="text-xs text-neutral-200">
+              <p className="text-xs text-muted-foreground">
                 Includes dine-in and delivery
               </p>
             </CardContent>
@@ -163,18 +185,25 @@ export default  async function OverviewDashboard({ searchParams }) {
               <CardTitle className="text-sm font-semibold text-card-foreground">
                 Revenue Growth
               </CardTitle>
-              <TrendingUp className="h-5 w-5 text-card-foreground" />
+              {isPositive && (
+                  <span className="inline-flex items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 h-7 w-7">
+                    <ArrowUpRight className="h-4 w-4" />
+                  </span>
+                )}
+                {isNegative && (
+                  <span className="inline-flex items-center justify-center rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 h-7 w-7">
+                    <ArrowDownRight className="h-4 w-4" />
+                  </span>
+                )}
             </CardHeader>
             <CardContent>
-              <div className="text-xl font-semibold text-card-foreground">
-                {growth === null
-                  ? "N/A"
-                  : growth === Infinity
-                  ? "∞"
-                  : `${growth > 0 ? "+" : ""}${growth.toFixed(1)}%`}
+              <div className="flex items-center gap-2">
+                <div className={`text-xl font-semibold ${growthColorClass}`}>
+                  {growthText}
+                </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                {growth === null
+                {!isGrowthAvailable
                   ? "Not enough data to calculate growth"
                   : "Compared to previous period"}
               </p>
@@ -227,7 +256,7 @@ export default  async function OverviewDashboard({ searchParams }) {
               delivery: item.delivery ?? item.Delivery ?? 0,
             }))}
           />
-          <ChartBarMixed chartData={topDishes} />
+          <ChartBarMixed chartData={topDishes} timeRange={timeRange} />
         </div>
       </main>
     </div>

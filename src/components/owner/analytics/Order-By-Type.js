@@ -89,10 +89,13 @@ export async function getOrderTypeAnalytics(businessId, timeRange = "30d") {
       // Group by weekday name (Mon, Tue)
       label = format(order.createdAt, "EEE");
     } else if (["30d", "90d"].includes(timeRange)) {
-      // Group by Week number relative to start
+      // Group by week range label (e.g., Aug 1-7 or Aug 28 - Sep 3)
       const weekStart = startOfWeek(order.createdAt, { weekStartsOn: 1 });
-      const weekNumber = differenceInCalendarWeeks(weekStart, start, { weekStartsOn: 1 }) + 1;
-      label = `Week ${weekNumber}`;
+      const weekEnd = endOfWeek(order.createdAt, { weekStartsOn: 1 });
+      const sameMonth = weekStart.getMonth() === weekEnd.getMonth();
+      label = sameMonth
+        ? `${format(weekStart, "MMM d")}-${format(weekEnd, "d")}`
+        : `${format(weekStart, "MMM d")} - ${format(weekEnd, "MMM d")}`;
     } else if (["180d", "1y"].includes(timeRange)) {
       // Group by month (e.g., Jun, Jul)
       label = format(order.createdAt, "MMM");
@@ -120,9 +123,13 @@ export async function getOrderTypeAnalytics(businessId, timeRange = "30d") {
       return dayOrder.indexOf(a.period) - dayOrder.indexOf(b.period);
     }
 
-    // Sort by week number
+    // Sort by week range start date
     if (["30d", "90d"].includes(timeRange)) {
-      return parseInt(a.period.replace("Week ", "")) - parseInt(b.period.replace("Week ", ""));
+      const parseStart = (label) => {
+        const normalized = label.includes(" - ") ? label.split(" - ")[0] : label.split("-")[0];
+        return new Date(normalized + ", " + new Date().getFullYear());
+      };
+      return parseStart(a.period) - parseStart(b.period);
     }
 
     // Sort by month index
