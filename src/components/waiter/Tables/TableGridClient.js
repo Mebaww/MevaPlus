@@ -7,7 +7,6 @@ import { useCartStore } from "@/lib/store/cart";
 import TableCard from "./TableCard";
 
 export default function TableGridClient({ tables, visits }) {
-  // Use local state to manage the data.
   const [localTables, setLocalTables] = useState(tables);
   const [localVisits, setLocalVisits] = useState(visits);
   
@@ -71,46 +70,49 @@ export default function TableGridClient({ tables, visits }) {
     };
     
     // Listener for when an order's status is updated (e.g., completed or cancelled)
-    const onOrderStatusUpdate = (data) => {
-      const updatedOrder = data?.order;
-      if (!updatedOrder) {
+  // Updated logic for onOrderStatusUpdate in TableGridClient.js
+const onOrderStatusUpdate = (data) => {
+    const updatedOrder = data?.order;
+    if (!updatedOrder) {
         console.error("Order status update event received without valid order data:", data);
         return;
-      }
+    }
 
-      console.log("Received order status update via socket:", updatedOrder);
-      
-      let tableToUpdate = null; // Track which table needs its status potentially changed
+    let tableToUpdate = null;
 
-      setLocalVisits(prevVisits => {
+    setLocalVisits(prevVisits => {
         return prevVisits.map(visit => {
-          const updatedOrders = visit.orders.map(order => 
-              order.id === updatedOrder.id ? updatedOrder : order
-          );
-          // Check if this was the last pending order in the visit
-          if (visit.id === updatedOrder.visitId) {
-            const hasPendingOrders = updatedOrders.some(order => order.status === "pending");
-            if (!hasPendingOrders) {
-                // If there are no more pending orders, the table might become "available"
-                tableToUpdate = visit.tableId;
-            }
-          }
-          return { ...visit, orders: updatedOrders };
-        });
-      });
+            const updatedOrders = visit.orders.map(order => 
+                order.id === updatedOrder.id ? updatedOrder : order
+            );
 
-      // Update the table status if necessary
-      if (tableToUpdate) {
-        setLocalTables(prevTables => {
-          return prevTables.map(table => {
-            if (table.id === tableToUpdate) {
-              return { ...table, status: "available" };
+            if (visit.id === updatedOrder.visitId) {
+                // Check if there are ANY orders that are not 'completed' or 'cancelled'
+                const hasActiveOrders = updatedOrders.some(order => 
+                    order.status !== "completed" && order.status !== "cancelled"
+                );
+                
+                // If there are no more active orders, mark the table to be set to 'available'
+                if (!hasActiveOrders) {
+                    tableToUpdate = visit.tableId;
+                }
             }
-            return table;
-          });
+            return { ...visit, orders: updatedOrders };
         });
-      }
-    };
+    });
+
+    // Update the table status if necessary
+    if (tableToUpdate) {
+        setLocalTables(prevTables => {
+            return prevTables.map(table => {
+                if (table.id === tableToUpdate) {
+                    return { ...table, status: "available" };
+                }
+                return table;
+            });
+        });
+    }
+};
 
     socket.on("order-placed", onOrderPlaced);
     socket.on("order-status-update", onOrderStatusUpdate);

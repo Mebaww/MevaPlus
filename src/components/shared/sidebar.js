@@ -53,12 +53,12 @@ export default function Sidebar({ visible = true }) {
               className={`flex flex-col items-center justify-center gap-1 cursor-pointer px-2 py-3 w-full rounded-2xl transition-all ${
                 isActive
                   ? "bg-primary text-white shadow-md"
-                  : "text-primary hover:bg-primary/30 hover:text-card-foreground"
+                  : "text-popover-foreground hover:bg-primary/30 hover:text-card-foreground"
               }`}
             >
               <Icon
                 className={`${isReactIcon ? "w-6 h-6" : "w-5 h-5"} ${
-                  isActive ? "text-white" : "text-primary"
+                  isActive ? "text-white" : "text-popover-foreground"
                 }`}
               />
               <span className="text-xs font-medium">{label}</span>

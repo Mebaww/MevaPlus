@@ -130,6 +130,7 @@ export default  async function OverviewDashboard({ searchParams }) {
   const growth = calculateGrowth(revenueData, timeRange);
 
   const topDish = topDishes?.[0];
+  console.log(revenueData)
   return (
     <div className="bg-background">
       <main className="flex-1 px-4 md:px-3 lg:px-5">

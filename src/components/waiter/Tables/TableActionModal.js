@@ -204,7 +204,7 @@ export default function TableActionDialog({
             </AlertDialogTitle>
           </AlertDialogHeader>
 
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-foreground">
             Are you sure you want to {confirmAction} order #{selectedOrder?.id} at
             table {tableName}?
           </p>
@@ -214,7 +214,7 @@ export default function TableActionDialog({
             <AlertDialogAction
               onClick={handleConfirm}
               disabled={loading}
-              className={confirmAction === "cancel" ? "bg-red-600 hover:bg-red-700" : ""}
+              className={confirmAction === "cancel" ? "bg-red-600 hover:bg-red-700 dark:bg-red-500 dark:text-white" : "text-white"}
             >
               Yes, {confirmAction === "cancel" ? "Cancel" : "Complete"}
             </AlertDialogAction>

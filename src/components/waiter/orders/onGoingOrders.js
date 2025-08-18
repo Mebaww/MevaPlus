@@ -92,9 +92,9 @@ export default function OngoingOrders({ orders: initialOrders }) {
     try {
       await axios.patch(`/api/order/serve/${orderId}`);
       setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, status: "completed" } : o))
+        prev.map((o) => (o.id === orderId ? { ...o, status: "dine_in" } : o))
       );
-      toast.success(`Order #${orderId} marked as completed`);
+      toast.success(`Order #${orderId} marked as on dine`);
       setDialogOpen(false);
     } catch (err) {
       console.error(err);

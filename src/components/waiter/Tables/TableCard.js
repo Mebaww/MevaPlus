@@ -96,7 +96,7 @@ export default function TableCard({
         {/* Use the new totalActiveOrders count */}
         {totalActiveOrders > 0 && (
           <span
-            className="absolute top-2 left-2 text-xs font-semibold text-secondary-foreground bg-secondary px-2 py-0.5 rounded-full shadow-sm select-none"
+            className="absolute top-2 left-2 text-xs font-semibold text-white bg-primary px-2 py-0.5 rounded-full shadow-sm select-none"
             aria-label={`${totalActiveOrders} orders active`}
           >
             {totalActiveOrders} {totalActiveOrders === 1 ? "order" : "orders"}
