@@ -86,7 +86,7 @@ export default function FoodsTable({ foods, categories }) {
             {foods.map((food) => (
               <TableRow
                 key={food.id}
-                className={`hover:bg-primary ${isSelected(food.id) ? "bg-gray-200" : ""}`}
+                className={`hover:bg-accent hover:cursor-pointer ${isSelected(food.id) ? "bg-gray-200" : ""}`}
               >
                 <TableCell onClick={(e) => e.stopPropagation()}>
                   <input

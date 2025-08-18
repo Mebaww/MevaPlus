@@ -58,7 +58,7 @@ export default function CategorySelector({
           >
             <div className="flex items-center ">
               {searchOpen && (
-                <div className=" rounded-full bg-card  px-2 py-1 overflow-hidden flex items-center">
+                <div className=" rounded-full bg-card px-2 py-1 overflow-hidden flex items-center">
                   <input
                     ref={inputRef}
                     type="text"
@@ -71,25 +71,24 @@ export default function CategorySelector({
               )}
               {searchOpen && searchValue && (
                 <X
-                  onClick={() => onSearchChange("")} // Clear search via parent's setter
+                  onClick={() => onSearchChange("")}
                   className="w-4 h-4 ml-2 cursor-pointer text-muted-foreground hover:text-red-500"
                 />
               )}
             </div>
           </div>
-
           <Button
             variant={"outline"}
             size={"icon"}
             onClick={handleSearchToggle}
-            className="rounded-full shadow-lg cursor-pointer bg-card text-card-foreground  transition"
+            className="rounded-full shadow-lg cursor-pointer bg-card text-card-foreground transition"
           >
             {searchOpen ? <X size={25} /> : <Search size={25} />}
           </Button>
           <Button variant={'outline'} size={'icon'} className={'rounded-full shadow-lg cursor-pointer bg-card text-card-foreground  transition'}>
             <Settings2
               size={31}
-              className="cursor-pointer rounded-full shadow-lg bg-card  transition"
+              className="cursor-pointer rounded-full shadow-lg bg-card transition"
             />
           </Button>
         </div>

@@ -26,7 +26,7 @@ export default function TeamManagementClient({ invitations, employees }) {
         className="mt-8"
       >
         <AccordionItem value="invitations">
-          <AccordionTrigger className="text-xl font-semibold text-foreground">
+          <AccordionTrigger className="text-xl font-semibold text-popover-foreground">
             Invitations
           </AccordionTrigger>
           <AccordionContent>
@@ -39,7 +39,7 @@ export default function TeamManagementClient({ invitations, employees }) {
         </AccordionItem>
 
         <AccordionItem value="employees">
-          <AccordionTrigger className="text-xl font-semibold text-foreground">
+          <AccordionTrigger className="text-xl font-semibold text-popover-foreground">
             Team Members
           </AccordionTrigger>
           <AccordionContent>

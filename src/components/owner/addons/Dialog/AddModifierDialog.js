@@ -109,7 +109,7 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="bg-neutral-100">
+      <DialogContent className="bg-card">
         <DialogHeader>
           <DialogTitle className="text-primary">
             {existingGroup ? "Edit Modifier Group" : "Add Modifier Group"}
@@ -117,7 +117,7 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
         </DialogHeader>
         <div className="space-y-3">
           <Input
-            className="bg-white"
+            className="bg-card"
             placeholder="Group Name"
             value={formData.name}
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -127,10 +127,10 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
             value={formData.selectedDishId}
             onValueChange={(value) => setFormData({ ...formData, selectedDishId: value })}
           >
-            <SelectTrigger className="bg-white">
+            <SelectTrigger className="bg-card">
               <SelectValue placeholder="Attach to dish (optional)" />
             </SelectTrigger>
-            <SelectContent className="bg-white">
+            <SelectContent className="bg-card">
               <SelectItem value="global">Global (All Dishes)</SelectItem>
               {dishes.map((dish) => (
                 <SelectItem key={dish.id} value={dish.id.toString()}>
@@ -142,7 +142,7 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
 
           <div className="flex items-center space-x-2">
             <Checkbox
-              className="bg-white"
+              className="bg-card"
               checked={formData.required}
               onCheckedChange={(checked) => setFormData({ ...formData, required: checked })}
             />
@@ -152,7 +152,7 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
           <div className="flex gap-2">
             <Input
               type="number"
-              className="bg-white"
+              className="bg-card"
               placeholder="Min Select"
               min={0}
               value={formData.minSelect}
@@ -160,7 +160,7 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
             />
             <Input
               type="number"
-              className="bg-white"
+              className="bg-card"
               placeholder="Max Select"
               min={1}
               value={formData.maxSelect}
@@ -173,13 +173,13 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
               <div key={idx} className="flex gap-2">
                 <Input
                   placeholder="Option Name"
-                  className="bg-white"
+                  className="bg-card"
                   value={opt.name}
                   onChange={(e) => updateOption(idx, "name", e.target.value)}
                 />
                 <Input
                   type="number"
-                  className="bg-white"
+                  className="bg-card"
                   placeholder="Price"
                   value={opt.price}
                   onChange={(e) => updateOption(idx, "price", e.target.value)}
@@ -188,7 +188,7 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
             ))}
             <Button
               variant="outline"
-              className="w-full text-primary border-primary hover:bg-primary/10"
+              className="w-full  hover:bg-primary/10"
               onClick={addOption}
             >
               Add Option

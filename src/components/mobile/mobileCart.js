@@ -43,11 +43,11 @@ export default function MobileCart() {
   } = useCartStore();
   const router = useRouter();
   const pathname = usePathname();
-  const isDeliveryMode = pathname === "/waiter/delivery"; 
+  const isDeliveryMode = pathname === "/waiter/delivery";
 
   const { data: session } = useSession();
   const user = session?.user;
-  const businessId = session?.user.businessId
+  const businessId = session?.user.businessId;
   const { socket, isConnected } = useSocket(businessId);
   const cartItems = Object.values(cart);
 
@@ -86,7 +86,6 @@ export default function MobileCart() {
       [itemName]: !prev[itemName],
     }));
   };
-
 
   if (cartItems.length === 0) return null;
 
@@ -189,15 +188,15 @@ export default function MobileCart() {
 
       if (data.success) {
         toast.success("Order placed successfully!");
-         if (isConnected) {
-        socket.emit("order-placed", { order: data.order, room: businessId });
-        console.log("Sent order to cashier", data.order);
-      } else {
-        // If the socket is not connected for some reason, just log it.
-        // We no longer need to force a refresh because the initial state fetch
-        // will get the new data. The page refresh was a workaround.
-        console.warn("Socket not connected, real-time update was skipped.");
-      }
+        if (isConnected) {
+          socket.emit("order-placed", { order: data.order, room: businessId });
+          console.log("Sent order to cashier", data.order);
+        } else {
+          // If the socket is not connected for some reason, just log it.
+          // We no longer need to force a refresh because the initial state fetch
+          // will get the new data. The page refresh was a workaround.
+          console.warn("Socket not connected, real-time update was skipped.");
+        }
         clearCart();
         clearSelectedTable(); // Ensure this is called if it's part of your desired flow
         router.push("/waiter"); // Assuming /waiter is the redirect target
@@ -211,13 +210,12 @@ export default function MobileCart() {
     }
   };
 
-
   return (
     <>
       {!isExpanded && (
         <Button
           onClick={() => setIsExpanded(true)}
-          className="fixed bottom-20 right-4 z-[1500] bg-primary text-foreground px-5 py-3 rounded-full shadow-xl flex items-center gap-2"
+          className="fixed bottom-20 right-4 z-[1500] bg-primary text-white px-5 py-3 rounded-full shadow-xl flex items-center gap-2"
           aria-label="Open cart"
         >
           <ShoppingCart className="w-5 h-5" />
@@ -231,25 +229,26 @@ export default function MobileCart() {
         <div className="fixed inset-0 bg-background z-[9999] flex flex-col rounded-t-3xl shadow-2xl">
           {/* Header */}
           <div className="flex justify-between items-center px-4 py-3 border-b shadow-sm">
-            <h2 className="text-lg font-bold text-primary">Current Order</h2>
+            <h2 className="text-lg font-bold text-foreground">Current Order</h2>
             <Button
+            variant={'outline'}
               onClick={() => setIsExpanded(false)}
               aria-label="Close cart"
             >
-              <X className="w-6 h-6 text-card-foreground" />
+              <X className="w-6 h-6 text-popover-foreground" />
             </Button>
           </div>
- {noteTargetItem && (
-        <Modal
-          title={`Note for ${noteTargetItem.name}`}
-          initialNote={noteTargetItem.note || ""}
-          onClose={() => setNoteTargetItem(null)}
-          onSave={(note) => {
-            updateNote(noteTargetItem.name, note);
-            setNoteTargetItem(null);
-          }}
-        />
-      )}
+          {noteTargetItem && (
+            <Modal
+              title={`Note for ${noteTargetItem.name}`}
+              initialNote={noteTargetItem.note || ""}
+              onClose={() => setNoteTargetItem(null)}
+              onSave={(note) => {
+                updateNote(noteTargetItem.name, note);
+                setNoteTargetItem(null);
+              }}
+            />
+          )}
           {/* Cart Items */}
           <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
             {cartItems.map((item) => {
@@ -285,20 +284,22 @@ export default function MobileCart() {
                   {/* Item Header */}
                   <div className="flex justify-between items-center">
                     <div>
-                      <p className="font-medium text-muted-foreground">{item.name}</p>
+                      <p className="font-medium text-card-foreground">
+                        {item.name}
+                      </p>
                       <p className="text-xs text-muted-foreground">
                         Base: {item.price.toFixed(2)} Br × {item.quantity} ={" "}
                         {basePriceTotal.toFixed(2)} Br
                       </p>
 
                       {(addOnsTotal > 0 || modifiersTotal > 0) && (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs text-secondary">
                           Extras: +{(addOnsTotal + modifiersTotal).toFixed(2)}{" "}
                           Br
                         </p>
                       )}
 
-                      <p className="font-semibold text-primary">
+                      <p className="font-semibold text-popover-foreground">
                         Total: {totalPrice.toFixed(2)} Br
                       </p>
 
@@ -311,7 +312,7 @@ export default function MobileCart() {
 
                     <div className="flex items-center gap-2">
                       <Button
-                      variant={'outline'}
+                        variant={"outline"}
                         onClick={() => removeFromCart(item.name)}
                         className="p-1  rounded-full"
                         aria-label={`Decrease quantity of ${item.name}`}
@@ -322,7 +323,7 @@ export default function MobileCart() {
                         {item.quantity}
                       </span>
                       <Button
-                      variant={'outline'}
+                        variant={"outline"}
                         onClick={() => addToCart(item)}
                         className="p-1  text-card-foreground rounded-full"
                         aria-label={`Increase quantity of ${item.name}`}
@@ -330,7 +331,7 @@ export default function MobileCart() {
                         <Plus className="w-4 h-4" />
                       </Button>
                       <Button
-                      variant={'destructive'}
+                        variant={"destructive"}
                         onClick={() => DeleteFromCartCompletely(item.name)}
                         className=" ml-2"
                         aria-label={`Remove all ${item.name}`}
@@ -341,8 +342,9 @@ export default function MobileCart() {
                   </div>
 
                   {/* Actions */}
-                  <div className="flex justify-between text-xs text-primary font-medium">
+                  <div className="flex justify-between text-xs  font-medium">
                     <Button
+                    variant={'outline'}
                       onClick={() => setNoteTargetItem(item)}
                       className="flex items-center gap-1"
                     >
@@ -352,6 +354,7 @@ export default function MobileCart() {
 
                     {(item.directAddOns?.length ?? 0) > 0 && (
                       <Button
+                      variant={'outline'}
                         onClick={() => toggleAddOnVisibility(item.name)}
                         className="flex items-center gap-1"
                         aria-expanded={showAddOns}
@@ -368,6 +371,7 @@ export default function MobileCart() {
 
                     {(item.modifierGroups?.length ?? 0) > 0 && (
                       <Button
+                      variant={'outline'}
                         onClick={() => toggleModifierVisibility(item.name)}
                         className="flex items-center gap-1"
                         aria-expanded={showModifiers}
@@ -452,8 +456,8 @@ export default function MobileCart() {
             <Button
               className={`w-full py-3 rounded-xl font-semibold text-sm transition ${
                 selectedTable
-                  ? "bg-green-600 hover:bg-green-700 text-foreground"
-                  : "bg-primary hover:bg-primary/90 text-foreground"
+                  ? "bg-green-600 hover:bg-green-700 text-white"
+                  : "bg-primary hover:bg-primary/90 text-white"
               }`}
               onClick={handlePlaceOrder}
               disabled={false}
@@ -467,7 +471,6 @@ export default function MobileCart() {
           </div>
         </div>
       )}
-     
     </>
   );
 }

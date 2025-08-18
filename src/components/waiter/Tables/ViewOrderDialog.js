@@ -20,7 +20,7 @@ export default function ViewOrderDialog({ order, onClose, tableName }) {
 
   return (
     <Dialog open={true} onOpenChange={onClose}>
-      <DialogContent className="max-w-lg space-y-2 mx-auto">
+      <DialogContent className="max-w-lg  max-h-[90vh] overflow-y-auto mx-auto">
         <DialogHeader>
           <DialogTitle className="text-primary-700 font-bold text-lg">
             Order #{order.id} - Table {tableName}
@@ -67,7 +67,7 @@ export default function ViewOrderDialog({ order, onClose, tableName }) {
           <h3 className="text-primary-700 font-semibold border-b  pb-1">
             Items
           </h3>
-          <ul className="list-disc pl-6 space-y-4 text-muted-foreground text-sm max-h-80 overflow-y-auto">
+          <ul className="list-disc pl-6 space-y-4 text-muted-foreground text-sm max-h-80 ">
             {order.items.map((item) => (
               <li
                 key={item.id}

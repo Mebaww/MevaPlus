@@ -27,13 +27,13 @@ export function ModifierGroupCard({ group, onDeleted, onUpdated, dishes }) {
   return (
     <Card className="shadow-md hover:shadow-lg transition-shadow bg-card">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="text-base text-foreground">{group?.dish?.name}</CardTitle>
+        <CardTitle className="text-base text-popover-foreground">{group?.dish?.name}</CardTitle>
         <Button
           variant="destructive"
           size="icon"
           onClick={handleDelete}
           disabled={loading}
-          className="text-white"
+          className=""
         >
           <Trash2 />
         </Button>

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "react-hot-toast";
 import axios from "axios";
 import { useRouter } from "next/navigation";
+import { Input } from "@/components/ui/input";
 
 export default function CreateTableDialog({ onCreated }) {
   const [name, setName] = useState("");
@@ -52,19 +53,19 @@ export default function CreateTableDialog({ onCreated }) {
         <DialogHeader>
           <DialogTitle>Create Table</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-2 flex flex-col gap-2">
-          <input
+        <form onSubmit={handleSubmit} className="space-y-2 flex flex-col gap-2 bg-card">
+          <Input
             required
             type="text"
-            className="bg-card p-1.5 rounded-lg"
+            className=" p-1.5 rounded-lg"
             placeholder="Table Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          <input
+          <Input
             required
             type="number"
-            className="bg-card p-1.5 rounded-lg"
+            className=" p-1.5 rounded-lg"
             placeholder="Seats"
             value={seats}
             onChange={(e) => setSeats(e.target.value)}
@@ -80,7 +81,7 @@ export default function CreateTableDialog({ onCreated }) {
           <DialogClose asChild>
             
           </DialogClose>
-          <Button type="submit" disabled={loading}>
+          <Button type="submit" disabled={loading} className={'text-white'}>
             {loading ? "Creating..." : "Create"}
           </Button>
         </form>

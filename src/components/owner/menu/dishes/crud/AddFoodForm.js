@@ -156,8 +156,8 @@ export default function AddFoodForm({ onClose, categories }) {
       />
 
       {/* Submit */}
-      <div className="flex justify-end">
-        <Button type="submit">Add Food</Button>
+      <div className="flex justify-end ">
+        <Button type="submit" className={'text-white'}>Add Food</Button>
       </div>
     </form>
   )
