@@ -129,7 +129,7 @@ export default function OngoingOrders({ orders: initialOrders }) {
                   </div>
                 </div>
                 <div className="space-y-1">
-                  <div className="flex items-center text-muted-foreground font-semibold text-base">
+                  <div className="flex items-center text-foreground font-semibold text-base">
                     {order.type === "dine_in" ? (
                       <div className="flex items-center">
                         <UtensilsCrossed className="w-4 h-4 mr-1 text-primary" />

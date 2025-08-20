@@ -174,10 +174,12 @@ const TopBar = () => {
             <div className="absolute top-full right-0 mt-2 w-60 bg-background rounded-lg shadow-xl py-2 animate-fade-in z-30">
               <div className="flex items-center gap-3 px-4 py-2 border-b border-gray-100 mb-1">
                 {user.image ? (
-                  <img
+                  <Image
                     src={user.image}
                     alt="User Avatar"
-                    className="w-10 h-10 rounded-full object-cover border-2 border-white shadow"
+                    width={40}
+                    height={40}
+                    className="rounded-full object-cover border-2 border-white shadow"
                   />
                 ) : (
                   <div className="w-10 h-10 rounded-full bg-card flex items-center justify-center text-primary font-bold text-lg border-2 border-primary shadow">
@@ -193,11 +195,11 @@ const TopBar = () => {
                   </p>
                 </div>
               </div>
-              <button className="flex items-center w-full px-4 py-2 text-muted-foreground hover:text-popover-foreground hover:cursor-pointer hover:underline transition rounded-md text-sm">
+              <button className="flex items-center w-full px-4 py-2 text-foreground hover:text-popover-foreground hover:cursor-pointer hover:underline transition rounded-md text-sm">
                 <UserPen className="w-4 h-4 mr-2" /> Profile
               </button>
               <button
-                className="flex items-center w-full px-4 py-2 text-muted-foreground hover:text-popover-foreground hover:cursor-pointer hover:underline transition rounded-md text-sm"
+                className="flex items-center w-full px-4 py-2 text-foreground hover:text-popover-foreground hover:cursor-pointer hover:underline transition rounded-md text-sm"
                 onClick={() => {
                   signOut({ redirect: false }).then(() =>
                     router.push("/login")

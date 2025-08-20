@@ -27,7 +27,13 @@ function calculateGrowth(data, timeRange) {
   if (previousPeriodTotal === 0) {
     return lastPeriodTotal === 0 ? 0 : null;
   }
+
+  console.log("Previous period total:", previousPeriodTotal);
+console.log("Last period total:", lastPeriodTotal);
+console.log("Growth:", ((lastPeriodTotal - previousPeriodTotal) / previousPeriodTotal) * 100);
+
   return ((lastPeriodTotal - previousPeriodTotal) / previousPeriodTotal) * 100;
+
 }
 
 // Helper function to group daily data into weeks
@@ -85,8 +91,6 @@ function groupDataByMonth(data) {
 
   return sorted;
 }
-
-
 export default  async function OverviewDashboard({ searchParams }) {
   const session = await getServerSession(authOptions);
   const businessId = session?.user?.businessId;
@@ -136,6 +140,7 @@ export default  async function OverviewDashboard({ searchParams }) {
   
   const totalRevenue = chartData.reduce((sum, entry) => sum + entry.total, 0);
   const growth = calculateGrowth(revenueData, timeRange);
+console.log(revenueData)
 
   const topDish = topDishes?.[0];
   const isGrowthAvailable = growth !== null && growth !== undefined;
@@ -147,7 +152,7 @@ export default  async function OverviewDashboard({ searchParams }) {
     ? "∞"
     : `${growth > 0 ? "+" : ""}${growth.toFixed(1)}%`;
   const growthColorClass = !isGrowthAvailable
-    ? "text-muted-foreground"
+    ? "text-foreground"
     : isPositive
     ? "text-emerald-600 dark:text-emerald-400"
     : isNegative
@@ -182,7 +187,7 @@ export default  async function OverviewDashboard({ searchParams }) {
 
           <Card className="bg-card shadow-sm">
             <CardHeader className="flex items-center justify-between pb-2">
-              <CardTitle className="text-sm font-semibold text-card-foreground">
+              <CardTitle className="text-sm font-semibold ">
                 Revenue Growth
               </CardTitle>
               {isPositive && (
@@ -218,7 +223,7 @@ export default  async function OverviewDashboard({ searchParams }) {
               <Clock className="h-5 w-5 text-card-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-xl font-medium text-card-foreground">
+              <div className="text-xl font-medium text-foreground">
                 {peakOrderingHour}
               </div>
               <p className="text-xs text-muted-foreground">

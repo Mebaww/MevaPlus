@@ -1,19 +1,24 @@
 "use client";
 
 import axios from "axios";
-import React, { useEffect } from "react";
+import React, { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { registrationSchema } from "@/lib/schema/auth";
-import toast from "react-hot-toast";
 import { ModeToggle } from "@/components/mode-toggle";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { useRouter } from "next/navigation";
 
 const RegisterForm = () => {
+  const [serverError, setServerError] = useState("");
+  const [isSubmitting, setSubmitting] = useState(false);
+const router = useRouter()
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm({
     resolver: zodResolver(registrationSchema),
     mode: "onSubmit",
@@ -29,189 +34,238 @@ const RegisterForm = () => {
     },
   });
 
-  useEffect(() => {
-    if (Object.keys(errors).length > 0) {
-      Object.values(errors).forEach((error) => {
-        if (error?.message) {
-          toast.error(error.message);
-        }
-      });
-    }
-  }, [errors]);
-
   const onSubmit = async (data) => {
+    setServerError("");
+    setSubmitting(true);
+
     try {
       const { confirmPassword, ...dataToSend } = data;
 
       const res = await axios.post("/api/register", dataToSend);
 
       if (res.data?.message) {
-        toast.success(res.data.message);
-      } else {
-        toast.success("Registration successful!");
-      }
+        // Registration success, auto login
+        const signInResult = await signIn("credentials", {
+          email: data.email,
+          password: data.password,
+          redirect: false,
+        });
 
-      const signInResult = await signIn("credentials", {
-        email: data.email,
-        password: data.password,
-        callbackUrl: "/login",
-      });
-
-      if (signInResult?.error) {
-        toast.error("Login failed after registration. Please try logging in manually.");
+        if (signInResult?.error) {
+          setServerError(
+            "Login failed after registration. Please try logging in manually."
+          );
+        } else {
+          router.push("/")
+        }
       }
     } catch (error) {
-      let errorMessage = "Something went wrong during registration.";
-
       if (error.response) {
         const { data } = error.response;
-        if (typeof data === "object") {
-          if (data.message === "Validation failed" && data.errors) {
-            Object.values(data.errors).forEach((fieldErrors) => {
-              if (Array.isArray(fieldErrors)) {
-                fieldErrors.forEach((msg) => toast.error(msg));
-              }
-            });
-            return;
-          } else if (data.message) {
-            errorMessage = data.message;
-          }
-        } else if (typeof data === "string") {
-          errorMessage = data;
-        } else if (error.message) {
-          errorMessage = error.message;
+        if (data?.message === "Validation failed" && data.errors) {
+    
+          Object.values(data.errors).forEach((fieldErrors) => {
+            console.error(fieldErrors);
+          });
+          setServerError("Please check the highlighted fields.");
+        } else if (data?.message) {
+          setServerError(data.message);
+        } else {
+          setServerError("Something went wrong during registration.");
         }
       } else if (error.request) {
-        errorMessage = "No response from server. Please check your network connection.";
+        setServerError("No response from server. Please check your network.");
       } else {
-        errorMessage = error.message;
+        setServerError(error.message || "Registration failed.");
       }
-
-      toast.error(errorMessage);
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4">
-      <div className="bg-card max-h-4/5 rounded-2xl shadow-sm py-4 px-6 space-y-2 my-5">
+    <div className=" bg-background flex items-center justify-center px-4">
+      <div className="bg-card rounded-2xl shadow-sm py-4 px-6 space-y-4 my-5 w-full max-w-md">
         <ModeToggle />
         <div className="text-center">
-          <h2 className="text-2xl font-bold text-primary">Create Your Account</h2>
+          <h2 className="text-2xl font-bold text-popover-foreground">
+            Create Your Account
+          </h2>
           <p className="text-muted-foreground">Please fill in the details below</p>
+          {serverError && (
+            <p className="text-red-500 mt-2 text-sm">{serverError}</p>
+          )}
         </div>
 
         <form
-          className="grid grid-cols-1 md:grid-cols-2 gap-6"
+          className="grid grid-cols-1 md:grid-cols-2 gap-6 overflow-y-auto"
           onSubmit={handleSubmit(onSubmit)}
         >
-          {/* NAME */}
+          {/* Full Name */}
           <div className="flex flex-col">
-            <label className="text-sm font-medium text-muted-foreground mb-1">Full Name</label>
-            <input
+            <label className="text-sm font-medium text-muted-foreground mb-1">
+              Full Name
+            </label>
+            <Input
               {...register("name")}
-              className="px-4 py-1.5 border  rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary"
+              className={`px-4 py-1.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
+                errors.name ? "border-red-500" : "border"
+              }`}
               placeholder="John Doe"
             />
+            {errors.name && (
+              <p className="text-red-500 text-sm mt-1">{errors.name.message}</p>
+            )}
           </div>
 
-          {/* EMAIL */}
+          {/* Email */}
           <div className="flex flex-col">
-            <label className="text-sm font-medium text-muted-foreground mb-1">Email Address</label>
-            <input
+            <label className="text-sm font-medium text-muted-foreground mb-1">
+              Email Address
+            </label>
+            <Input
               {...register("email")}
               type="email"
-              className="px-4 py-1.5 border  rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary"
+              className={`px-4 py-1.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
+                errors.email ? "border-red-500" : "border"
+              }`}
               placeholder="john@example.com"
             />
+            {errors.email && (
+              <p className="text-red-500 text-sm mt-1">{errors.email.message}</p>
+            )}
           </div>
 
-          {/* PASSWORD */}
+          {/* Password */}
           <div className="flex flex-col">
-            <label className="text-sm font-medium text-muted-foreground mb-1">Password</label>
-            <input
+            <label className="text-sm font-medium text-muted-foreground mb-1">
+              Password
+            </label>
+            <Input
               {...register("password")}
               type="password"
-              className="px-4 py-1 border  rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary"
+              className={`px-4 py-1 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
+                errors.password ? "border-red-500" : "border"
+              }`}
               placeholder="••••••••"
             />
+            {errors.password && (
+              <p className="text-red-500 text-sm mt-1">{errors.password.message}</p>
+            )}
           </div>
 
-          {/* CONFIRM PASSWORD */}
+          {/* Confirm Password */}
           <div className="flex flex-col">
-            <label className="text-sm font-medium text-muted-foreground mb-1">Confirm Password</label>
-            <input
+            <label className="text-sm font-medium text-muted-foreground mb-1">
+              Confirm Password
+            </label>
+            <Input
               {...register("confirmPassword")}
               type="password"
-              className="px-4 py-1 border  rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary"
+              className={`px-4 py-1 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
+                errors.confirmPassword ? "border-red-500" : "border"
+              }`}
               placeholder="••••••••"
             />
+            {errors.confirmPassword && (
+              <p className="text-red-500 text-sm mt-1">
+                {errors.confirmPassword.message}
+              </p>
+            )}
           </div>
 
-          {/* PHONE */}
+          {/* Phone */}
           <div className="flex flex-col">
-            <label className="text-sm font-medium text-muted-foreground mb-1">Phone Number</label>
-            <input
+            <label className="text-sm font-medium text-muted-foreground mb-1">
+              Phone Number
+            </label>
+            <Input
               {...register("phone")}
               type="tel"
-              className="px-4 py-1 border  rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary"
+              className={`px-4 py-1 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
+                errors.phone ? "border-red-500" : "border"
+              }`}
               placeholder="+251912345678"
             />
+            {errors.phone && (
+              <p className="text-red-500 text-sm mt-1">{errors.phone.message}</p>
+            )}
           </div>
 
-          {/* BUSINESS NAME */}
+          {/* Business Name */}
           <div className="flex flex-col">
-            <label className="text-sm font-medium text-muted-foreground mb-1">Business Name</label>
-            <input
+            <label className="text-sm font-medium text-muted-foreground mb-1">
+              Business Name
+            </label>
+            <Input
               {...register("business_name")}
-              type="text"
-              className="px-4 py-1 border  rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary"
+              className={`px-4 py-1 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
+                errors.business_name ? "border-red-500" : "border"
+              }`}
               placeholder="MevaPlus Ltd."
             />
+            {errors.business_name && (
+              <p className="text-red-500 text-sm mt-1">
+                {errors.business_name.message}
+              </p>
+            )}
           </div>
 
-          {/* PHONE 1 */}
+          {/* Phone 1 */}
           <div className="flex flex-col">
-            <label className="text-sm font-medium text-muted-foreground mb-1">Business Phone 1</label>
-            <input
+            <label className="text-sm font-medium text-muted-foreground mb-1">
+              Business Phone 1
+            </label>
+            <Input
               {...register("phone1")}
               type="tel"
-              className="px-4 py-1 border  rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary"
+              className={`px-4 py-1 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
+                errors.phone1 ? "border-red-500" : "border"
+              }`}
               placeholder="09xxxxxxx"
             />
+            {errors.phone1 && (
+              <p className="text-red-500 text-sm mt-1">{errors.phone1.message}</p>
+            )}
           </div>
 
-          {/* PHONE 2 */}
+          {/* Phone 2 */}
           <div className="flex flex-col">
-            <label className="text-sm font-medium text-muted-foreground mb-1">Business Phone 2</label>
-            <input
+            <label className="text-sm font-medium text-muted-foreground mb-1">
+              Business Phone 2
+            </label>
+            <Input
               {...register("phone2")}
               type="tel"
-              className="px-4 py-1 border  rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary"
+              className={`px-4 py-1 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
+                errors.phone2 ? "border-red-500" : "border"
+              }`}
               placeholder="09xxxxxxx"
             />
+            {errors.phone2 && (
+              <p className="text-red-500 text-sm mt-1">{errors.phone2.message}</p>
+            )}
           </div>
 
-          {/* SUBMIT BUTTON */}
-          <button
+          {/* Submit Button */}
+          <Button
+            variant="secondary"
             type="submit"
-            className="w-full col-span-1 md:col-span-2 cursor-pointer bg-secondary text-primary font-semibold py-3 rounded-lg hover:bg-yellow-400 transition mt-4"
+            className="w-full col-span-1 md:col-span-2 font-semibold py-3 rounded-lg transition mt-4"
             disabled={isSubmitting}
           >
             {isSubmitting ? "Loading ..." : "Register"}
-          </button>
+          </Button>
         </form>
 
-        <p className="text-sm text-center text-muted-foreground cursor-pointer">
+        <p className="text-sm text-center text-muted-foreground mt-2 cursor-pointer">
           Already have an account?{" "}
           <a href="/login" className="text-secondary font-medium">
             Login
           </a>
         </p>
-   
       </div>
-         
     </div>
-    
   );
 };
 

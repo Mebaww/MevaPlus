@@ -9,6 +9,9 @@ import { loginSchema } from "@/lib/schema/auth";
 import toast from "react-hot-toast";
 import { ModeToggle } from "@/components/mode-toggle";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Loader2Icon, LogInIcon } from "lucide-react";
+import Link from "next/link";
 
 const LoginForm = () => {
   const router = useRouter();
@@ -40,10 +43,11 @@ const LoginForm = () => {
 
       toast.success("Login successful!");
       router.push("/");
-
     } catch (err) {
       console.error(err);
-      toast.error(typeof err === "string" ? err : err?.message || "Login failed.");
+      toast.error(
+        typeof err === "string" ? err : err?.message || "Login failed."
+      );
     } finally {
       setLoading(false);
     }
@@ -51,14 +55,16 @@ const LoginForm = () => {
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center px-4">
-      <div className="bg-card border rounded-2xl shadow-2xl w-full max-w-md p-8 space-y-2">
-         <div className="bottom-0">
-            <ModeToggle />
-      </div>
-        <h2 className="text-3xl font-bold text-primary  text-center">
+      <div className="bg-card border rounded-2xl shadow-2xl w-full max-w-md px-8 py-5 ">
+        <div className="bottom-0">
+          <ModeToggle />
+        </div>
+        <h2 className="text-3xl font-bold text-popover-foreground  text-center">
           Welcome Back
         </h2>
-        <p className="text-muted-foreground text-center">Login to your account</p>
+        <p className="text-muted-foreground text-center">
+          Login to your account
+        </p>
         <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
           <div>
             <label
@@ -67,7 +73,7 @@ const LoginForm = () => {
             >
               Email
             </label>
-            <input
+            <Input
               id="email"
               type="email"
               autoComplete="email"
@@ -78,7 +84,9 @@ const LoginForm = () => {
               placeholder="you@example.com"
             />
             {errors.email && (
-              <p className="text-red-500 text-sm mt-1">{errors.email.message}</p>
+              <p className="text-red-500 text-sm mt-1">
+                {errors.email.message}
+              </p>
             )}
           </div>
 
@@ -89,7 +97,7 @@ const LoginForm = () => {
             >
               Password
             </label>
-            <input
+            <Input
               id="password"
               type="password"
               autoComplete="current-password"
@@ -100,28 +108,38 @@ const LoginForm = () => {
               placeholder="••••••••"
             />
             {errors.password && (
-              <p className="text-red-500 text-sm mt-1">{errors.password.message}</p>
+              <p className="text-red-500 text-sm mt-1">
+                {errors.password.message}
+              </p>
             )}
           </div>
 
           <Button
-          variant={''}
+            variant={'secondary'}
             type="submit"
             disabled={isLoading}
-            className="w-full bg-secondary text-primary font-semibold py-2 rounded-lg hover:bg-yellow-400 transition"
+            className="w-full   font-semibold py-2 rounded-lg  transition"
           >
-            {isLoading ? "Loading..." : "Login"}
+            {isLoading ? (
+              <div className="flex items-center gap-2">
+                <Loader2Icon className="animate-spin" />
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 w-full justify-center">
+                {" "}
+                login <LogInIcon />{" "}
+              </div>
+            )}
           </Button>
         </form>
 
-        <p className="text-sm text-center text-muted-foreground">
+        <p className="text-sm text-center mt-4 text-muted-foreground">
           {"Don't have an account? "}
-          <a href="/register" className="text-secondary font-medium">
+          <Link href="/register" className="text-secondary font-medium cursor-pointer">
             Sign up
-          </a>
+          </Link>
         </p>
       </div>
-     
     </div>
   );
 };
