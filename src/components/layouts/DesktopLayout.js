@@ -24,8 +24,8 @@ export default function DesktopLayout({ children }) {
         <div className="flex flex-1 overflow-hidden">
           {/* Main Page Content */}
           <div
-            className={`overflow-y-auto scrollbar-hide mx-4 ${
-              hasItems ? "w-4/5" : "w-full"
+            className={`overflow-y-auto scrollbar-hide mx-2 ${
+              hasItems ? "w-11/12" : "w-full"
             }`}
           >
             {children}

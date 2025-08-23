@@ -57,7 +57,7 @@ export function ChartBarMixed({ chartData, timeRange }) {
               {data.map((entry, index) => (
                 <Cell
                   key={`cell-${index}`}
-                  fill="var(--color-primary)" 
+                  fill="var(--chart-1)" 
                 />
               ))}
             </Bar>

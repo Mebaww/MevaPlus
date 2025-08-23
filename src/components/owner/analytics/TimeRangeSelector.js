@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 const timeRanges = [
   { label: "Week", value: "7d" },
   { label: "Month", value: "30d" },
+  {label: "lastMonth", value: "lastMonth"},
   { label: "3 Months", value: "90d" },
   { label: "6 Months", value: "180d" },
   { label: "Year", value: "365d" },

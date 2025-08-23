@@ -21,7 +21,7 @@ export const description = "A stacked bar chart with a legend"
 const chartConfig = {
   dineIn: {
     label: "Dine-In",
-    color: "var(--color-primary)",
+    color: "var(--chart-1)",
   },
   delivery: {
     label: "Delivery",
@@ -50,7 +50,7 @@ export function ChartTooltipAdvanced({ chartData, timeRange }) {
               dataKey="dineIn"
               stackId="a"
               barSize={40}
-              fill="var(--color-primary)"
+              fill="var(--chart-1)"
               radius={[0, 0, 4, 4]}
             />
             <Bar

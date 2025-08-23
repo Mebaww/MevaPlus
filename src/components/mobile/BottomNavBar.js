@@ -62,7 +62,7 @@ useEffect(() => {
             </div>
             <span
               className={`text-[11px] font-medium ${
-                isActive ? "text-primary" : "text-muted-foreground"
+                isActive ? "text-foreground" : "text-muted-foreground"
               }`}
             >
               {label}

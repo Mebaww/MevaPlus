@@ -15,9 +15,7 @@ export default function Menu({ categories, allDishes }) {
       dishes = dishes.filter((dish) => dish.category?.name === activeCategory);
     }
 
-    // Apply search filter ONLY if search value is not empty
     if (search.trim()) {
-      // Use .trim() to handle whitespace-only searches
       const searchLower = search.toLowerCase();
       dishes = dishes.filter((dish) =>
         dish.name.toLowerCase().includes(searchLower)
@@ -28,7 +26,7 @@ export default function Menu({ categories, allDishes }) {
   }, [activeCategory, search, allDishes]);
 
   return (
-    <div className="px-2 pb-[80px] ">
+    <div className="px-2 pb-[80px]">
       <CategorySelector
         categories={categories}
         active={activeCategory}
@@ -36,22 +34,23 @@ export default function Menu({ categories, allDishes }) {
         searchValue={search}
         onSearchChange={setSearch}
       />
-
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mt-4">
-        {filteredDishes.map((item) => (
-          <MenuCard
-            key={item.id}
-            dishId={item.id}
-            name={item.name}
-            isFasting={item.isFasting}
-            description={item.description}
-            image={item.image}
-            price={item.price}
-            modifierGroups={item.ModifierGroup}
-            directAddOns={item.directAddOns}
-            category={item.category?.name ?? "Uncategorized"}
-          />
-        ))}
+      <div className="max-w-7xl mx-auto">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4 mt-4">
+          {filteredDishes.map((item) => (
+            <MenuCard
+              key={item.id}
+              dishId={item.id}
+              name={item.name}
+              isFasting={item.isFasting}
+              description={item.description}
+              image={item.image}
+              price={item.price}
+              modifierGroups={item.ModifierGroup}
+              directAddOns={item.directAddOns}
+              category={item.category?.name ?? "Uncategorized"}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );

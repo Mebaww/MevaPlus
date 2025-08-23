@@ -23,7 +23,7 @@ export default function Sidebar({ visible = true }) {
   if (!visible) return null;
 
   return (
-    <div className="bg-card h-screen shadow-md  rounded-r-xl flex flex-col justify-between px-3 py-8 w-22">
+    <div className="bg-card h-screen shadow-md  rounded-r-xl flex flex-col justify-between px-3 py-8 max-w-1/6">
       <nav className="flex flex-col gap-6 items-center">
         {navItems.map(({ label, icon: Icon, path, isReactIcon }) => {
           let isActive = false;

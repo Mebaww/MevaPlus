@@ -107,7 +107,7 @@ export default function CategorySelector({
                 ${
                   isActive
                     ? "bg-primary text-white"
-                    : "bg-card text-card-foreground  hover:bg-primary/10 hover:text-primary"
+                    : "bg-card text-card-foreground  hover:bg-primary/25 hover:text-foreground cursor-pointer"
                 }
               `}
             >

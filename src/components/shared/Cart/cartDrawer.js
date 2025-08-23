@@ -30,6 +30,8 @@ const CartDrawer = () => {
   const pathname = usePathname();
   const isDelivery = pathname === "/waiter/delivery";
   const { socket, isConnected } = useSocket(businessId);
+  const [loading, setIsLoading] = useState(false);
+
   // Calculate total price including modifiers and add-ons
   const total = items.reduce((sum, item) => {
     const basePrice = item.price * item.quantity;
@@ -58,7 +60,7 @@ const CartDrawer = () => {
   // Local state for note modal and expanded items toggle
   const [noteModalItem, setNoteModalItem] = useState(null);
   const [expandedItems, setExpandedItems] = useState({});
-  const [loading, setIsLoading] = useState()
+
   if (items.length === 0) return null;
 
   const toggleExpand = (itemName) => {
@@ -144,60 +146,60 @@ const CartDrawer = () => {
       items: orderItems,
     };
 
-   try {
-    
-    const { data } = await axios.post("/api/order/create", orderPayload);
+    try {
+      setIsLoading(true);
+      const { data } = await axios.post("/api/order/create", orderPayload);
 
-    if (data.success) {
-      toast.success("Order placed successfully!");
-      
-     
-      if (isConnected) {
-        socket.emit("order-placed", { order: data.order, room: businessId });
-        console.log("Sent order to cashier", data.order);
+      if (data.success) {
+        toast.success("Order placed successfully!");
+        if (isConnected) {
+          socket.emit("order-placed", { order: data.order, room: businessId });
+        } else {
+          console.warn("Socket not connected, real-time update was skipped.");
+        }
+        clearCart();
+        router.push("/waiter");
       } else {
-
-        console.warn("Socket not connected, real-time update was skipped.");
+        toast.error(data.error || "Failed to place order.");
+        console.error("API error:", data.error);
       }
-      clearCart();
-      router.push("/waiter");
-    } else {
-      toast.error(data.error || "Failed to place order.");
-      console.error("API error:", data.error);
+    } catch (error) {
+      toast.error("An error occurred while placing the order.");
+      console.error("Axios error:", error);
+    } finally {
+      setIsLoading(false);
     }
-  } catch (error) {
-    toast.error("An error occurred while placing the order.");
-    console.error("Axios error:", error);
-  } finally {
-    setIsLoading(false);
-  }
-};
+  };
   return (
     <>
-      <aside className="md:w-[240px] md:h-[calc(100vh-1rem)] lg:h-screen lg:w-[280px] max-h-[90vhs] bg-card border-l fixed top-0 right-0 z-50 flex flex-col rounded-l-3xl overflow-hidden">
+      <aside className="md:w-[220px] md:h-[calc(100vh-1rem)] lg:h-screen lg:w-[280px] max-h-[90vhs] bg-card border-l fixed top-0 right-0 z-50 flex flex-col rounded-l-3xl overflow-hidden">
         {/* Header */}
         <div className="px-5 py-4 border-b bg-card">
-          <h2 className="text-lg font-semibold text-card-foreground">Current Order</h2>
+          <h2 className="text-lg font-semibold text-card-foreground">
+            Current Order
+          </h2>
         </div>
 
         {/* Order Items List */}
         <div className="flex-1 overflow-y-auto px-2 py-3 space-y-3 bg-background">
           {items.map((item, idx) => {
             const basePrice = item.price * item.quantity;
+            const selectedAddons = (item.directAddOns || []).filter(
+              (a) => a.quantity > 0
+            );
 
-            const addOnsTotal = (item.directAddOns || []).reduce(
-              (acc, addon) => acc + addon.price * (addon.quantity || 0),
+            const selectedModifiers = (item.modifierGroups || []).flatMap(
+              (group) =>
+                (group.selectedOptions || []).filter((opt) => opt.quantity > 0)
+            );
+
+            const addOnsTotal = selectedAddons.reduce(
+              (acc, addon) => acc + addon.price * addon.quantity,
               0
             );
 
-            const modifiersTotal = (item.modifierGroups || []).reduce(
-              (groupSum, group) => {
-                const optionsTotal = (group.selectedOptions || []).reduce(
-                  (optSum, opt) => optSum + opt.price * (opt.quantity || 0),
-                  0
-                );
-                return groupSum + optionsTotal;
-              },
+            const modifiersTotal = selectedModifiers.reduce(
+              (acc, opt) => acc + opt.price * opt.quantity,
               0
             );
 
@@ -209,14 +211,116 @@ const CartDrawer = () => {
                 className="bg-card border p-3 rounded-xl shadow-md space-y-2 relative"
               >
                 <div className="flex justify-between items-start gap-4">
-                  {/* Left Column: Dish name, quantity and modifiers */}
+                  {/* Left Column: Dish name, quantity */}
                   <div className="flex-1">
-                    <p className="font-medium text-card-foreground">{item.name}</p>
+                    <p className="font-medium text-card-foreground">
+                      {item.name}
+                    </p>
                     <p className="text-xs text-muted-foreground">
                       {item.quantity} × {item.price.toFixed(2)} Birr
                     </p>
 
-                    {/* Modifier Groups */}
+                    {/* Note */}
+                    {item.note && (
+                      <p className="text-[11px] text-card-foreground italic mt-1">
+                        📝 {item.note}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Right Column: Total price */}
+                  <div className="text-right text-sm font-semibold text-popover-foreground whitespace-nowrap">
+                    <p>{totalPrice.toFixed(2)} Br</p>
+                    {(addOnsTotal > 0 || modifiersTotal > 0) && (
+                      <p className="text-xs text-secondary font-medium">
+                        + {(addOnsTotal + modifiersTotal).toFixed(2)} Br
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Detailed cost breakdown */}
+                {(selectedAddons.length > 0 || selectedModifiers.length > 0) && (
+                  <div className="mt-2 pt-2 border-t">
+                    {/* Modifiers Section */}
+                    {selectedModifiers.length > 0 && (
+                      <div className="text-xs text-card-foreground">
+                        <p className="font-semibold text-sm mb-1">Modifiers: {modifiersTotal.toFixed(2)} Br</p>
+                        <ul className="list-disc ml-5 space-y-1">
+                          {selectedModifiers.map((opt, i) => (
+                            <li key={i}>
+                              <span className="text-secondary font-medium">{opt.name}</span>
+                              {opt.quantity > 1 && ` x${opt.quantity}`}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* Add-ons Section */}
+                    {selectedAddons.length > 0 && (
+                      <div className="text-xs text-card-foreground mt-2">
+                        <p className="font-semibold text-sm mb-1">Add-ons: {addOnsTotal.toFixed(2)} Br</p>
+                        <ul className="list-disc ml-5 space-y-1">
+                          {selectedAddons.map((addon, i) => (
+                            <li key={i}>
+                              <span className="text-secondary font-medium">{addon.name}</span>
+                              {addon.quantity > 1 && ` x${addon.quantity}`}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
+                
+                {/* Quantity Controls and Note / Options Buttons */}
+                <div className="flex justify-between items-center">
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => removeFromCart(item.name)}
+                      className="px-2 py-1 border cursor-pointer rounded-full bg-card "
+                    >
+                      <Minus size={14} />
+                    </button>
+                    <span className="text-sm text-muted-foreground font-medium">
+                      {item.quantity}
+                    </span>
+                    <button
+                      onClick={() => addToCart(item)}
+                      className="px-2 py-1 border cursor-pointer rounded-full bg-card "
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                  <div className="flex gap-2 items-center relative">
+                    <button
+                      onClick={() => setNoteModalItem(item)}
+                      className="text-xs text-primary dark:text-secondary flex items-center gap-1"
+                    >
+                      <StickyNote size={14} />
+                      Add Note
+                    </button>
+                    {(item.directAddOns?.length > 0 ||
+                      item.modifierGroups?.length > 0) && (
+                      <button
+                        onClick={() => toggleExpand(item.name)}
+                        className="text-xs text-card-foreground flex items-center gap-1"
+                      >
+                        <ChevronDown
+                          size={14}
+                          className={expandedItems[item.name] ? "rotate-180" : ""}
+                        />
+                        Options
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Expanded Controls for Add-ons and Modifiers */}
+                {expandedItems[item.name] && (
+                  <div className="mt-2 space-y-2 border-t pt-2">
+                    {/* Modifier Groups and Options */}
                     {item.modifierGroups?.map((group, gi) => (
                       <div key={gi} className="mb-2 mt-1">
                         <p className="font-semibold text-sm text-muted-foreground">{group.name}</p>
@@ -246,91 +350,6 @@ const CartDrawer = () => {
                       </div>
                     ))}
 
-                    {/* Expanded Add-ons List */}
-                    {expandedItems[item.name] &&
-                      item.directAddOns?.some((a) => a.quantity > 0) && (
-                        <div className="mt-1 text-xs text-card-foreground space-y-1 ml-3">
-                          <span className="font-semibold">
-                            Add-ons Selected:
-                          </span>
-                          <ul className="list-disc ml-5">
-                            {item.directAddOns
-                              .filter((a) => a.quantity > 0)
-                              .map((a, idx) => (
-                                <li key={idx}>
-                                  {a.name} x{a.quantity} (+
-                                  {(a.price * a.quantity).toFixed(2)} Br)
-                                </li>
-                              ))}
-                          </ul>
-                        </div>
-                      )}
-
-                    {/* Note */}
-                    {item.note && (
-                      <p className="text-[11px] text-card-foreground italic mt-1">
-                        📝 {item.note}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Right Column: Total price */}
-                  <div className="text-right text-sm font-semibold text-popover-foreground whitespace-nowrap">
-                    <p>{totalPrice.toFixed(2)} Br</p>
-                    {(addOnsTotal > 0 || modifiersTotal > 0) && (
-                      <p className="text-xs text-secondary font-medium">
-                        + {(addOnsTotal + modifiersTotal).toFixed(2)} Br
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Quantity Controls and Note / Options Buttons */}
-                <div className="flex justify-between items-center">
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => removeFromCart(item.name)}
-                      className="px-2 py-1 border cursor-pointer rounded-full bg-card "
-                    >
-                      <Minus size={14} />
-                    </button>
-                    <span className="text-sm text-muted-foreground font-medium">{item.quantity}</span>
-                    <button
-                      onClick={() => addToCart(item)}
-                      className="px-2 py-1 border cursor-pointer rounded-full bg-card "
-                    >
-                      <Plus size={14} />
-                    </button>
-                  </div>
-                  <div className="flex gap-2 items-center relative">
-                    <button
-                      onClick={() => setNoteModalItem(item)}
-                      className="text-xs  text-secondary flex items-center gap-1"
-                    >
-                      <StickyNote size={14} />
-                      Add Note
-                    </button>
-                    {(item.directAddOns?.length > 0 ||
-                      item.modifierGroups?.length > 0) && (
-                      <button
-                        onClick={() => toggleExpand(item.name)}
-                        className="text-xs text-card-foreground flex items-center gap-1"
-                      >
-                        <ChevronDown
-                          size={14}
-                          className={
-                            expandedItems[item.name] ? "rotate-180" : ""
-                          }
-                        />
-                        Options
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Expanded Add-ons Controls */}
-                {expandedItems[item.name] && (
-                  <div className="mt-2 space-y-2 border-t pt-2">
                     {/* Direct Add-ons controls */}
                     {item.directAddOns?.length > 0 && (
                       <div>
@@ -347,8 +366,6 @@ const CartDrawer = () => {
                         ))}
                       </div>
                     )}
-
-                  
                   </div>
                 )}
               </div>
@@ -358,7 +375,7 @@ const CartDrawer = () => {
 
         {/* Footer with total and submit button */}
         <div className="px-5 py-4 border-t bg-card">
-          <div className="flex justify-between text-sm font-semibold text-muted-foreground mb-3">
+          <div className="flex justify-between text-sm font-semibold text-foreground mb-3">
             <span>Total</span>
             <span>{total.toFixed(2)} Birr</span>
           </div>
@@ -366,15 +383,15 @@ const CartDrawer = () => {
             onClick={handleAssignClick}
             className={`w-full py-2.5 rounded-xl font-semibold bg-primary text-sm transition ${
               selectedTable
-                ? "bg-green-600 hover:bg-green-700 text-foreground"
+                ? "bg-green-600 hover:bg-green-700 text-white"
                 : "bg-cardfotext-card-foreground hover:bg-cardfotext-card-foreground/90 text-white"
             }`}
           >
             {isDelivery
               ? "Place Order"
               : selectedTable
-                ? `Submit Order for Table: ${selectedTable.name}`
-                : "Assign Table"}
+              ? `Submit Order for Table: ${selectedTable.name}`
+              : "Assign Table"}
           </button>
         </div>
       </aside>

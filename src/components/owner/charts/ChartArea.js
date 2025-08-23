@@ -32,6 +32,8 @@ const chartConfig = {
 };
 
 export function ChartAreaInteractive({ chartData, businessId }) {
+
+  console.log("CHart data from the chart", chartData)
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentTimeRange = searchParams.get("timeRange") || "7d";

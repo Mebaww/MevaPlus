@@ -8,18 +8,22 @@ import DesktopLayout from "./DesktopLayout";
 
 export default function ResponsiveLayout({ children }) {
   const [mounted, setMounted] = useState(false);
-
-  const isDesktop = useMediaQuery("(min-width: 1024px)");
-  const isTablet = useMediaQuery("(min-width: 768px) and (max-width: 1023px)");
-  const isMobile = useMediaQuery("(max-width: 767px)");
+  
+  // A single, direct check for "desktop-like" screens (768px and wider)
+  const isDesktopOrTablet = useMediaQuery("(min-width: 768px)");
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  if (!mounted) return null;
+  if (!mounted) {
+    return null;
+  }
 
-  if (isDesktop) return <DesktopLayout>{children}</DesktopLayout>;
-  if (isTablet) return <DesktopLayout>{children}</DesktopLayout>; 
-  return <MobileLayout>{children}</MobileLayout>; 
+  // Render the appropriate layout based on a single condition
+  if (isDesktopOrTablet) {
+    return <DesktopLayout>{children}</DesktopLayout>;
+  } else {
+    return <MobileLayout>{children}</MobileLayout>;
+  }
 }

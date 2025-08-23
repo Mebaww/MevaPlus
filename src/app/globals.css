@@ -129,7 +129,7 @@ body {
     --warning: oklch(0.41 0.11 46);
   --warning-foreground: oklch(0.99 0.02 95);
   --ring: oklch(0.556 0 0);
-  --chart-1: #0f766e;
+  --chart-1: oklch(0.508 0.118 165.612);
   /* Slightly brighter primary green for dark bg */
   --chart-2: #F0B949;
   /* Brand accent yellow stays vibrant */

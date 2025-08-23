@@ -27,11 +27,6 @@ function calculateGrowth(data, timeRange) {
   if (previousPeriodTotal === 0) {
     return lastPeriodTotal === 0 ? 0 : null;
   }
-
-  console.log("Previous period total:", previousPeriodTotal);
-console.log("Last period total:", lastPeriodTotal);
-console.log("Growth:", ((lastPeriodTotal - previousPeriodTotal) / previousPeriodTotal) * 100);
-
   return ((lastPeriodTotal - previousPeriodTotal) / previousPeriodTotal) * 100;
 
 }
@@ -105,6 +100,9 @@ export default  async function OverviewDashboard({ searchParams }) {
     case "30d":
       periodLength = 30;
       break;
+      case "lastMonth":
+        periodLength = 30;
+        break;
     case "90d":
       periodLength = 90;
       break;
@@ -140,7 +138,7 @@ export default  async function OverviewDashboard({ searchParams }) {
   
   const totalRevenue = chartData.reduce((sum, entry) => sum + entry.total, 0);
   const growth = calculateGrowth(revenueData, timeRange);
-console.log(revenueData)
+
 
   const topDish = topDishes?.[0];
   const isGrowthAvailable = growth !== null && growth !== undefined;
@@ -154,10 +152,12 @@ console.log(revenueData)
   const growthColorClass = !isGrowthAvailable
     ? "text-foreground"
     : isPositive
-    ? "text-emerald-600 dark:text-emerald-400"
+    ? "text-emerald-600 dark:text-emerald-700"
     : isNegative
     ? "text-rose-600 dark:text-rose-400"
     : "text-muted-foreground";
+
+    console.log("Chart Data prev", chartData)
   return (
     <div className="bg-background">
       <main className="flex-1 px-4 md:px-3 lg:px-5">
