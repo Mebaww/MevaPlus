@@ -130,7 +130,7 @@ const TopBar = () => {
       <div className="flex items-center gap-4">
         <Button
           size={"icon"}
-          className="relative p-3 bg-card   rounded-full shadow-md hover:shadow-lg transition-all focus:outline-none focus:ring-2 focus:ring-primary/50"
+          className="relative p-3 bg-card rounded-full shadow-md hover:shadow-lg transition-all focus:outline-none focus:ring-2 focus:ring-primary/50"
         >
           <Bell className="w-5 h-5 text-card-foreground" />
           <span className="absolute top-1 right-1 h-2 w-2 bg-red-500 rounded-full animate-pulse"></span>

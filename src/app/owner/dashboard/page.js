@@ -1,4 +1,11 @@
-import { TrendingUp, Clock, DollarSign, Utensils, ArrowUpRight, ArrowDownRight } from "lucide-react";
+import {
+  TrendingUp,
+  Clock,
+  DollarSign,
+  Utensils,
+  ArrowUpRight,
+  ArrowDownRight,
+} from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartAreaInteractive } from "@/components/owner/charts/ChartArea";
 import { ChartTooltipAdvanced } from "@/components/owner/charts/chart-tooltip-advanced";
@@ -7,34 +14,53 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { getTopDishes } from "@/components/owner/analytics/TopDishes";
 import { getOrderTypeAnalytics } from "@/components/owner/analytics/Order-By-Type";
-import { getRevenueData, getPeakOrderingHour } from "@/components/owner/analytics/revenue";
+import {
+  getRevenueData,
+  getPeakOrderingHour,
+} from "@/components/owner/analytics/revenue";
 import TimeRangeSelector from "@/components/owner/analytics/TimeRangeSelector";
 import Link from "next/link";
-import { format, startOfMonth, endOfMonth, subMonths, isWithinInterval } from "date-fns";
+import {
+  format,
+  startOfMonth,
+  endOfMonth,
+  subMonths,
+  isWithinInterval,
+} from "date-fns";
 
-// Helper for rolling period growth (7d, 30d, etc)
 function calculateRollingGrowth(data, periodLength) {
   if (data.length < periodLength * 2) return null;
-  
+
   const lastPeriodData = data.slice(-periodLength);
-  const lastPeriodTotal = lastPeriodData.reduce((sum, entry) => sum + entry.total, 0);
+  const lastPeriodTotal = lastPeriodData.reduce(
+    (sum, entry) => sum + entry.total,
+    0
+  );
 
   const previousPeriodData = data.slice(-periodLength * 2, -periodLength);
-  const previousPeriodTotal = previousPeriodData.reduce((sum, entry) => sum + entry.total, 0);
+  const previousPeriodTotal = previousPeriodData.reduce(
+    (sum, entry) => sum + entry.total,
+    0
+  );
 
-  // Return null if previous total is 0 to avoid division by zero.
   if (previousPeriodTotal === 0) return null;
-  
+
   return ((lastPeriodTotal - previousPeriodTotal) / previousPeriodTotal) * 100;
 }
 
-// Helper specifically for month-over-month growth
 function calculateMonthlyGrowth(lastMonthData, prevMonthData) {
-    const lastMonthTotal = lastMonthData.reduce((sum, entry) => sum + entry.total, 0);
-    const prevMonthTotal = prevMonthData.reduce((sum, entry) => sum + entry.total, 0);
-    if (prevMonthTotal === 0) return null;
-    return ((lastMonthTotal - prevMonthTotal) / prevMonthTotal) * 100;
+  const lastMonthTotal = lastMonthData.reduce(
+    (sum, entry) => sum + entry.total,
+    0
+  );
+  const prevMonthTotal = prevMonthData.reduce(
+    (sum, entry) => sum + entry.total,
+    0
+  );
+  if (prevMonthTotal === 0) return null;
+  return ((lastMonthTotal - prevMonthTotal) / prevMonthTotal) * 100;
 }
+
 function groupDataByWeek(data) {
   if (!data || data.length === 0) return [];
   const weeklyData = [];
@@ -43,7 +69,7 @@ function groupDataByWeek(data) {
 
   for (let i = 0; i < data.length; i++) {
     currentWeekTotal += data[i].total;
-    const isChunkEnd = ((i + 1) % 7 === 0) || i === data.length - 1;
+    const isChunkEnd = (i + 1) % 7 === 0 || i === data.length - 1;
     if (isChunkEnd) {
       const startDate = new Date(data[chunkStartIndex].date);
       const endDate = new Date(data[i].date);
@@ -54,8 +80,12 @@ function groupDataByWeek(data) {
       weeklyData.push({
         label,
         total: currentWeekTotal,
-        dineIn: data.slice(chunkStartIndex, i + 1).reduce((sum, d) => sum + d.dineIn, 0),
-        delivery: data.slice(chunkStartIndex, i + 1).reduce((sum, d) => sum + d.delivery, 0),
+        dineIn: data
+          .slice(chunkStartIndex, i + 1)
+          .reduce((sum, d) => sum + d.dineIn, 0),
+        delivery: data
+          .slice(chunkStartIndex, i + 1)
+          .reduce((sum, d) => sum + d.delivery, 0),
       });
       currentWeekTotal = 0;
       chunkStartIndex = i + 1;
@@ -63,49 +93,53 @@ function groupDataByWeek(data) {
   }
   return weeklyData;
 }
+
 function groupDataByMonth(data) {
-    if (!data || data.length === 0) return [];
-    const monthlyMap = {};
-    data.forEach((entry) => {
-        const date = new Date(entry.date);
-        if (isNaN(date.getTime())) return;
-        const key = format(date, 'yyyy-MM');
-        if (!monthlyMap[key]) {
-            monthlyMap[key] = {
-                date: entry.date,
-                dineIn: 0,
-                delivery: 0,
-                total: 0,
-                label: format(date, 'MMM'), // "Jul", "Aug", ...
-            };
-        }
-        monthlyMap[key].dineIn += entry.dineIn || 0;
-        monthlyMap[key].delivery += entry.delivery || 0;
-        monthlyMap[key].total += entry.total || 0;
-    });
-    return Object.values(monthlyMap).sort((a, b) => new Date(a.date) - new Date(b.date));
+  if (!data || data.length === 0) return [];
+  const monthlyMap = {};
+  data.forEach((entry) => {
+    const date = new Date(entry.date);
+    if (isNaN(date.getTime())) return;
+    const key = format(date, "yyyy-MM");
+    if (!monthlyMap[key]) {
+      monthlyMap[key] = {
+        date: entry.date,
+        dineIn: 0,
+        delivery: 0,
+        total: 0,
+        label: format(date, "MMM"),
+      };
+    }
+    monthlyMap[key].dineIn += entry.dineIn || 0;
+    monthlyMap[key].delivery += entry.delivery || 0;
+    monthlyMap[key].total += entry.total || 0;
+  });
+  return Object.values(monthlyMap).sort(
+    (a, b) => new Date(a.date) - new Date(b.date)
+  );
 }
 
 export default async function OverviewDashboard({ searchParams }) {
   const session = await getServerSession(authOptions);
   const businessId = session?.user?.businessId;
 
-  const timeRange = searchParams?.timeRange || "7d";
+  const timeRange = (await searchParams)?.timeRange || "7d";
 
   let fetchTimeRange = timeRange;
-  if (timeRange.endsWith('d') && timeRange !== 'lastMonth') {
-      const days = parseInt(timeRange.replace('d', ''));
-      fetchTimeRange = `${days * 2}d`;
-  } else if (timeRange === 'lastMonth') {
-      fetchTimeRange = '90d';
+  if (timeRange.endsWith("d") && timeRange !== "lastMonth") {
+    const days = parseInt(timeRange.replace("d", ""));
+    fetchTimeRange = `${days * 2}d`;
+  } else if (timeRange === "lastMonth") {
+    fetchTimeRange = "90d";
   }
-  
-  const [revenueData, topDishes, orderByType, peakOrderingHour] = await Promise.all([
-    getRevenueData(businessId, fetchTimeRange),
-    getTopDishes(6, businessId, timeRange),
-    getOrderTypeAnalytics(businessId, timeRange),
-    getPeakOrderingHour(businessId, timeRange),
-  ]);
+
+  const [revenueData, topDishes, orderByType, peakOrderingHour] =
+    await Promise.all([
+      getRevenueData(businessId, fetchTimeRange),
+      getTopDishes(6, businessId, timeRange),
+      getOrderTypeAnalytics(businessId, timeRange),
+      getPeakOrderingHour(businessId, timeRange),
+    ]);
 
   let chartData;
   let totalRevenue;
@@ -118,34 +152,54 @@ export default async function OverviewDashboard({ searchParams }) {
     const prevMonthStart = startOfMonth(subMonths(now, 2));
     const prevMonthEnd = endOfMonth(subMonths(now, 2));
 
-    const lastMonthData = revenueData.filter(d => isWithinInterval(new Date(d.date), { start: lastMonthStart, end: lastMonthEnd }));
-    const prevMonthData = revenueData.filter(d => isWithinInterval(new Date(d.date), { start: prevMonthStart, end: prevMonthEnd }));
+    const lastMonthData = revenueData.filter((d) =>
+      isWithinInterval(new Date(d.date), {
+        start: lastMonthStart,
+        end: lastMonthEnd,
+      })
+    );
+    const prevMonthData = revenueData.filter((d) =>
+      isWithinInterval(new Date(d.date), {
+        start: prevMonthStart,
+        end: prevMonthEnd,
+      })
+    );
 
     chartData = groupDataByWeek(lastMonthData);
     totalRevenue = lastMonthData.reduce((sum, entry) => sum + entry.total, 0);
     growth = calculateMonthlyGrowth(lastMonthData, prevMonthData);
   } else {
-    const periodLength = parseInt(timeRange.replace('d', ''));
+    const periodLength = parseInt(timeRange.replace("d", ""));
     const rawChartData = revenueData.slice(-periodLength);
-    
-    if (timeRange === "7d") {
-        chartData = rawChartData;
+
+    if (timeRange === "7d" || timeRange === "weekly") {
+      chartData = rawChartData;
     } else if (timeRange === "30d") {
-        chartData = groupDataByWeek(rawChartData);
+      chartData = groupDataByWeek(rawChartData);
     } else {
-        chartData = groupDataByMonth(rawChartData);
+      chartData = groupDataByMonth(rawChartData);
     }
-    
+
     totalRevenue = rawChartData.reduce((sum, entry) => sum + entry.total, 0);
     growth = calculateRollingGrowth(revenueData, periodLength);
   }
-  
+
   const topDish = topDishes?.[0];
   const isGrowthAvailable = growth !== null && growth !== undefined;
   const isPositive = isGrowthAvailable && isFinite(growth) && growth > 0;
   const isNegative = isGrowthAvailable && isFinite(growth) && growth < 0;
-  const growthText = !isGrowthAvailable ? "N/A" : !isFinite(growth) ? "∞" : `${growth > 0 ? "+" : ""}${growth.toFixed(1)}%`;
-  const growthColorClass = !isGrowthAvailable ? "text-foreground" : isPositive ? "text-emerald-600 dark:text-emerald-700" : isNegative ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground";
+  const growthText = !isGrowthAvailable
+    ? "N/A"
+    : !isFinite(growth)
+    ? "∞"
+    : `${growth > 0 ? "+" : ""}${growth.toFixed(1)}%`;
+  const growthColorClass = !isGrowthAvailable
+    ? "text-foreground"
+    : isPositive
+    ? "text-emerald-600 dark:text-emerald-700"
+    : isNegative
+    ? "text-rose-600 dark:text-rose-400"
+    : "text-muted-foreground";
   return (
     <div className="bg-background">
       <main className="flex-1 px-4 md:px-3 lg:px-5">
@@ -159,7 +213,11 @@ export default async function OverviewDashboard({ searchParams }) {
           <Card className="bg-card shadow-sm">
             <CardHeader className="flex items-center justify-between pb-2">
               <CardTitle className="text-sm font-semibold text-card-foreground">
-                Total Revenue ({timeRange === 'lastMonth' ? format(subMonths(new Date(), 1), 'MMMM') : timeRange})
+                Total Revenue (
+                {timeRange === "lastMonth"
+                  ? format(subMonths(new Date(), 1), "MMMM")
+                  : timeRange}
+                )
               </CardTitle>
               <DollarSign className="h-5 w-5 text-emerald-600" />
             </CardHeader>
@@ -179,15 +237,15 @@ export default async function OverviewDashboard({ searchParams }) {
                 Revenue Growth
               </CardTitle>
               {isPositive && (
-                  <span className="inline-flex items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 h-7 w-7">
-                    <ArrowUpRight className="h-4 w-4" />
-                  </span>
-                )}
-                {isNegative && (
-                  <span className="inline-flex items-center justify-center rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 h-7 w-7">
-                    <ArrowDownRight className="h-4 w-4" />
-                  </span>
-                )}
+                <span className="inline-flex items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 h-7 w-7">
+                  <ArrowUpRight className="h-4 w-4" />
+                </span>
+              )}
+              {isNegative && (
+                <span className="inline-flex items-center justify-center rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 h-7 w-7">
+                  <ArrowDownRight className="h-4 w-4" />
+                </span>
+              )}
             </CardHeader>
             <CardContent>
               <div className="flex items-center gap-2">
@@ -198,7 +256,9 @@ export default async function OverviewDashboard({ searchParams }) {
               <p className="text-xs text-muted-foreground">
                 {!isGrowthAvailable
                   ? "Not enough data"
-                  : timeRange === 'lastMonth' ? 'Compared to previous month' : "Compared to previous period"}
+                  : timeRange === "lastMonth"
+                  ? "Compared to previous month"
+                  : "Compared to previous period"}
               </p>
             </CardContent>
           </Card>
@@ -241,8 +301,8 @@ export default async function OverviewDashboard({ searchParams }) {
             timeRange={timeRange}
             chartData={orderByType.map((item) => ({
               label: item.period,
-              dineIn: item.dineIn ?? item.dine_in ?? item.dine_In ?? 0,
-              delivery: item.delivery ?? item.Delivery ?? 0,
+              dineIn: item.dineIn || 0,
+              delivery: item.delivery || 0,
             }))}
           />
           <ChartBarMixed chartData={topDishes} timeRange={timeRange} />

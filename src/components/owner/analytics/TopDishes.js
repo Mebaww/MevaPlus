@@ -1,42 +1,50 @@
-
-
-
 import prisma from "@/lib/prisma";
 import { getDatesFromTimeRange } from "../utils/DataRange";
 
 export async function getTopDishes(limit = 6, businessId, timeRange = "30d") {
-
+  // Get the start and end dates based on the timeRange
   const { start, end } = getDatesFromTimeRange(timeRange);
 
-  const orderItems = await prisma.orderItem.findMany({
+  // Fetch all completed orders for the specified business and time range
+  const orders = await prisma.order.findMany({
     where: {
-      order: {
-        createdAt: { gte: start, lte: end },
-        businessId,
-        status: "completed",
-      },
+      businessId,
+      status: "completed",
+      createdAt: { gte: start, lte: end },
     },
     select: {
-      dishId: true,
-      dish: {
-        select: { name: true },
+      items: { // Assuming 'items' is the correct relation name
+        select: {
+          dishId: true,
+          quantity: true,
+          dish: {
+            select: { name: true },
+          },
+        },
       },
-      quantity: true,
     },
   });
 
-  const counts = {};
-  for (const item of orderItems) {
-    const key = item.dishId;
-    if (!counts[key]) {
-      counts[key] = { label: item.dish?.name ?? "Unknown", quantity: 0 };
-    }
-    counts[key].quantity += item.quantity;
-  }
+  const dishCounts = new Map();
 
-  const sorted = Object.values(counts)
+  // Aggregate quantities for each dish
+  orders.forEach((order) => {
+    order.items.forEach((item) => {
+      const { dishId, quantity, dish } = item;
+      const currentCount = dishCounts.get(dishId) || {
+        label: dish?.name ?? "Unknown",
+        quantity: 0,
+      };
+      currentCount.quantity += quantity;
+      dishCounts.set(dishId, currentCount);
+    });
+  });
+
+  // Convert the Map to an array, sort, and slice
+  const sortedDishes = Array.from(dishCounts.values())
     .sort((a, b) => b.quantity - a.quantity)
     .slice(0, limit);
 
-  return sorted;
+  // Return the sorted list or an empty array if no data exists
+  return sortedDishes.length > 0 ? sortedDishes : [];
 }

@@ -37,14 +37,15 @@ export function ChartTooltipAdvanced({ chartData, timeRange }) {
         <CardTitle>Orders by Type ({timeRange})</CardTitle>
         <CardDescription>Stacked chart of dine-in and delivery orders.</CardDescription>
       </CardHeader>
-      <CardContent className="px-3">
+      <CardContent className="px-0">
         <ChartContainer config={chartConfig}>
           <BarChart accessibilityLayer data={chartData}>
             <XAxis
               dataKey="label" // use preformatted label
               tickLine={false}
-              tickMargin={20}
+              tickMargin={10}
               axisLine={false}
+              height={40}
             />
             <Bar
               dataKey="dineIn"
@@ -63,7 +64,7 @@ export function ChartTooltipAdvanced({ chartData, timeRange }) {
               content={
                 <ChartTooltipContent
                   hideLabel
-                  className="w-[180px]"
+                  className="w-[180px] flex wrap-anywhere"
                   formatter={(value, name, item, index) => (
                     <>
                       <div

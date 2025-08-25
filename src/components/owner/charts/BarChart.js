@@ -21,7 +21,6 @@ export const description = "A mixed bar chart";
 
 export function ChartBarMixed({ chartData, timeRange }) {
   const data = chartData || [];
-
   return (
     <Card className="bg-card ">
       <CardHeader className={"flex justify-between w-full"}>

@@ -160,7 +160,7 @@ export default function OngoingOrders({ orders: initialOrders }) {
             <DialogTitle>Order #{selectedOrder?.id} Details</DialogTitle>
           </DialogHeader>
           {selectedOrder && (
-            <div className="space-y-2 text-sm text-muted-foreground">
+            <div className="space-y-2 text-sm text-foreground">
               <p>Type: {selectedOrder.type}</p>
               {selectedOrder.type === "dine_in" && <p>Table: {selectedOrder?.table?.name}</p>}
               <p>Status: <b>{selectedOrder.status}</b></p>

@@ -33,7 +33,6 @@ const chartConfig = {
 
 export function ChartAreaInteractive({ chartData, businessId }) {
 
-  console.log("CHart data from the chart", chartData)
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentTimeRange = searchParams.get("timeRange") || "7d";
@@ -51,8 +50,8 @@ export function ChartAreaInteractive({ chartData, businessId }) {
           <CardTitle>Revenue - Interactive</CardTitle>
           <CardDescription>
             Showing total revenue grouped by{" "}
-            {currentTimeRange === "7d"
-              ? "day"
+            {currentTimeRange === "7d" || "lastMonth"
+              ? "day" 
               : currentTimeRange === "30d"
               ? "week"
               : "month"}
@@ -68,6 +67,7 @@ export function ChartAreaInteractive({ chartData, businessId }) {
           <SelectContent className="rounded-xl dark:bg-[#000] dark:border-none dark:text-white">
             <SelectItem value="7d">Last 7 days</SelectItem>
             <SelectItem value="30d">Last 30 days</SelectItem>
+            <SelectItem value="lastMonth">Last Month</SelectItem>
             <SelectItem value="90d">Last 3 months</SelectItem>
             <SelectItem value="180d">Last 6 months</SelectItem>
             <SelectItem value="365d">Last 1 year</SelectItem>

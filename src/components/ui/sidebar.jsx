@@ -240,7 +240,7 @@ function SidebarTrigger({
       }}
       {...props}>
       <PanelLeftIcon />
-      <span className="">Toggle Sidebar</span>
+     
     </Button>
   );
 }
