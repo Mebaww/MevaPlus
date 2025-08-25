@@ -60,7 +60,7 @@ export default function CashierClient({ initialOrders }) {
 
   return (
     <div className="p-6">
-      <h1 className="text-3xl font-bold mb-6 text-[#03513e]">Cashier Panel</h1>
+      <h1 className="text-3xl font-bold mb-6 text-popover-foreground">Cashier Panel</h1>
       <Tabs defaultValue="pending" className="w-full">
         <TabsList className="mb-6">
           <TabsTrigger value="pending">Pending Orders</TabsTrigger>

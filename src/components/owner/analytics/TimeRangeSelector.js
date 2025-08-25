@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 const timeRanges = [
   { label: "Week", value: "7d" },
   { label: "Month", value: "30d" },
-  {label: "lastMonth", value: "lastMonth"},
+  { label: "Last Month", value: "lastMonth" },
   { label: "3 Months", value: "90d" },
   { label: "6 Months", value: "180d" },
   { label: "Year", value: "365d" },
@@ -20,24 +20,28 @@ export default function TimeRangeSelector() {
   const handleChange = (value) => {
     const params = new URLSearchParams(searchParams);
     params.set("timeRange", value);
-    router.push(`${pathname}?${params.toString()}`);
+    router.replace(`${pathname}?${params.toString()}`);
   };
 
   return (
-    <div className="flex gap-2 mb-3 sticky top-0 z-20 bg-background py-2">
+    <nav
+      className="flex gap-2 mb-3 sticky top-0 z-20 bg-background py-2 flex-wrap"
+      role="tablist"
+    >
       {timeRanges.map(({ label, value }) => (
         <button
           key={value}
           onClick={() => handleChange(value)}
-          className={`px-3 py-1 rounded-full cursor-pointer text-sm font-medium border ${
+          className={`px-3 py-1 rounded-full cursor-pointer text-sm font-medium border transition-colors ${
             current === value
               ? "bg-primary text-white border-primary"
-              : "bg-card text-foreground "
+              : "bg-card text-foreground hover:bg-muted"
           }`}
+          aria-pressed={current === value}
         >
           {label}
         </button>
       ))}
-    </div>
+    </nav>
   );
 }

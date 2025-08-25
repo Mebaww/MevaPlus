@@ -1,13 +1,24 @@
-import { startOfDay, endOfDay, subDays, format, addDays, startOfMonth, endOfMonth } from "date-fns";
+import { 
+  startOfDay, 
+  endOfDay, 
+  subDays, 
+  format, 
+  addDays, 
+  startOfMonth, 
+  endOfMonth 
+} from "date-fns";
 import prisma from "@/lib/prisma";
 
 export async function getOrderTypeAnalytics(businessId, timeRange = "30d") {
   const now = new Date();
 
-  // Compute start & end dynamically
   let start: Date, end: Date = endOfDay(now);
 
-  if (timeRange === "7d") start = startOfDay(subDays(now, 6));
+  if (timeRange === "lastMonth") {
+    const lastMonthDate = subDays(startOfMonth(now), 1); // go to last month
+    start = startOfMonth(lastMonthDate);
+    end = endOfMonth(lastMonthDate);
+  } else if (timeRange === "7d") start = startOfDay(subDays(now, 6));
   else if (timeRange === "30d") start = startOfDay(subDays(now, 29));
   else if (timeRange === "90d") start = startOfDay(subDays(now, 89));
   else if (timeRange === "180d") start = startOfDay(subDays(now, 179));
@@ -41,9 +52,7 @@ export async function getOrderTypeAnalytics(businessId, timeRange = "30d") {
     if (!order) continue;
 
     const key = format(order.createdAt, "yyyy-MM-dd");
-    const label = format(order.createdAt, "MMM d");
-
-    if (!dataByKey[key]) dataByKey[key] = { key, period: label, dine_In: 0, Delivery: 0 };
+    if (!dataByKey[key]) dataByKey[key] = { key, period: key, dine_In: 0, Delivery: 0 };
 
     if (order.type === "dine_in") dataByKey[key].dine_In += item._sum.quantity || 0;
     else if (order.type === "delivery") dataByKey[key].Delivery += item._sum.quantity || 0;
@@ -59,17 +68,14 @@ export async function getOrderTypeAnalytics(businessId, timeRange = "30d") {
     const data = dataByKey[key];
     return {
       key,
-      period: key ? format(new Date(key), "MMM d") : "",
+      period: format(new Date(key), "MMM d"),
       dine_In: data?.dine_In || 0,
       Delivery: data?.Delivery || 0,
     };
   });
 
-  // Group weekly for 30d, monthly for 90d+
-  if (timeRange === "7d") return dailyData;
-
-  if (timeRange === "30d") {
-    // Weekly chunks
+  // Weekly grouping for lastMonth or 30d
+  if (timeRange === "30d" || timeRange === "lastMonth") {
     const weeklyData = [];
     let chunkStartIndex = 0;
     let weekTotal = { dine_In: 0, Delivery: 0 };
@@ -106,7 +112,8 @@ export async function getOrderTypeAnalytics(businessId, timeRange = "30d") {
   dailyData.forEach((d) => {
     const date = new Date(d.key);
     const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-    if (!monthlyMap[monthKey]) monthlyMap[monthKey] = { period: date.toLocaleString("default", { month: "short" }), dine_In: 0, Delivery: 0 };
+    if (!monthlyMap[monthKey])
+      monthlyMap[monthKey] = { period: date.toLocaleString("default", { month: "short" }), dine_In: 0, Delivery: 0 };
     monthlyMap[monthKey].dine_In += d.dine_In;
     monthlyMap[monthKey].Delivery += d.Delivery;
   });

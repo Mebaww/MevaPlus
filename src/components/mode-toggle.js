@@ -14,6 +14,12 @@ import {
 
 export function ModeToggle() {
   const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = React.useState(false);
+
+  // Ensure hydration matches by only rendering icons after mount
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
 
   return (
     <DropdownMenu>
@@ -23,18 +29,22 @@ export function ModeToggle() {
           size="icon"
           className="relative bg-card border rounded-2xl"
         >
-          {/* Sun */}
-          <Sun
-            className={`absolute h-5 w-5 transition-all ${
-              theme === "dark" ? "scale-0 rotate-90" : "scale-100 rotate-0"
-            }`}
-          />
-          {/* Moon */}
-          <Moon
-            className={`absolute h-5 w-5 transition-all ${
-              theme === "dark" ? "scale-100 rotate-0" : "scale-0 -rotate-90"
-            }`}
-          />
+          {mounted && (
+            <>
+              {/* Sun */}
+              <Sun
+                className={`absolute h-5 w-5 transition-all ${
+                  theme === "dark" ? "scale-0 rotate-90" : "scale-100 rotate-0"
+                }`}
+              />
+              {/* Moon */}
+              <Moon
+                className={`absolute h-5 w-5 transition-all ${
+                  theme === "dark" ? "scale-100 rotate-0" : "scale-0 -rotate-90"
+                }`}
+              />
+            </>
+          )}
           <span className="sr-only">Toggle theme</span>
         </Button>
       </DropdownMenuTrigger>

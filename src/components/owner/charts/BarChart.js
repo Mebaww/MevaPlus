@@ -1,7 +1,7 @@
-"use client"
+"use client";
 
-import { TrendingUp } from "lucide-react"
-import { Bar, BarChart, XAxis, YAxis, Cell } from "recharts"
+import { TrendingUp } from "lucide-react";
+import { Bar, BarChart, XAxis, YAxis, Cell } from "recharts";
 
 import {
   Card,
@@ -10,29 +10,26 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
+} from "@/components/ui/card";
 import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
-} from "@/components/ui/chart"
+} from "@/components/ui/chart";
 
-export const description = "A mixed bar chart"
-
+export const description = "A mixed bar chart";
 
 export function ChartBarMixed({ chartData, timeRange }) {
-
-
-  const data = chartData || []
+  const data = chartData || [];
 
   return (
     <Card className="bg-card ">
-      <CardHeader className={'flex justify-between w-full'}>
+      <CardHeader className={"flex justify-between w-full"}>
         <CardTitle>Popular Dishes</CardTitle>
         <CardDescription>Top-selling dishes</CardDescription>
       </CardHeader>
-      <CardContent className={'px-3'}>
-        <ChartContainer config={{}}> 
+      <CardContent className={"px-3"}>
+        <ChartContainer config={{}}>
           <BarChart
             data={data}
             layout="vertical"
@@ -53,12 +50,14 @@ export function ChartBarMixed({ chartData, timeRange }) {
               cursor={false}
               content={<ChartTooltipContent hideLabel />}
             />
-            <Bar dataKey="quantity" layout="vertical" radius={10} className="shadow-none">
+            <Bar
+              dataKey="quantity"
+              layout="vertical"
+              radius={10}
+              className="shadow-none"
+            >
               {data.map((entry, index) => (
-                <Cell
-                  key={`cell-${index}`}
-                  fill="var(--chart-1)" 
-                />
+                <Cell key={`cell-${index}`} fill="var(--chart-1)" />
               ))}
             </Bar>
           </BarChart>
@@ -69,8 +68,7 @@ export function ChartBarMixed({ chartData, timeRange }) {
         <div className="flex gap-2 leading-none font-medium">
           <p className="text-muted-foreground">Popular dishes ({timeRange}) </p>
         </div>
-        
       </CardFooter>
     </Card>
-  )
+  );
 }

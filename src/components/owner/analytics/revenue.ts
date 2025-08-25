@@ -8,11 +8,15 @@ import {
   addDays,
   addWeeks,
   addMonths,
+  subMonths,
   subWeeks,
   setISOWeek,
   setISOWeekYear,
+  format,
+  getISOWeek,
+  getISOWeekYear,
+  subDays,
 } from "date-fns";
-import { format, getISOWeek, getISOWeekYear } from "date-fns";
 import prisma from "@/lib/prisma";
 
 type TimeRange =
@@ -21,6 +25,7 @@ type TimeRange =
   | "90d"
   | "180d"
   | "365d"
+  | "lastMonth"
   | `${number}d`
   | `${number}w`
   | `${number}m`;
@@ -33,10 +38,9 @@ type RevenueData = {
   label: string;
 };
 
-// 🏷️ Display label for chart
-function formatLabel(key: string, range: TimeRange | "w" | "m"): string {
-  const d = new Date(key);
-  if (typeof range === "string" && range.endsWith("d")) return format(d, "MMM d");
+// Display label for chart
+function formatLabel(key: string, range: "d" | "w" | "m"): string {
+  if (range === "d") return format(new Date(key), "MMM d");
   if (range === "w") {
     const [yearStr, weekStr] = key.split("-W");
     const year = parseInt(yearStr, 10);
@@ -49,9 +53,14 @@ function formatLabel(key: string, range: TimeRange | "w" | "m"): string {
   return key;
 }
 
-// 🏷️ Key for grouping
-function formatKey(date: Date, range: TimeRange | "w" | "m"): string {
-  if (typeof range === "string" && range.endsWith("d")) return date.toISOString().split("T")[0];
+//  Key for grouping
+function formatKey(date: Date, range: "d" | "w" | "m"): string {
+  if (range === "d") {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
   if (range === "w") {
     const year = getISOWeekYear(date);
     const week = getISOWeek(date);
@@ -60,18 +69,20 @@ function formatKey(date: Date, range: TimeRange | "w" | "m"): string {
   if (range === "m") return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
   return date.toISOString().split("T")[0];
 }
-
-// 🚀 Main fetch function
 export async function getRevenueData(
   businessId: number,
   range: TimeRange = "30d"
 ): Promise<RevenueData[]> {
   const now = new Date();
-
   let start: Date, end: Date;
-  if (range.endsWith("d")) {
+
+  if (range === "lastMonth") {
+    const lastMonthDate = subMonths(now, 1);
+    start = startOfMonth(lastMonthDate);
+    end = endOfMonth(lastMonthDate);
+  } else if (range.endsWith("d")) {
     const days = parseInt(range.replace("d", ""));
-    start = startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + 1));
+    start = startOfDay(subDays(now, days - 1));
     end = endOfDay(now);
   } else if (range.endsWith("w")) {
     const weeks = parseInt(range.replace("w", ""));
@@ -79,10 +90,10 @@ export async function getRevenueData(
     end = endOfWeek(now, { weekStartsOn: 1 });
   } else if (range.endsWith("m")) {
     const months = parseInt(range.replace("m", ""));
-    start = startOfMonth(new Date(now.getFullYear(), now.getMonth() - (months - 1)));
+    start = startOfMonth(subMonths(now, months - 1));
     end = endOfMonth(now);
   } else {
-    start = startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29));
+    start = startOfDay(subDays(now, 29));
     end = endOfDay(now);
   }
 
@@ -96,49 +107,55 @@ export async function getRevenueData(
     orderBy: { createdAt: "asc" },
   });
 
-  if (!orders.length) return [];
+  const revenueByKey: Record<string, { dineIn: number; delivery: number }> = {};
 
-  const firstOrderDate = new Date(orders[0].createdAt);
+  const groupBy: "d" | "w" | "m" =
+    range.endsWith("w") ? "w" : range.endsWith("m") && range !== "lastMonth" ? "m" : "d";
 
-  const revenueByKey: Record<string, { date: string; dineIn: number; delivery: number }> = {};
   for (const order of orders) {
-    const key = formatKey(new Date(order.createdAt), range.endsWith("d") ? range : range.endsWith("w") ? "w" : "m");
-    if (!revenueByKey[key]) revenueByKey[key] = { date: key, dineIn: 0, delivery: 0 };
+    const key = formatKey(new Date(order.createdAt), groupBy);
+    if (!revenueByKey[key]) revenueByKey[key] = { dineIn: 0, delivery: 0 };
     const total = Number(order.total) || 0;
     if (order.type === "dine_in") revenueByKey[key].dineIn += total;
     else if (order.type === "delivery") revenueByKey[key].delivery += total;
   }
 
   const result: RevenueData[] = [];
-  let cursor = new Date(firstOrderDate);
+  if (!start) return [];
 
-  while (cursor <= end) {
-    const key = formatKey(cursor, range.endsWith("d") ? range : range.endsWith("w") ? "w" : "m");
+  let cursor = start;
+  // EndOfDay to ensure the loop includes the final day completely
+  const loopEnd = endOfDay(end); 
+  while (cursor <= loopEnd) {
+    const key = formatKey(cursor, groupBy);
     const data = revenueByKey[key] || { dineIn: 0, delivery: 0 };
+    
     result.push({
       date: key,
       dineIn: data.dineIn,
       delivery: data.delivery,
       total: data.dineIn + data.delivery,
-      label: formatLabel(key, range.endsWith("d") ? range : range.endsWith("w") ? "w" : "m"),
+      label: formatLabel(key, groupBy),
     });
 
-    if (range.endsWith("d")) cursor = addDays(cursor, 1);
-    else if (range.endsWith("w")) cursor = addWeeks(cursor, 1);
-    else if (range.endsWith("m")) cursor = addMonths(cursor, 1);
+    if (groupBy === "d") cursor = addDays(cursor, 1);
+    else if (groupBy === "w") cursor = addWeeks(cursor, 1);
+    else if (groupBy === "m") cursor = addMonths(cursor, 1);
+    else break;
   }
 
   return result;
 }
-
-// ⛰️ Peak ordering hour function
 export async function getPeakOrderingHour(businessId: number, range: TimeRange = "7d"): Promise<string> {
   const now = new Date();
   let start: Date, end: Date;
-
-  if (range.endsWith("d")) {
+  if (range === "lastMonth") {
+    const lastMonthDate = subMonths(now, 1);
+    start = startOfMonth(lastMonthDate);
+    end = endOfMonth(lastMonthDate);
+  } else if (range.endsWith("d")) {
     const days = parseInt(range.replace("d", ""));
-    start = startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + 1));
+    start = startOfDay(subDays(now, days - 1));
     end = endOfDay(now);
   } else if (range.endsWith("w")) {
     const weeks = parseInt(range.replace("w", ""));
@@ -146,13 +163,12 @@ export async function getPeakOrderingHour(businessId: number, range: TimeRange =
     end = endOfWeek(now, { weekStartsOn: 1 });
   } else if (range.endsWith("m")) {
     const months = parseInt(range.replace("m", ""));
-    start = startOfMonth(new Date(now.getFullYear(), now.getMonth() - (months - 1)));
+    start = startOfMonth(subMonths(now, months - 1));
     end = endOfMonth(now);
   } else {
-    start = startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6));
+    start = startOfDay(subDays(now, 6));
     end = endOfDay(now);
   }
-
   const orders = await prisma.order.findMany({
     where: {
       businessId,
@@ -180,7 +196,7 @@ export async function getPeakOrderingHour(businessId: number, range: TimeRange =
   const startHour = peakHour.hour % 12 || 12;
   const endHour = (peakHour.hour + 1) % 12 || 12;
   const startMeridiem = peakHour.hour < 12 ? "AM" : "PM";
-  const endMeridiem = (peakHour.hour + 1) < 12 || (peakHour.hour + 1) === 24 ? "AM" : "PM";
+  const endMeridiem = (peakHour.hour + 1) % 12 || (peakHour.hour + 1) === 24 ? "AM" : "PM";
 
   return `${startHour}${startMeridiem} - ${endHour}${endMeridiem}`;
 }
