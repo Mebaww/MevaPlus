@@ -1,1 +1,608 @@
-if(!self.define){let a,e={};const s=(s,c)=>(s=new URL(s+".js",c).href,e[s]||new Promise(e=>{if("document"in self){const a=document.createElement("script");a.src=s,a.onload=e,document.head.appendChild(a)}else a=s,importScripts(s),e()}).then(()=>{let a=e[s];if(!a)throw new Error(`Module ${s} didn’t register its module`);return a}));self.define=(c,i)=>{const n=a||("document"in self?document.currentScript.src:"")||location.href;if(e[n])return;let t={};const r=a=>s(a,n),f={module:{uri:n},exports:t,require:r};e[n]=Promise.all(c.map(a=>f[a]||r(a))).then(a=>(i(...a),t))}}define(["./workbox-4754cb34"],function(a){"use strict";importScripts(),self.skipWaiting(),a.clientsClaim(),a.precacheAndRoute([{url:"/_next/app-build-manifest.json",revision:"bc31634c04a185c5ccedf8f0fe890379"},{url:"/_next/static/-VNkTpNsnTpaC2vg_Q0hi/_buildManifest.js",revision:"b4ffff116cbddc795641fbee0e1f1204"},{url:"/_next/static/-VNkTpNsnTpaC2vg_Q0hi/_ssgManifest.js",revision:"b6652df95db52feb4daf4eca35380933"},{url:"/_next/static/chunks/2108-1dc98ada80f02474.js",revision:"1dc98ada80f02474"},{url:"/_next/static/chunks/2172-4f66ccbd27d53498.js",revision:"4f66ccbd27d53498"},{url:"/_next/static/chunks/2361-abe6047e77414538.js",revision:"abe6047e77414538"},{url:"/_next/static/chunks/2688-a19c1ed1e361a359.js",revision:"a19c1ed1e361a359"},{url:"/_next/static/chunks/3251-91bd00d368a6f401.js",revision:"91bd00d368a6f401"},{url:"/_next/static/chunks/3464-a8ff3eddec410a77.js",revision:"a8ff3eddec410a77"},{url:"/_next/static/chunks/3568-7fa2cc4c864518d1.js",revision:"7fa2cc4c864518d1"},{url:"/_next/static/chunks/3987-913392aae51e52d4.js",revision:"913392aae51e52d4"},{url:"/_next/static/chunks/4692-e2f7434ddbb3439d.js",revision:"e2f7434ddbb3439d"},{url:"/_next/static/chunks/472.2c08b965bd9148e2.js",revision:"2c08b965bd9148e2"},{url:"/_next/static/chunks/4946-90f242ca913ee3fa.js",revision:"90f242ca913ee3fa"},{url:"/_next/static/chunks/4bd1b696-cc729d47eba2cee4.js",revision:"cc729d47eba2cee4"},{url:"/_next/static/chunks/556-40a0338816355bf8.js",revision:"40a0338816355bf8"},{url:"/_next/static/chunks/5811-9a58fbf93edac073.js",revision:"9a58fbf93edac073"},{url:"/_next/static/chunks/5831-11fb884ef17fc843.js",revision:"11fb884ef17fc843"},{url:"/_next/static/chunks/5964-4f12b6422f73cb12.js",revision:"4f12b6422f73cb12"},{url:"/_next/static/chunks/6037-71ddc621d185cdb9.js",revision:"71ddc621d185cdb9"},{url:"/_next/static/chunks/655-e0d912a1727e235c.js",revision:"e0d912a1727e235c"},{url:"/_next/static/chunks/6684-fc3d29f116dbca4e.js",revision:"fc3d29f116dbca4e"},{url:"/_next/static/chunks/7500-51c7d4e2b4d4e319.js",revision:"51c7d4e2b4d4e319"},{url:"/_next/static/chunks/7598-dbf3a57b20b7666f.js",revision:"dbf3a57b20b7666f"},{url:"/_next/static/chunks/795d4814-755b795742a2dcc2.js",revision:"755b795742a2dcc2"},{url:"/_next/static/chunks/8223-6ce08c227da59726.js",revision:"6ce08c227da59726"},{url:"/_next/static/chunks/9341.8181fde8cccea77c.js",revision:"8181fde8cccea77c"},{url:"/_next/static/chunks/9641-55796bcb730cb70a.js",revision:"55796bcb730cb70a"},{url:"/_next/static/chunks/app/_not-found/page-700acefdd0351d3c.js",revision:"700acefdd0351d3c"},{url:"/_next/static/chunks/app/api/admin/analytics/orders-by-type/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/admin/analytics/revenue/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/admin/analytics/top-dishes/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/admin/invite/create/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/admin/invite/register/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/admin/menu/addons/%5Bid%5D/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/admin/menu/categories/%5Bid%5D/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/admin/menu/dishes/%5Bid%5D/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/admin/menu/modifiers/%5Bid%5D/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/admin/menu/tables/%5Bid%5D/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/auth/%5B...nextauth%5D/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/images/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/invite/%5Btoken%5D/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/order/addOns/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/order/cancel/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/order/complete/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/order/create/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/register/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/waiter/delivery/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/waiter/dishes/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/api/waiter/tables/route-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/cashier/page-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/invite/email/page-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/invite/register/page-54db62db2b0530e5.js",revision:"54db62db2b0530e5"},{url:"/_next/static/chunks/app/kitchen/page-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/layout-86de7528b461727e.js",revision:"86de7528b461727e"},{url:"/_next/static/chunks/app/login/page-6e920466cd9aa471.js",revision:"6e920466cd9aa471"},{url:"/_next/static/chunks/app/manager/page-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/owner/dashboard/page-5e010d56016bd800.js",revision:"5e010d56016bd800"},{url:"/_next/static/chunks/app/owner/inventory/page-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/owner/layout-02efd537dd7db5f8.js",revision:"02efd537dd7db5f8"},{url:"/_next/static/chunks/app/owner/menu/addons/page-5204695a902a1332.js",revision:"5204695a902a1332"},{url:"/_next/static/chunks/app/owner/menu/categories/page-e911c57e01afad97.js",revision:"e911c57e01afad97"},{url:"/_next/static/chunks/app/owner/menu/page-58314b53d4b30697.js",revision:"58314b53d4b30697"},{url:"/_next/static/chunks/app/owner/menu/tables/page-4cfd303676e248ce.js",revision:"4cfd303676e248ce"},{url:"/_next/static/chunks/app/owner/team/members/page-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/owner/team/page-695a8d0cfcd32f69.js",revision:"695a8d0cfcd32f69"},{url:"/_next/static/chunks/app/owner/team/permissions/page-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/page-0c3056a87faacbea.js",revision:"0c3056a87faacbea"},{url:"/_next/static/chunks/app/register/page-3aa3c5476be6a0a3.js",revision:"3aa3c5476be6a0a3"},{url:"/_next/static/chunks/app/waiter/delivery/page-f44a255012e3c0a6.js",revision:"f44a255012e3c0a6"},{url:"/_next/static/chunks/app/waiter/page-9a7fd4064d7dfb48.js",revision:"9a7fd4064d7dfb48"},{url:"/_next/static/chunks/app/waiter/settings/page-b548f3583295be64.js",revision:"b548f3583295be64"},{url:"/_next/static/chunks/app/waiter/tables/page-1ea4975612decdf7.js",revision:"1ea4975612decdf7"},{url:"/_next/static/chunks/framework-6a579fe8df05a747.js",revision:"6a579fe8df05a747"},{url:"/_next/static/chunks/main-0c5e4836943690c6.js",revision:"0c5e4836943690c6"},{url:"/_next/static/chunks/main-app-c31bac951bd55b9e.js",revision:"c31bac951bd55b9e"},{url:"/_next/static/chunks/pages/_app-711a943019cc4c3f.js",revision:"711a943019cc4c3f"},{url:"/_next/static/chunks/pages/_error-74a3ff45f87fd51c.js",revision:"74a3ff45f87fd51c"},{url:"/_next/static/chunks/polyfills-42372ed130431b0a.js",revision:"846118c33b2c0e922d7b3a7676f81f6f"},{url:"/_next/static/chunks/webpack-e0cb33314a5e85b7.js",revision:"e0cb33314a5e85b7"},{url:"/_next/static/css/c5073dc2b481c51d.css",revision:"c5073dc2b481c51d"},{url:"/_next/static/media/034d78ad42e9620c-s.woff2",revision:"be7c930fceb794521be0a68e113a71d8"},{url:"/_next/static/media/0484562807a97172-s.p.woff2",revision:"b550bca8934bd86812d1f5e28c9cc1de"},{url:"/_next/static/media/29a4aea02fdee119-s.woff2",revision:"69d9d2cdadeab7225297d50fc8e48e8b"},{url:"/_next/static/media/29e7bbdce9332268-s.woff2",revision:"9e3ecbe4bb4c6f0b71adc1cd481c2bdc"},{url:"/_next/static/media/8888a3826f4a3af4-s.p.woff2",revision:"792477d09826b11d1e5a611162c9797a"},{url:"/_next/static/media/a1386beebedccca4-s.woff2",revision:"d3aa06d13d3cf9c0558927051f3cb948"},{url:"/_next/static/media/b957ea75a84b6ea7-s.p.woff2",revision:"0bd523f6049956faaf43c254a719d06a"},{url:"/_next/static/media/c3bc380753a8436c-s.woff2",revision:"5a1b7c983a9dc0a87a2ff138e07ae822"},{url:"/_next/static/media/db911767852bc875-s.woff2",revision:"9516f567cd80b0f418bba2f1299ed6d1"},{url:"/_next/static/media/eafabf029ad39a43-s.p.woff2",revision:"43751174b6b810eb169101a20d8c26f8"},{url:"/_next/static/media/f10b8e9d91f3edcb-s.woff2",revision:"63af7d5e18e585fad8d0220e5d551da1"},{url:"/_next/static/media/fe0777f1195381cb-s.woff2",revision:"f2a04185547c36abfa589651236a9849"},{url:"/apple-touch-icon-precomposed.png",revision:"dbbefa023479419f084cbdf4f1825c01"},{url:"/apple-touch-icon.png",revision:"dbbefa023479419f084cbdf4f1825c01"},{url:"/file.svg",revision:"d09f95206c3fa0bb9bd9fefabfd0ea71"},{url:"/globe.svg",revision:"2aaafa6a49b6563925fe440891e32717"},{url:"/icon512_maskable.png",revision:"dbbefa023479419f084cbdf4f1825c01"},{url:"/icon512_rounded.png",revision:"2c1114ba5c790903b4080816debde188"},{url:"/images/avif/beyaynet.avif",revision:"80c1a6894be30c82bae4118e7487de98"},{url:"/images/avif/buna.avif",revision:"0b91115c68864a35e4867433f6f8ee2d"},{url:"/images/avif/doro-wot.avif",revision:"935b83b93940cf19ea10f150f6488a6a"},{url:"/images/avif/dorowot.avif",revision:"3d36d3a6a35479788b9af497e6ce220b"},{url:"/images/avif/dulet.avif",revision:"7737417767d8d3dbac36c1b955ed2c52"},{url:"/images/avif/ferfir.avif",revision:"5c892fb657f5c47e99300ae412902db6"},{url:"/images/avif/ferfirbeenkulal.avif",revision:"1b54a69d1ed5d1b1c287b6727abf6d90"},{url:"/images/avif/genfo.avif",revision:"013688bfc3d09ad197ae13d3e094d5fa"},{url:"/images/avif/kitfo.avif",revision:"7ba0484075b3133afeb4b3ce6c9aa26b"},{url:"/images/avif/pizza.avif",revision:"a21df8a20e75b021a2d268be9a4e9e8a"},{url:"/images/avif/ruz be asa.avif",revision:"6a8af8b11dd3834e6c82489101ec88b7"},{url:"/images/avif/sambusa.avif",revision:"b3296bbe25319f63e84536795a7bd289"},{url:"/images/avif/sheklatibs.avif",revision:"c42beab47c3634c770cd5610fa1294c2"},{url:"/images/avif/shewarma.avif",revision:"22e29a96eb198ff6787ec4ff4cbd8e60"},{url:"/images/avif/shiro.avif",revision:"499720dbbf98dc3520f1041cb1ef4866"},{url:"/images/avif/spaghetti tomato sauce.avif",revision:"c2a5ab77b06bd0a937b4fa1c66984259"},{url:"/images/avif/tibs.avif",revision:"d0aa6b9f5fbad3c4b054eefe401e766b"},{url:"/images/logo/logo.jpg",revision:"c6fbe854416f0df6a3cae85f8a6abdbe"},{url:"/manifest.json",revision:"0a85466cc4fc8276913da4b8605ba76d"},{url:"/next.svg",revision:"8e061864f388b47f33a1c3780831193e"},{url:"/vercel.svg",revision:"c0af2f507b369b085b35ef4bbe3bcf1e"},{url:"/window.svg",revision:"a2760511c65806022ad20adf74370ff3"}],{ignoreURLParametersMatching:[]}),a.cleanupOutdatedCaches(),a.registerRoute("/",new a.NetworkFirst({cacheName:"start-url",plugins:[{cacheWillUpdate:async({request:a,response:e,event:s,state:c})=>e&&"opaqueredirect"===e.type?new Response(e.body,{status:200,statusText:"OK",headers:e.headers}):e}]}),"GET"),a.registerRoute(/^https:\/\/fonts\.(?:gstatic)\.com\/.*/i,new a.CacheFirst({cacheName:"google-fonts-webfonts",plugins:[new a.ExpirationPlugin({maxEntries:4,maxAgeSeconds:31536e3})]}),"GET"),a.registerRoute(/^https:\/\/fonts\.(?:googleapis)\.com\/.*/i,new a.StaleWhileRevalidate({cacheName:"google-fonts-stylesheets",plugins:[new a.ExpirationPlugin({maxEntries:4,maxAgeSeconds:604800})]}),"GET"),a.registerRoute(/\.(?:eot|otf|ttc|ttf|woff|woff2|font.css)$/i,new a.StaleWhileRevalidate({cacheName:"static-font-assets",plugins:[new a.ExpirationPlugin({maxEntries:4,maxAgeSeconds:604800})]}),"GET"),a.registerRoute(/\.(?:jpg|jpeg|gif|png|svg|ico|webp)$/i,new a.StaleWhileRevalidate({cacheName:"static-image-assets",plugins:[new a.ExpirationPlugin({maxEntries:64,maxAgeSeconds:86400})]}),"GET"),a.registerRoute(/\/_next\/image\?url=.+$/i,new a.StaleWhileRevalidate({cacheName:"next-image",plugins:[new a.ExpirationPlugin({maxEntries:64,maxAgeSeconds:86400})]}),"GET"),a.registerRoute(/\.(?:mp3|wav|ogg)$/i,new a.CacheFirst({cacheName:"static-audio-assets",plugins:[new a.RangeRequestsPlugin,new a.ExpirationPlugin({maxEntries:32,maxAgeSeconds:86400})]}),"GET"),a.registerRoute(/\.(?:mp4)$/i,new a.CacheFirst({cacheName:"static-video-assets",plugins:[new a.RangeRequestsPlugin,new a.ExpirationPlugin({maxEntries:32,maxAgeSeconds:86400})]}),"GET"),a.registerRoute(/\.(?:js)$/i,new a.StaleWhileRevalidate({cacheName:"static-js-assets",plugins:[new a.ExpirationPlugin({maxEntries:32,maxAgeSeconds:86400})]}),"GET"),a.registerRoute(/\.(?:css|less)$/i,new a.StaleWhileRevalidate({cacheName:"static-style-assets",plugins:[new a.ExpirationPlugin({maxEntries:32,maxAgeSeconds:86400})]}),"GET"),a.registerRoute(/\/_next\/data\/.+\/.+\.json$/i,new a.StaleWhileRevalidate({cacheName:"next-data",plugins:[new a.ExpirationPlugin({maxEntries:32,maxAgeSeconds:86400})]}),"GET"),a.registerRoute(/\.(?:json|xml|csv)$/i,new a.NetworkFirst({cacheName:"static-data-assets",plugins:[new a.ExpirationPlugin({maxEntries:32,maxAgeSeconds:86400})]}),"GET"),a.registerRoute(({url:a})=>{if(!(self.origin===a.origin))return!1;const e=a.pathname;return!e.startsWith("/api/auth/")&&!!e.startsWith("/api/")},new a.NetworkFirst({cacheName:"apis",networkTimeoutSeconds:10,plugins:[new a.ExpirationPlugin({maxEntries:16,maxAgeSeconds:86400})]}),"GET"),a.registerRoute(({url:a})=>{if(!(self.origin===a.origin))return!1;return!a.pathname.startsWith("/api/")},new a.NetworkFirst({cacheName:"others",networkTimeoutSeconds:10,plugins:[new a.ExpirationPlugin({maxEntries:32,maxAgeSeconds:86400})]}),"GET"),a.registerRoute(({url:a})=>!(self.origin===a.origin),new a.NetworkFirst({cacheName:"cross-origin",networkTimeoutSeconds:10,plugins:[new a.ExpirationPlugin({maxEntries:32,maxAgeSeconds:3600})]}),"GET")});
+if (!self.define) {
+  let e,
+    a = {};
+  const i = (i, s) => (
+    (i = new URL(i + ".js", s).href),
+    a[i] ||
+      new Promise((a) => {
+        if ("document" in self) {
+          const e = document.createElement("script");
+          ((e.src = i), (e.onload = a), document.head.appendChild(e));
+        } else ((e = i), importScripts(i), a());
+      }).then(() => {
+        let e = a[i];
+        if (!e) throw new Error(`Module ${i} didn’t register its module`);
+        return e;
+      })
+  );
+  self.define = (s, c) => {
+    const d =
+      e ||
+      ("document" in self ? document.currentScript.src : "") ||
+      location.href;
+    if (a[d]) return;
+    let n = {};
+    const t = (e) => i(e, d),
+      r = { module: { uri: d }, exports: n, require: t };
+    a[d] = Promise.all(s.map((e) => r[e] || t(e))).then((e) => (c(...e), n));
+  };
+}
+define(["./workbox-bb54ffba"], function (e) {
+  "use strict";
+  (importScripts("fallback-_Uxy4o3gAGl6DEcevxCgu.js"),
+    self.skipWaiting(),
+    e.clientsClaim(),
+    e.precacheAndRoute(
+      [
+        {
+          url: "/_next/app-build-manifest.json",
+          revision: "60d5ec28e129785ba8c4552d4fa07729",
+        },
+        {
+          url: "/_next/static/_Uxy4o3gAGl6DEcevxCgu/_buildManifest.js",
+          revision: "8a0a5ef46712ca207e59b059b639d266",
+        },
+        {
+          url: "/_next/static/_Uxy4o3gAGl6DEcevxCgu/_ssgManifest.js",
+          revision: "b6652df95db52feb4daf4eca35380933",
+        },
+        {
+          url: "/_next/static/chunks/1255-15f04a30ae2c7791.js",
+          revision: "15f04a30ae2c7791",
+        },
+        {
+          url: "/_next/static/chunks/1646.a93085a0445ba909.js",
+          revision: "a93085a0445ba909",
+        },
+        {
+          url: "/_next/static/chunks/2426-a05b313b2bb2c7ef.js",
+          revision: "a05b313b2bb2c7ef",
+        },
+        {
+          url: "/_next/static/chunks/2619-04bc32f026a0d946.js",
+          revision: "04bc32f026a0d946",
+        },
+        {
+          url: "/_next/static/chunks/2647-f8d82e825958f55d.js",
+          revision: "f8d82e825958f55d",
+        },
+        {
+          url: "/_next/static/chunks/2663-69cab45d6e090b98.js",
+          revision: "69cab45d6e090b98",
+        },
+        {
+          url: "/_next/static/chunks/3238-95319612486ebe8d.js",
+          revision: "95319612486ebe8d",
+        },
+        {
+          url: "/_next/static/chunks/3437-77a24fb11942e0cf.js",
+          revision: "77a24fb11942e0cf",
+        },
+        {
+          url: "/_next/static/chunks/3621-bd932f994ba63885.js",
+          revision: "bd932f994ba63885",
+        },
+        {
+          url: "/_next/static/chunks/4127-35d78e9d1074522e.js",
+          revision: "35d78e9d1074522e",
+        },
+        {
+          url: "/_next/static/chunks/4bd1b696-100b9d70ed4e49c1.js",
+          revision: "100b9d70ed4e49c1",
+        },
+        {
+          url: "/_next/static/chunks/5125-a5abe52821287f69.js",
+          revision: "a5abe52821287f69",
+        },
+        {
+          url: "/_next/static/chunks/5139.e4ff9cc3669129ed.js",
+          revision: "e4ff9cc3669129ed",
+        },
+        {
+          url: "/_next/static/chunks/5239-eb77b1a7e712e567.js",
+          revision: "eb77b1a7e712e567",
+        },
+        {
+          url: "/_next/static/chunks/5376-04a3d57f5f04927f.js",
+          revision: "04a3d57f5f04927f",
+        },
+        {
+          url: "/_next/static/chunks/5547-579072e2bffd46e6.js",
+          revision: "579072e2bffd46e6",
+        },
+        {
+          url: "/_next/static/chunks/6093-523c0f24cf0aa77e.js",
+          revision: "523c0f24cf0aa77e",
+        },
+        {
+          url: "/_next/static/chunks/6434-9b92a584b6d7382c.js",
+          revision: "9b92a584b6d7382c",
+        },
+        {
+          url: "/_next/static/chunks/6443-f1a4d3a1f09ca0f0.js",
+          revision: "f1a4d3a1f09ca0f0",
+        },
+        {
+          url: "/_next/static/chunks/6489-6d35c93454e03226.js",
+          revision: "6d35c93454e03226",
+        },
+        {
+          url: "/_next/static/chunks/7075-18fb72e0a1464a15.js",
+          revision: "18fb72e0a1464a15",
+        },
+        {
+          url: "/_next/static/chunks/7164-7f320ac237882a16.js",
+          revision: "7f320ac237882a16",
+        },
+        {
+          url: "/_next/static/chunks/7901-2f50b1c0bc609b82.js",
+          revision: "2f50b1c0bc609b82",
+        },
+        {
+          url: "/_next/static/chunks/795d4814-e8078a90317389b7.js",
+          revision: "e8078a90317389b7",
+        },
+        {
+          url: "/_next/static/chunks/8234-15242bb46fcf48c6.js",
+          revision: "15242bb46fcf48c6",
+        },
+        {
+          url: "/_next/static/chunks/8676-520dd085ab7930e1.js",
+          revision: "520dd085ab7930e1",
+        },
+        {
+          url: "/_next/static/chunks/8842-a701e555981b13e7.js",
+          revision: "a701e555981b13e7",
+        },
+        {
+          url: "/_next/static/chunks/8961-8eb2d1629b843a9e.js",
+          revision: "8eb2d1629b843a9e",
+        },
+        {
+          url: "/_next/static/chunks/9125-8524cb164dd6c0f5.js",
+          revision: "8524cb164dd6c0f5",
+        },
+        {
+          url: "/_next/static/chunks/9127-6cbd4cb100c0ce46.js",
+          revision: "6cbd4cb100c0ce46",
+        },
+        {
+          url: "/_next/static/chunks/9495-a7acc0abab01c3b1.js",
+          revision: "a7acc0abab01c3b1",
+        },
+        {
+          url: "/_next/static/chunks/9745-e09ae0542305a68d.js",
+          revision: "e09ae0542305a68d",
+        },
+        {
+          url: "/_next/static/chunks/9829-1d93d6e89556abfa.js",
+          revision: "1d93d6e89556abfa",
+        },
+        {
+          url: "/_next/static/chunks/app/_not-found/page-bd7c2a57bc63c0e0.js",
+          revision: "bd7c2a57bc63c0e0",
+        },
+        {
+          url: "/_next/static/chunks/app/api/admin/analytics/orders-by-type/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/admin/analytics/revenue/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/admin/analytics/top-dishes/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/admin/invite/create/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/admin/invite/register/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/admin/menu/addons/%5Bid%5D/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/admin/menu/categories/%5Bid%5D/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/admin/menu/dishes/%5Bid%5D/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/admin/menu/modifiers/%5Bid%5D/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/admin/menu/tables/%5Bid%5D/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/auth/%5B...nextauth%5D/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/images/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/invite/%5Btoken%5D/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/kitchen/%5Bid%5D/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/order/addOns/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/order/approve/cashier/%5Bid%5D/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/order/cancel/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/order/complete/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/order/create/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/order/serve/%5Bid%5D/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/register/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/waiter/delivery/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/waiter/dishes/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/api/waiter/tables/route-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/cashier/page-be9b769c4ea4fbbc.js",
+          revision: "be9b769c4ea4fbbc",
+        },
+        {
+          url: "/_next/static/chunks/app/invite/email/page-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/invite/register/page-9755b8bc279d3633.js",
+          revision: "9755b8bc279d3633",
+        },
+        {
+          url: "/_next/static/chunks/app/kitchen/page-cff01873d46e4273.js",
+          revision: "cff01873d46e4273",
+        },
+        {
+          url: "/_next/static/chunks/app/layout-c25d7eb7063ef0b1.js",
+          revision: "c25d7eb7063ef0b1",
+        },
+        {
+          url: "/_next/static/chunks/app/login/page-a0d597a6840d67eb.js",
+          revision: "a0d597a6840d67eb",
+        },
+        {
+          url: "/_next/static/chunks/app/manager/layout-9268994626596257.js",
+          revision: "9268994626596257",
+        },
+        {
+          url: "/_next/static/chunks/app/manager/page-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/owner/dashboard/page-de9b9949658a6d49.js",
+          revision: "de9b9949658a6d49",
+        },
+        {
+          url: "/_next/static/chunks/app/owner/inventory/page-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/owner/layout-8c491c2e6b4e1aaa.js",
+          revision: "8c491c2e6b4e1aaa",
+        },
+        {
+          url: "/_next/static/chunks/app/owner/menu/addons/page-bde21309bb120f08.js",
+          revision: "bde21309bb120f08",
+        },
+        {
+          url: "/_next/static/chunks/app/owner/menu/categories/page-80250a308d348a78.js",
+          revision: "80250a308d348a78",
+        },
+        {
+          url: "/_next/static/chunks/app/owner/menu/page-e004f5d90481f2b6.js",
+          revision: "e004f5d90481f2b6",
+        },
+        {
+          url: "/_next/static/chunks/app/owner/menu/tables/page-a8de7d426ac07ea3.js",
+          revision: "a8de7d426ac07ea3",
+        },
+        {
+          url: "/_next/static/chunks/app/owner/team/members/page-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/owner/team/page-27ff08125b5e258c.js",
+          revision: "27ff08125b5e258c",
+        },
+        {
+          url: "/_next/static/chunks/app/owner/team/permissions/page-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/page-92dd1295b72c7d8a.js",
+          revision: "92dd1295b72c7d8a",
+        },
+        {
+          url: "/_next/static/chunks/app/register/page-0d219411fffbf108.js",
+          revision: "0d219411fffbf108",
+        },
+        {
+          url: "/_next/static/chunks/app/unauthorized/page-b92e5b11cb650bbb.js",
+          revision: "b92e5b11cb650bbb",
+        },
+        {
+          url: "/_next/static/chunks/app/waiter/delivery/page-504778a4fd1588f4.js",
+          revision: "504778a4fd1588f4",
+        },
+        {
+          url: "/_next/static/chunks/app/waiter/page-cd179a8e2b220c1a.js",
+          revision: "cd179a8e2b220c1a",
+        },
+        {
+          url: "/_next/static/chunks/app/waiter/settings/page-9ff31d2850072320.js",
+          revision: "9ff31d2850072320",
+        },
+        {
+          url: "/_next/static/chunks/app/waiter/tables/page-9015fe75b14912cd.js",
+          revision: "9015fe75b14912cd",
+        },
+        {
+          url: "/_next/static/chunks/framework-0907bc41f77e1d3c.js",
+          revision: "0907bc41f77e1d3c",
+        },
+        {
+          url: "/_next/static/chunks/main-1eb5617e755fbf53.js",
+          revision: "1eb5617e755fbf53",
+        },
+        {
+          url: "/_next/static/chunks/main-app-efe5d70af4be74eb.js",
+          revision: "efe5d70af4be74eb",
+        },
+        {
+          url: "/_next/static/chunks/pages/_app-e8b861c87f6f033c.js",
+          revision: "e8b861c87f6f033c",
+        },
+        {
+          url: "/_next/static/chunks/pages/_error-c8f84f7bd11d43d4.js",
+          revision: "c8f84f7bd11d43d4",
+        },
+        {
+          url: "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+          revision: "846118c33b2c0e922d7b3a7676f81f6f",
+        },
+        {
+          url: "/_next/static/chunks/webpack-f5ab5a054dde8e5b.js",
+          revision: "f5ab5a054dde8e5b",
+        },
+        {
+          url: "/_next/static/css/f4054345e8e0da1d.css",
+          revision: "f4054345e8e0da1d",
+        },
+        {
+          url: "/_next/static/media/034d78ad42e9620c-s.woff2",
+          revision: "be7c930fceb794521be0a68e113a71d8",
+        },
+        {
+          url: "/_next/static/media/0484562807a97172-s.p.woff2",
+          revision: "b550bca8934bd86812d1f5e28c9cc1de",
+        },
+        {
+          url: "/_next/static/media/29a4aea02fdee119-s.woff2",
+          revision: "69d9d2cdadeab7225297d50fc8e48e8b",
+        },
+        {
+          url: "/_next/static/media/29e7bbdce9332268-s.woff2",
+          revision: "9e3ecbe4bb4c6f0b71adc1cd481c2bdc",
+        },
+        {
+          url: "/_next/static/media/8888a3826f4a3af4-s.p.woff2",
+          revision: "792477d09826b11d1e5a611162c9797a",
+        },
+        {
+          url: "/_next/static/media/a1386beebedccca4-s.woff2",
+          revision: "d3aa06d13d3cf9c0558927051f3cb948",
+        },
+        {
+          url: "/_next/static/media/b957ea75a84b6ea7-s.p.woff2",
+          revision: "0bd523f6049956faaf43c254a719d06a",
+        },
+        {
+          url: "/_next/static/media/c3bc380753a8436c-s.woff2",
+          revision: "5a1b7c983a9dc0a87a2ff138e07ae822",
+        },
+        {
+          url: "/_next/static/media/db911767852bc875-s.woff2",
+          revision: "9516f567cd80b0f418bba2f1299ed6d1",
+        },
+        {
+          url: "/_next/static/media/eafabf029ad39a43-s.p.woff2",
+          revision: "43751174b6b810eb169101a20d8c26f8",
+        },
+        {
+          url: "/_next/static/media/f10b8e9d91f3edcb-s.woff2",
+          revision: "63af7d5e18e585fad8d0220e5d551da1",
+        },
+        {
+          url: "/_next/static/media/fe0777f1195381cb-s.woff2",
+          revision: "f2a04185547c36abfa589651236a9849",
+        },
+        { url: "/_offline", revision: "_Uxy4o3gAGl6DEcevxCgu" },
+        {
+          url: "/apple-touch-icon-precomposed.png",
+          revision: "dbbefa023479419f084cbdf4f1825c01",
+        },
+        {
+          url: "/apple-touch-icon.png",
+          revision: "dbbefa023479419f084cbdf4f1825c01",
+        },
+        { url: "/file.svg", revision: "d09f95206c3fa0bb9bd9fefabfd0ea71" },
+        { url: "/globe.svg", revision: "2aaafa6a49b6563925fe440891e32717" },
+        {
+          url: "/icon512_maskable.png",
+          revision: "dbbefa023479419f084cbdf4f1825c01",
+        },
+        {
+          url: "/icon512_rounded.png",
+          revision: "2c1114ba5c790903b4080816debde188",
+        },
+        {
+          url: "/images/avif/beyaynet.avif",
+          revision: "80c1a6894be30c82bae4118e7487de98",
+        },
+        {
+          url: "/images/avif/buna.avif",
+          revision: "0b91115c68864a35e4867433f6f8ee2d",
+        },
+        {
+          url: "/images/avif/doro-wot.avif",
+          revision: "935b83b93940cf19ea10f150f6488a6a",
+        },
+        {
+          url: "/images/avif/dorowot.avif",
+          revision: "3d36d3a6a35479788b9af497e6ce220b",
+        },
+        {
+          url: "/images/avif/dulet.avif",
+          revision: "7737417767d8d3dbac36c1b955ed2c52",
+        },
+        {
+          url: "/images/avif/ferfir.avif",
+          revision: "5c892fb657f5c47e99300ae412902db6",
+        },
+        {
+          url: "/images/avif/ferfirbeenkulal.avif",
+          revision: "1b54a69d1ed5d1b1c287b6727abf6d90",
+        },
+        {
+          url: "/images/avif/genfo.avif",
+          revision: "013688bfc3d09ad197ae13d3e094d5fa",
+        },
+        {
+          url: "/images/avif/kitfo.avif",
+          revision: "7ba0484075b3133afeb4b3ce6c9aa26b",
+        },
+        {
+          url: "/images/avif/pizza.avif",
+          revision: "a21df8a20e75b021a2d268be9a4e9e8a",
+        },
+        {
+          url: "/images/avif/ruz be asa.avif",
+          revision: "6a8af8b11dd3834e6c82489101ec88b7",
+        },
+        {
+          url: "/images/avif/sambusa.avif",
+          revision: "b3296bbe25319f63e84536795a7bd289",
+        },
+        {
+          url: "/images/avif/sheklatibs.avif",
+          revision: "c42beab47c3634c770cd5610fa1294c2",
+        },
+        {
+          url: "/images/avif/shewarma.avif",
+          revision: "22e29a96eb198ff6787ec4ff4cbd8e60",
+        },
+        {
+          url: "/images/avif/shiro.avif",
+          revision: "499720dbbf98dc3520f1041cb1ef4866",
+        },
+        {
+          url: "/images/avif/spaghetti tomato sauce.avif",
+          revision: "c2a5ab77b06bd0a937b4fa1c66984259",
+        },
+        {
+          url: "/images/avif/tibs.avif",
+          revision: "d0aa6b9f5fbad3c4b054eefe401e766b",
+        },
+        {
+          url: "/images/logo/logo.jpg",
+          revision: "c6fbe854416f0df6a3cae85f8a6abdbe",
+        },
+        { url: "/manifest.json", revision: "1bb35461d19eef387e324f20058ec01c" },
+        { url: "/next.svg", revision: "8e061864f388b47f33a1c3780831193e" },
+        { url: "/vercel.svg", revision: "c0af2f507b369b085b35ef4bbe3bcf1e" },
+        { url: "/window.svg", revision: "a2760511c65806022ad20adf74370ff3" },
+      ],
+      { ignoreURLParametersMatching: [] }
+    ),
+    e.cleanupOutdatedCaches(),
+    e.registerRoute(
+      "/",
+      new e.NetworkFirst({
+        cacheName: "start-url",
+        plugins: [
+          {
+            cacheWillUpdate: async ({
+              request: e,
+              response: a,
+              event: i,
+              state: s,
+            }) =>
+              a && "opaqueredirect" === a.type
+                ? new Response(a.body, {
+                    status: 200,
+                    statusText: "OK",
+                    headers: a.headers,
+                  })
+                : a,
+          },
+          { handlerDidError: async ({ request: e }) => self.fallback(e) },
+        ],
+      }),
+      "GET"
+    ),
+    e.registerRoute(
+      /^\/waiter\/?.*/,
+      new e.NetworkFirst({
+        cacheName: "pages-cache",
+        networkTimeoutSeconds: 5,
+        plugins: [
+          new e.ExpirationPlugin({ maxEntries: 50, maxAgeSeconds: 86400 }),
+          { handlerDidError: async ({ request: e }) => self.fallback(e) },
+        ],
+      }),
+      "GET"
+    ),
+    e.registerRoute(
+      /^.*\/$/,
+      new e.StaleWhileRevalidate({
+        cacheName: "all-pages",
+        plugins: [
+          new e.ExpirationPlugin({ maxEntries: 50 }),
+          { handlerDidError: async ({ request: e }) => self.fallback(e) },
+        ],
+      }),
+      "GET"
+    ));
+});

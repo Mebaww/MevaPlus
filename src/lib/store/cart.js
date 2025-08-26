@@ -3,7 +3,7 @@ import { create } from "zustand";
 export const useCartStore = create((set) => ({
 
   cart: {},
-  selectedTable: null, // This is the single, definitive declaration of selectedTable's initial state
+  selectedTable: null, 
 
   addToCart: (item) =>
     set((state) => {

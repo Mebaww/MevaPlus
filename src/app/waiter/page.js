@@ -7,6 +7,7 @@ import OngoingOrders from "@/components/waiter/orders/onGoingOrders";
 import ResponsiveLayout from "@/components/layouts/ResponsiveLayouts";
 import TopBar from "@/components/shared/topbar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cacheMenu, getCachedMenu } from "@/lib/cache/MenuCache";
 
 export default function POSDashboard() {
   const [loading, setLoading] = useState(true);
@@ -18,13 +19,25 @@ export default function POSDashboard() {
 
   useEffect(() => {
     async function fetchData() {
+      // Try to load cached menu first
+      const cached = await getCachedMenu();
+      if (cached) {
+        setData({
+          categories: cached.categories || [],
+          allDishes: cached.allDishes || [],
+          orders: [],
+        });
+        setLoading(false);
+      }
+
       try {
         const res = await axios.get("/api/waiter/dishes");
         setData(res.data);
-      } catch (error) {
-        console.error("Failed to fetch POS data", error);
-      } finally {
+        await cacheMenu(res.data); // Save latest to IndexedDB
         setLoading(false);
+      } catch (err) {
+        console.warn("Offline: using cached menu", err);
+        if (!cached) setLoading(false);
       }
     }
 
@@ -35,10 +48,7 @@ export default function POSDashboard() {
     return (
       <ResponsiveLayout>
         <div className="space-y-4 px-2 pb-[80px] pt-2">
-          {/* Skeleton for TopBar */}
           <Skeleton className="h-10 w-full rounded-xl bg-muted/50" />
-
-          {/* Skeleton for Ongoing Orders */}
           <div className="space-y-3">
             <Skeleton className="h-6 w-1/3 bg-muted/50" />
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
@@ -47,7 +57,6 @@ export default function POSDashboard() {
               ))}
             </div>
           </div>
-          {/* Skeleton for Dish Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mt-4">
             {Array.from({ length: 8 }).map((_, i) => (
               <div key={i} className="space-y-2">
