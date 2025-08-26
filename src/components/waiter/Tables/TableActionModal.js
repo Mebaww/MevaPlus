@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -16,14 +16,7 @@ import {
   AlertDialogCancel,
   AlertDialogAction,
 } from "@/components/ui/alert-dialog";
-import {
-  X,
-  Check,
-  Plus,
-  AlertCircle,
-  Utensils,
-  Eye,
-} from "lucide-react";
+import { X, Check, Plus, AlertCircle, Utensils, Eye } from "lucide-react";
 import axios from "axios";
 import { useRouter } from "next/navigation";
 import { useCartStore } from "@/lib/store/cart";
@@ -33,15 +26,13 @@ import { Button } from "@/components/ui/button";
 import { useSession } from "next-auth/react";
 import { useSocket } from "@/hooks/use-socket";
 
-export default function TableActionDialog({
-  open,
-  onClose,
-  tableId,
-  tableName,
-  visits = [],
-}) {
+export default function TableActionDialog({ open, onClose, tableId, tableName, visits = [] }) {
   const router = useRouter();
   const assignTable = useCartStore((s) => s.assignTable);
+const ordersQueue = useCartStore((s) => s.ordersQueue);
+const syncOrders = useCartStore((s) => s.syncOrders);
+
+
   const { data: session } = useSession();
   const businessId = session?.user?.businessId;
   const { socket, isConnected } = useSocket(businessId);
@@ -52,7 +43,11 @@ export default function TableActionDialog({
   const [loading, setLoading] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null);
 
-  const allOrders = visits.flatMap((visit) => visit.orders || []);
+  // Combine online and offline orders for this table
+  const allOrders = [
+    ...visits.flatMap((v) => v.orders || []),
+    ...ordersQueue.filter((o) => o.tableId === tableId),
+  ];
 
   const handleAssignNewOrder = () => {
     assignTable({ id: tableId, name: tableName });
@@ -68,24 +63,33 @@ export default function TableActionDialog({
   };
 
   const handleConfirm = async () => {
-    if (!confirmAction || !selectedOrder?.id) return;
+    if (!confirmAction || !selectedOrder) return;
 
     setLoading(true);
+
     try {
-      const endpoint =
-        confirmAction === "complete"
-          ? "/api/order/complete"
-          : "/api/order/cancel";
-
-      const { data: updatedOrder } = await axios.post(endpoint, {
-        orderId: selectedOrder.id,
-      });
-
-      if (isConnected) {
-        socket.emit("order-status-update", { order: updatedOrder, room: businessId });
-        console.log("Sent order status update via socket:", updatedOrder.id);
+      // Offline order handling
+      if (selectedOrder.offline) {
+        if (confirmAction === "complete" || confirmAction === "cancel") {
+          // Remove offline order locally
+          useCartStore.getState().setOrdersQueue(
+            ordersQueue.filter((o) => o.offlineId !== selectedOrder.offlineId)
+          );
+        }
+        alert(`Offline order marked as ${confirmAction}. It will sync when online.`);
       } else {
-        console.warn("Socket not connected. The table status will not update in real-time.");
+        const endpoint =
+          confirmAction === "complete"
+            ? "/api/order/complete"
+            : "/api/order/cancel";
+
+        const { data: updatedOrder } = await axios.post(endpoint, {
+          orderId: selectedOrder.id,
+        });
+
+        if (isConnected) {
+          socket.emit("order-status-update", { order: updatedOrder, room: businessId });
+        }
       }
 
       onClose();
@@ -97,6 +101,13 @@ export default function TableActionDialog({
       setConfirmAction(null);
     }
   };
+
+  // Automatically try to sync offline orders when online
+  useEffect(() => {
+    if (navigator.onLine && ordersQueue.length > 0) {
+      syncOrders();
+    }
+  }, [ordersQueue, syncOrders]);
 
   return (
     <>
@@ -113,11 +124,13 @@ export default function TableActionDialog({
               </label>
               <select
                 id="order-select"
-                className="w-full  rounded-xl px-2 py-3 bg-card"
-                value={selectedOrder?.id || ""}
+                className="w-full rounded-xl px-2 py-3 bg-card"
+                value={selectedOrder?.id || selectedOrder?.offlineId || ""}
                 onChange={(e) => {
                   const order = allOrders.find(
-                    (o) => o.id.toString() === e.target.value
+                    (o) =>
+                      o.id?.toString() === e.target.value ||
+                      o.offlineId === e.target.value
                   );
                   setSelectedOrder(order || null);
                 }}
@@ -126,9 +139,14 @@ export default function TableActionDialog({
                   -- Select an order --
                 </option>
                 {allOrders.map((order) => (
-                  <option key={order.id} value={order.id}>
-                    #{order.id} - {order.status} -{" "}
-                    {new Date(order.createdAt).toLocaleString()}
+                  <option
+                    key={order.id || order.offlineId}
+                    value={order.id || order.offlineId}
+                  >
+                    #{order.id || "OFF"} - {order.status} -{" "}
+                    {order.createdAt
+                      ? new Date(order.createdAt).toLocaleString()
+                      : "Offline (No Date)"}
                   </option>
                 ))}
               </select>
@@ -182,7 +200,7 @@ export default function TableActionDialog({
 
       {showAddOnModal && selectedOrder && (
         <AddOnModal
-          orderId={selectedOrder.id}
+          orderId={selectedOrder.id || selectedOrder.offlineId}
           dish={selectedOrder.items?.[0]?.dish}
           onClose={() => setShowAddOnModal(false)}
         />
@@ -205,8 +223,8 @@ export default function TableActionDialog({
           </AlertDialogHeader>
 
           <p className="text-sm text-foreground">
-            Are you sure you want to {confirmAction} order #{selectedOrder?.id} at
-            table {tableName}?
+            Are you sure you want to {confirmAction} order #
+            {selectedOrder?.id || "OFF"} at table {tableName}?
           </p>
 
           <AlertDialogFooter className="mt-4">
@@ -214,7 +232,11 @@ export default function TableActionDialog({
             <AlertDialogAction
               onClick={handleConfirm}
               disabled={loading}
-              className={confirmAction === "cancel" ? "bg-red-600 hover:bg-red-700 dark:bg-red-500 dark:text-white" : "text-white"}
+              className={
+                confirmAction === "cancel"
+                  ? "bg-red-600 hover:bg-red-700 dark:bg-red-500 dark:text-white"
+                  : "text-white"
+              }
             >
               Yes, {confirmAction === "cancel" ? "Cancel" : "Complete"}
             </AlertDialogAction>

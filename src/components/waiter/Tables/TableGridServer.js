@@ -15,14 +15,7 @@ export default function TableGrid() {
     if (!navigator.onLine) {
       // Offline: load from cache
       const cached = await getCachedTables();
-      if (cached) {
-        setData({
-          tables: cached.tables || [],
-          visits: cached.visits || [],
-        });
-      } else {
-        setData({ tables: [], visits: [] });
-      }
+      setData(cached ?? { tables: [], visits: [] });
       setLoading(false);
       return;
     }
@@ -34,14 +27,7 @@ export default function TableGrid() {
     } catch (err) {
       console.warn("Failed to fetch tables, using cache...", err);
       const cached = await getCachedTables();
-      if (cached) {
-        setData({
-          tables: cached.tables || [],
-          visits: cached.visits || [],
-        });
-      } else {
-        setData({ tables: [], visits: [] });
-      }
+      setData(cached ?? { tables: [], visits: [] });
     } finally {
       setLoading(false);
     }
@@ -52,7 +38,7 @@ export default function TableGrid() {
 
     function handleOnline() {
       setIsOffline(false);
-      fetchTableData(); // Re-fetch when back online
+      fetchTableData(); // re-fetch on reconnect
     }
 
     function handleOffline() {

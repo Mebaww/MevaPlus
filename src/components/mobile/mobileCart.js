@@ -26,7 +26,7 @@ export default function MobileCart() {
   const [isExpanded, setIsExpanded] = useState(false);
   const [noteTargetItem, setNoteTargetItem] = useState(null);
   const [expandedItems, setExpandedItems] = useState({});
-
+  const [loading, setLoading] = useState()
   const {
     cart,
     addToCart,
@@ -41,7 +41,7 @@ export default function MobileCart() {
   } = useCartStore();
   const router = useRouter();
   const pathname = usePathname();
-  const isDeliveryMode = pathname === "/waiter/delivery";
+  const isDelivery = pathname === "/waiter/delivery";
 
   const { data: session } = useSession();
   const user = session?.user;
@@ -76,109 +76,124 @@ export default function MobileCart() {
 
   if (cartItems.length === 0) return null;
 
- const handlePlaceOrder = async () => {
-  if (!selectedTable && !isDelivery) {
-    router.push("/waiter/tables");
-    return;
-  }
+  const handlePlaceOrder = async () => {
+    if (!selectedTable && !isDelivery) {
+      router.push("/waiter/tables");
+      return;
+    }
 
-  const orderItems = items.map(
-    ({
-      dishId,
-      name,
-      quantity,
-      price,
-      note,
-      directAddOns,
-      modifierGroups,
-    }) => {
-      const basePrice = price * quantity;
-      const addOnsTotal = (directAddOns || []).reduce(
-        (acc, addon) => acc + addon.price * (addon.quantity || 0),
-        0
-      );
-      const modifiersTotal = (modifierGroups || []).reduce((groupSum, group) => {
-        const optionsTotal = (group.selectedOptions || []).reduce(
-          (optSum, opt) => optSum + opt.price * (opt.quantity || 0),
-          0
-        );
-        return groupSum + optionsTotal;
-      }, 0);
+    if (!user) {
+      toast.error("Please log in to place an order.");
+      router.push("/login");
+      return;
+    }
 
-      return {
+    if (cartItems.length === 0) {
+      toast.error("Cart is empty.");
+      return;
+    }
+
+    const orderItems = cartItems.map(
+      ({
         dishId,
         name,
         quantity,
-        basePrice,
-        addOnsTotal,
-        modifiersTotal,
-        totalPrice: basePrice + addOnsTotal + modifiersTotal,
-        ...(isDelivery ? {} : { note: note || "" }),
-        addOns: (directAddOns || [])
-          .filter((a) => a.quantity > 0)
-          .map((addon) => ({
-            addOnId: addon.id,
-            name: addon.name,
-            quantity: addon.quantity,
-            price: addon.price,
-          })),
-        modifiers: (modifierGroups || []).map((group) => ({
-          groupId: group.id,
-          groupName: group.name,
-          options: (group.selectedOptions || [])
-            .filter((opt) => opt.quantity > 0)
-            .map((opt) => ({
-              modifierOptionId: opt.id,
-              name: opt.name,
-              quantity: opt.quantity,
-              price: opt.price,
+        price,
+        note,
+        directAddOns,
+        modifierGroups,
+      }) => {
+        const basePrice = price * quantity;
+        const addOnsTotal = (directAddOns || []).reduce(
+          (acc, addon) => acc + addon.price * (addon.quantity || 0),
+          0
+        );
+        const modifiersTotal = (modifierGroups || []).reduce(
+          (groupSum, group) => {
+            const optionsTotal = (group.selectedOptions || []).reduce(
+              (optSum, opt) => optSum + opt.price * (opt.quantity || 0),
+              0
+            );
+            return groupSum + optionsTotal;
+          },
+          0
+        );
+        const totalPrice = basePrice + addOnsTotal + modifiersTotal;
+
+        return {
+          dishId,
+          name,
+          quantity,
+          basePrice,
+          addOnsTotal,
+          modifiersTotal,
+          totalPrice,
+          ...(isDelivery ? {} : { note: note || "" }),
+          addOns: (directAddOns || [])
+            .filter((a) => a.quantity > 0)
+            .map((addon) => ({
+              addOnId: addon.id,
+              name: addon.name,
+              quantity: addon.quantity,
+              price: addon.price,
             })),
-        })),
-      };
-    }
-  );
-
-  const orderPayload = {
-    type: isDelivery ? "delivery" : "dine_in",
-    tableId: isDelivery ? null : selectedTable?.id,
-    businessId,
-    guests: 1,
-    userId: user.id,
-    total,
-    items: orderItems,
-  };
-
-  try {
-    setIsLoading(true);
-
-    if (navigator.onLine) {
-      // Online: send order immediately
-      const { data } = await axios.post("/api/order/create", orderPayload);
-
-      if (data.success) {
-        toast.success("Order placed successfully!");
-        if (isConnected) {
-          socket.emit("order-placed", { order: data.order, room: businessId });
-        }
-        clearCart();
-        router.push("/waiter");
-      } else {
-        toast.error(data.error || "Failed to place order.");
+          modifiers: (modifierGroups || []).map((group) => ({
+            groupId: group.id,
+            groupName: group.name,
+            options: (group.selectedOptions || [])
+              .filter((opt) => opt.quantity > 0)
+              .map((opt) => ({
+                modifierOptionId: opt.id,
+                name: opt.name,
+                quantity: opt.quantity,
+                price: opt.price,
+              })),
+          })),
+        };
       }
-    } else {
-      // Offline: add to local queue
-      useCartStore.getState().addOfflineOrder(orderPayload);
-      toast.success("You are offline. Order queued and will sync later.");
-      clearCart();
-      router.push("/waiter");
-    }
-  } catch (error) {
-    toast.error("An error occurred while placing the order.");
-    console.error("Axios error:", error);
-  } finally {
-    setIsLoading(false);
-  }
-};
+    );
+
+    const orderPayload = {
+      type: isDelivery ? "delivery" : "dine_in",
+      tableId: isDelivery ? null : selectedTable?.id,
+      businessId: user.businessId,
+      guests: 1,
+      userId: user.id,
+      total: totalAmount,
+      items: orderItems,
+    };
+
+     try {
+        setLoading(true);
+    
+        if (navigator.onLine) {
+          // Online: send order immediately
+          const { data } = await axios.post("/api/order/create", orderPayload);
+    
+          if (data.success) {
+            toast.success("Order placed successfully!");
+            if (isConnected) {
+              socket.emit("order-placed", { order: data.order, room: businessId });
+            }
+            clearCart();
+            router.push("/waiter");
+          } else {
+            toast.error(data.error || "Failed to place order.");
+          }
+        } else {
+          // Offline: add to local queue
+          useCartStore.getState().addOfflineOrder(orderPayload);
+          toast.success("You are offline. Order queued and will sync later.");
+          clearCart();
+          router.push("/waiter");
+        }
+      } catch (error) {
+        toast.error("An error occurred while placing the order.");
+        console.error("Axios error:", error);
+      } finally {
+        setLoading(false);
+      }
+  };
 
   return (
     <>
@@ -425,7 +440,7 @@ export default function MobileCart() {
               onClick={handlePlaceOrder}
               disabled={false}
             >
-              {isDeliveryMode
+              {isDelivery
                 ? "Place Order"
                 : selectedTable
                 ? `Submit Order for Table: ${selectedTable.name}`

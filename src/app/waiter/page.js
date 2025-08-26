@@ -77,9 +77,6 @@ export default function POSDashboard() {
   if (loading) {
     return (
       <ResponsiveLayout>
-        <div className="flex justify-end p-2">
-          {isOffline && <CloudOff className="text-red-500" />}
-        </div>
         <div className="space-y-4 px-2 pb-[80px] pt-2">
           <Skeleton className="h-10 w-full rounded-xl bg-muted/50" />
           <div className="space-y-3">
