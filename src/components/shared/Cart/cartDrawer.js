@@ -69,7 +69,7 @@ const CartDrawer = () => {
       [itemName]: !prev[itemName],
     }));
   };
-const handleAssignClick = async () => {
+const handlePlaceOrder = async () => {
   if (!selectedTable && !isDelivery) {
     router.push("/waiter/tables");
     return;
@@ -383,7 +383,7 @@ const handleAssignClick = async () => {
             <span>{total.toFixed(2)} Birr</span>
           </div>
           <button
-            onClick={handleAssignClick}
+            onClick={handlePlaceOrder}
             className={`w-full py-2.5 rounded-xl font-semibold bg-primary text-sm transition ${
               selectedTable
                 ? "bg-green-600 hover:bg-green-700 text-white"
