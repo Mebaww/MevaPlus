@@ -58,6 +58,7 @@
     "socket.io-client": "^4.8.1",
     "tailwind-merge": "^3.3.1",
     "timeago.js": "^4.0.0-beta.3",
+    "uuid": "^11.1.0",
     "vaul": "^1.1.2",
     "zod": "^3.25.71",
     "zustand": "^5.0.5"

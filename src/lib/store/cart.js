@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import axios from "axios";
-
+import { v4 as uuidv4 } from "uuid";
 export const useCartStore = create((set, get) => ({
   cart: {},
   selectedTable: null,
@@ -8,10 +8,22 @@ export const useCartStore = create((set, get) => ({
   // Offline orders queue
   ordersQueue: [],
 
+  //socket logic
+  socket: null,
+  isConnected: false,
+  businessId: null,
+
+  setsocket: (socket, businessId) =>
+    set({ socket, isConnected: !!socket, businessId }),
   // --- Cart actions ---
   addToCart: (item) =>
     set((state) => {
-      if (!item || typeof item.name !== "string" || typeof item.price !== "number" || isNaN(item.price)) {
+      if (
+        !item ||
+        typeof item.name !== "string" ||
+        typeof item.price !== "number" ||
+        isNaN(item.price)
+      ) {
         console.warn("Invalid item for cart:", item);
         return state;
       }
@@ -30,15 +42,24 @@ export const useCartStore = create((set, get) => ({
         };
       }
 
-      const initializedDirectAddOns = (item.directAddOns || []).map((a) => ({ ...a, quantity: 0 }));
-      const initializedModifierGroups = (item.modifierGroups || []).map((group) => {
-        let initialSelectedOptions = [];
-        const groupType = "single";
-        if (group.options && group.options.length > 0) {
-          initialSelectedOptions = [{ ...group.options[0], quantity: 1 }];
+      const initializedDirectAddOns = (item.directAddOns || []).map((a) => ({
+        ...a,
+        quantity: 0,
+      }));
+      const initializedModifierGroups = (item.modifierGroups || []).map(
+        (group) => {
+          let initialSelectedOptions = [];
+          const groupType = "single";
+          if (group.options && group.options.length > 0) {
+            initialSelectedOptions = [{ ...group.options[0], quantity: 1 }];
+          }
+          return {
+            ...group,
+            type: groupType,
+            selectedOptions: initialSelectedOptions,
+          };
         }
-        return { ...group, type: groupType, selectedOptions: initialSelectedOptions };
-      });
+      );
 
       return {
         cart: {
@@ -58,28 +79,47 @@ export const useCartStore = create((set, get) => ({
       const cartEntry = state.cart[itemName];
       if (!cartEntry) return state;
 
-      const updatedModifierGroups = (cartEntry.modifierGroups ?? []).map((group) => {
-        if (group.name !== groupName) return group;
+      const updatedModifierGroups = (cartEntry.modifierGroups ?? []).map(
+        (group) => {
+          if (group.name !== groupName) return group;
 
-        const optionToSelect = group.options.find(opt => opt.id === optionId);
-        if (!optionToSelect) return group;
+          const optionToSelect = group.options.find(
+            (opt) => opt.id === optionId
+          );
+          if (!optionToSelect) return group;
 
-        if (group.type === "single") {
-          return { ...group, selectedOptions: [{ ...optionToSelect, quantity: 1 }] };
+          if (group.type === "single") {
+            return {
+              ...group,
+              selectedOptions: [{ ...optionToSelect, quantity: 1 }],
+            };
+          }
+
+          if (group.type === "multiple") {
+            const isSelected = (group.selectedOptions || []).some(
+              (opt) => opt.id === optionId
+            );
+            const newSelected = isSelected
+              ? (group.selectedOptions || []).filter(
+                  (opt) => opt.id !== optionId
+                )
+              : [
+                  ...(group.selectedOptions || []),
+                  { ...optionToSelect, quantity: 1 },
+                ];
+            return { ...group, selectedOptions: newSelected };
+          }
+
+          return group;
         }
+      );
 
-        if (group.type === "multiple") {
-          const isSelected = (group.selectedOptions || []).some(opt => opt.id === optionId);
-          const newSelected = isSelected
-            ? (group.selectedOptions || []).filter(opt => opt.id !== optionId)
-            : [...(group.selectedOptions || []), { ...optionToSelect, quantity: 1 }];
-          return { ...group, selectedOptions: newSelected };
-        }
-
-        return group;
-      });
-
-      return { cart: { ...state.cart, [itemName]: { ...cartEntry, modifierGroups: updatedModifierGroups } } };
+      return {
+        cart: {
+          ...state.cart,
+          [itemName]: { ...cartEntry, modifierGroups: updatedModifierGroups },
+        },
+      };
     }),
 
   removeFromCart: (itemName) =>
@@ -113,7 +153,12 @@ export const useCartStore = create((set, get) => ({
         addon.id === addonId ? { ...addon, quantity } : addon
       );
 
-      return { cart: { ...state.cart, [itemName]: { ...cartEntry, directAddOns: updatedDirectAddOns } } };
+      return {
+        cart: {
+          ...state.cart,
+          [itemName]: { ...cartEntry, directAddOns: updatedDirectAddOns },
+        },
+      };
     }),
 
   updateNote: (itemName, note) =>
@@ -134,59 +179,75 @@ export const useCartStore = create((set, get) => ({
   clearAddonEditOnlyItem: () => set({ addonEditOnlyItemName: null }),
 
   // --- Offline order support ---
+ 
+    
   addOfflineOrder: (order) =>
+  set((state) => ({
+    ordersQueue: [
+      ...state.ordersQueue,
+      { ...order, pendingSync: true, offlineId: uuidv4() }, // keep offlineId for tracking
+    ],
+  })),
+
+cancelOfflineOrder: (offlineId) =>
+  set((state) => ({
+    ordersQueue: state.ordersQueue.filter((o) => o.offlineId !== offlineId),
+  })),
+
+completeOrder: async (order) => {
+  if (order.pendingSync) {
+    // mark offline order as completed
     set((state) => ({
-      ordersQueue: [
-        ...state.ordersQueue,
-        { ...order, pendingSync: true, offlineId: Date.now() },
-      ],
-    })),
-
-  cancelOfflineOrder: (offlineId) =>
-    set((state) => ({
-      ordersQueue: state.ordersQueue.filter(o => o.offlineId !== offlineId),
-    })),
-
-  completeOrder: async (order) => {
-    if (order.pendingSync) {
-      // mark offline order as completed
-      set((state) => ({
-        ordersQueue: state.ordersQueue.map(o =>
-          o.offlineId === order.offlineId ? { ...o, status: "completed" } : o
-        ),
-      }));
-    } else {
-      // send to server if already synced
-      try {
-        await axios.post(`/api/order/complete/${order.id}`);
-      } catch (err) {
-        console.warn("Failed to complete server order:", err);
-      }
+      ordersQueue: state.ordersQueue.map((o) =>
+        o.offlineId === order.offlineId ? { ...o, status: "completed" } : o
+      ),
+    }));
+  } else {
+    // send to server if already synced
+    try {
+      await axios.post(`/api/order/complete/${order.id}`);
+    } catch (err) {
+      console.warn("Failed to complete server order:", err);
     }
-  },
+  }
+},
 
-  syncOrders: async () => {
-    const state = get();
-    const successful = [];
+syncOrders: async () => {
+  const state = get();
+  const successfullySynced = [];
 
-    for (let order of state.ordersQueue) {
-      try {
-        const res = await axios.post("/api/order/create", order);
-        successful.push(order);
-      } catch (err) {
-        console.warn("Failed to sync order:", err);
+  for (let offlineOrder of state.ordersQueue) {
+    try {
+      // Send offline order to server
+      const res = await axios.post("/api/order/create", offlineOrder);
+      const realOrder = res.data.order; // server returns order with real id
+
+      // Replace offline order in queue with real server order
+      successfullySynced.push(offlineOrder);
+
+      if (state.socket && state.isConnected) {
+        // Emit the real order id to cashier client
+        state.socket.emit("order-placed", { order: realOrder, room: state.businessId });
       }
+    } catch (err) {
+      console.warn("Failed to sync order:", err);
     }
-
-    set({ ordersQueue: state.ordersQueue.filter(o => !successful.includes(o)) });
-    // optionally refresh server orders here
-  },
+  }
+  set({
+    ordersQueue: state.ordersQueue.filter(
+      (o) => !successfullySynced.includes(o)
+    ),
+  });
+},
 
   // --- Selectors ---
   getTableOrders: () => {
     const { ordersQueue } = get();
     const serverOrders = getServerOrders(); // define or pass in server orders separately
-    const combined = [...serverOrders, ...ordersQueue.map(o => ({ ...o, pendingSync: true }))];
+    const combined = [
+      ...serverOrders,
+      ...ordersQueue.map((o) => ({ ...o, pendingSync: true })),
+    ];
 
     return combined.reduce((acc, order) => {
       if (!acc[order.tableId]) acc[order.tableId] = [];

@@ -4,6 +4,7 @@ import { useSession } from "next-auth/react";
 import { useSocket } from "@/hooks/use-socket";
 import CashierCard from "@/components/cashier/CashierCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
+import { ModeToggle } from "../mode-toggle";
 
 export default function CashierClient({ initialOrders }) {
   const [pendingOrders, setPendingOrders] = useState(initialOrders || '');
@@ -60,7 +61,9 @@ export default function CashierClient({ initialOrders }) {
 
   return (
     <div className="p-6">
-      <h1 className="text-3xl font-bold mb-6 text-popover-foreground">Cashier Panel</h1>
+    <div className="flex justify-between"><h1 className="text-3xl font-bold mb-6 text-popover-foreground">Cashier Panel</h1>
+      <ModeToggle /></div>
+      
       <Tabs defaultValue="pending" className="w-full">
         <TabsList className="mb-6">
           <TabsTrigger value="pending">Pending Orders</TabsTrigger>

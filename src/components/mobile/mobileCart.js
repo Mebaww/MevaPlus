@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCartStore } from "@/lib/store/cart";
 import {
   X,
@@ -67,6 +67,12 @@ export default function MobileCart() {
     return sum + basePrice + addOnsTotal + modifiersTotal;
   }, 0);
 
+    // Initialize socket in cart store
+    useEffect(() => {
+      if (socket) {
+        useCartStore.getState().setsocket(socket, businessId);
+      }
+    }, [socket, businessId]);
   const toggleExpand = (itemName) => {
     setExpandedItems((prev) => ({
       ...prev,

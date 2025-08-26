@@ -71,7 +71,7 @@ const CashierCard = ({ pendingOrders, socket, isConnected }) => {
               <span className="font-semibold text-card-foreground">
                 Order #{order.id}
               </span>
-              <Badge variant="default" className="capitalize">
+              <Badge variant="ghost" className="capitalize">
                 {order.type}
               </Badge>
             </CardTitle>
@@ -91,7 +91,7 @@ const CashierCard = ({ pendingOrders, socket, isConnected }) => {
 
                   {item.modifierSelections?.length > 0 && (
                     <div className="text-xs text-muted-foreground ml-2 mt-1">
-                      <span className="font-medium text-gray-500">
+                      <span className="font-medium text-muted-foreground">
                         Modifiers:
                       </span>{" "}
                       {item.modifierSelections
@@ -105,7 +105,7 @@ const CashierCard = ({ pendingOrders, socket, isConnected }) => {
 
                   {item.addOns?.length > 0 && (
                     <div className="text-xs text-muted-foreground ml-2 mt-1">
-                      <span className="font-medium text-gray-500">
+                      <span className="font-medium text-muted-foreground">
                         Add-ons:
                       </span>{" "}
                       {item.addOns
@@ -115,7 +115,7 @@ const CashierCard = ({ pendingOrders, socket, isConnected }) => {
                   )}
 
                   {item.note && (
-                    <div className="text-xs italic text-gray-500 ml-2 mt-1">
+                    <div className="text-xs italic text-muted-foreground ml-2 mt-1">
                       Note: {item.note}
                     </div>
                   )}
@@ -125,7 +125,7 @@ const CashierCard = ({ pendingOrders, socket, isConnected }) => {
 
             {order.table && (
               <p className="mt-4 text-sm">
-                <span className="font-bold text-[#03513e]">Table:</span>{" "}
+                <span className="font-bold text-popover-foreground">Table:</span>{" "}
                 {order.table.name}
               </p>
             )}
@@ -139,7 +139,7 @@ const CashierCard = ({ pendingOrders, socket, isConnected }) => {
           </CardContent>
 
           <CardFooter className="flex justify-between items-center mt-2">
-            <span className="font-bold text-[#03513e] text-base">
+            <span className="font-bold text-popover-foreground text-base">
               Total: {order.total} Birr
             </span>
             <div className="flex gap-2">

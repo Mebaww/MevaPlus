@@ -22,16 +22,21 @@ import { useRouter } from "next/navigation";
 import { useCartStore } from "@/lib/store/cart";
 import AddOnModal from "../../shared/Cart/addOnModal";
 import ViewOrderDialog from "./ViewOrderDialog";
-import { Button } from "@/components/ui/button";
 import { useSession } from "next-auth/react";
 import { useSocket } from "@/hooks/use-socket";
+import toast from "react-hot-toast";
 
-export default function TableActionDialog({ open, onClose, tableId, tableName, visits = [] }) {
+export default function TableActionDialog({
+  open,
+  onClose,
+  tableId,
+  tableName,
+  visits = [],
+}) {
   const router = useRouter();
   const assignTable = useCartStore((s) => s.assignTable);
-const ordersQueue = useCartStore((s) => s.ordersQueue);
-const syncOrders = useCartStore((s) => s.syncOrders);
-
+  const ordersQueue = useCartStore((s) => s.ordersQueue);
+  const syncOrders = useCartStore((s) => s.syncOrders);
 
   const { data: session } = useSession();
   const businessId = session?.user?.businessId;
@@ -43,11 +48,19 @@ const syncOrders = useCartStore((s) => s.syncOrders);
   const [loading, setLoading] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null);
 
-  // Combine online and offline orders for this table
-  const allOrders = [
-    ...visits.flatMap((v) => v.orders || []),
-    ...ordersQueue.filter((o) => o.tableId === tableId),
-  ];
+  // Combine server orders (from visits) and offline queue for this table
+const allOrders = [
+  ...visits.flatMap((v) => v.orders || []),
+  ...ordersQueue.filter((o) => o.tableId === tableId),
+].reduce((acc, order) => {
+  // Use server id if available, otherwise offlineId
+  const key = order.id || order.offlineId;
+  if (!acc.some((o) => (o.id || o.offlineId) === key)) {
+    acc.push(order);
+  }
+  return acc;
+}, []);
+
 
   const handleAssignNewOrder = () => {
     assignTable({ id: tableId, name: tableName });
@@ -56,7 +69,7 @@ const syncOrders = useCartStore((s) => s.syncOrders);
 
   const handleAddOn = () => {
     if (!selectedOrder) {
-      alert("Please select an order first.");
+      toast.error("Please select an order first.");
       return;
     }
     setShowAddOnModal(true);
@@ -64,20 +77,39 @@ const syncOrders = useCartStore((s) => s.syncOrders);
 
   const handleConfirm = async () => {
     if (!confirmAction || !selectedOrder) return;
-
     setLoading(true);
 
     try {
-      // Offline order handling
-      if (selectedOrder.offline) {
-        if (confirmAction === "complete" || confirmAction === "cancel") {
-          // Remove offline order locally
-          useCartStore.getState().setOrdersQueue(
-            ordersQueue.filter((o) => o.offlineId !== selectedOrder.offlineId)
-          );
+      const state = useCartStore.getState();
+
+      // --- OFFLINE ORDER ---
+      if (selectedOrder.pendingSync) {
+        const updatedStatus =
+          confirmAction === "complete" ? "completed" : "canceled";
+
+        // Update local offline order status
+        state.setOrdersQueue(
+          state.ordersQueue.map((o) =>
+            o.offlineId === selectedOrder.offlineId
+              ? { ...o, status: updatedStatus }
+              : o
+          )
+        );
+
+        toast.success(
+          `Offline order marked as ${updatedStatus}. It will sync when online.`
+        );
+
+        // Emit socket update even if offline (client can show pending status)
+        if (socket && isConnected) {
+          socket.emit("order-status-update", {
+            order: { ...selectedOrder, status: updatedStatus },
+            room: businessId,
+          });
         }
-        alert(`Offline order marked as ${confirmAction}. It will sync when online.`);
-      } else {
+      }
+      // --- ONLINE ORDER ---
+      else {
         const endpoint =
           confirmAction === "complete"
             ? "/api/order/complete"
@@ -87,22 +119,25 @@ const syncOrders = useCartStore((s) => s.syncOrders);
           orderId: selectedOrder.id,
         });
 
-        if (isConnected) {
-          socket.emit("order-status-update", { order: updatedOrder, room: businessId });
+        if (socket && isConnected) {
+          socket.emit("order-status-update", {
+            order: updatedOrder,
+            room: businessId,
+          });
         }
       }
 
       onClose();
     } catch (err) {
       console.error(`${confirmAction} failed`, err);
-      alert("Action failed. Please try again.");
+      toast.error("Action failed. Please try again.");
     } finally {
       setLoading(false);
       setConfirmAction(null);
     }
   };
 
-  // Automatically try to sync offline orders when online
+  // Auto-sync offline orders when online
   useEffect(() => {
     if (navigator.onLine && ordersQueue.length > 0) {
       syncOrders();
@@ -119,18 +154,22 @@ const syncOrders = useCartStore((s) => s.syncOrders);
 
           {allOrders.length > 0 ? (
             <div className="mb-4">
-              <label className="block text-sm font-medium mb-1" htmlFor="order-select">
+              <label
+                className="block text-sm font-medium mb-1"
+                htmlFor="order-select"
+              >
                 Select Order:
               </label>
               <select
                 id="order-select"
-                className="w-full rounded-xl px-2 py-3 bg-card"
+                className="w-full rounded-xl px-2 py-3 bg-card border"
                 value={selectedOrder?.id || selectedOrder?.offlineId || ""}
                 onChange={(e) => {
+                  const [idPart, offlineIdPart] = e.target.value.split("-");
                   const order = allOrders.find(
                     (o) =>
-                      o.id?.toString() === e.target.value ||
-                      o.offlineId === e.target.value
+                      (o.id?.toString() === idPart && !o.offlineId) ||
+                      o.offlineId === offlineIdPart
                   );
                   setSelectedOrder(order || null);
                 }}
@@ -140,13 +179,14 @@ const syncOrders = useCartStore((s) => s.syncOrders);
                 </option>
                 {allOrders.map((order) => (
                   <option
-                    key={order.id || order.offlineId}
-                    value={order.id || order.offlineId}
+                    key={`${order.id || "off"}-${order.offlineId || "noid"}`}
+                    value={`${order.id || "off"}-${order.offlineId || "noid"}`}
                   >
-                    #{order.id || "OFF"} - {order.status} -{" "}
+                    #{order.id || order.offlineId?.substring(0, 6)} -{" "}
+                    {order.status} - {order.status} -{" "}
                     {order.createdAt
                       ? new Date(order.createdAt).toLocaleString()
-                      : "Offline (No Date)"}
+                      : "Offline"}
                   </option>
                 ))}
               </select>
@@ -214,7 +254,10 @@ const syncOrders = useCartStore((s) => s.syncOrders);
         />
       )}
 
-      <AlertDialog open={!!confirmAction} onOpenChange={() => setConfirmAction(null)}>
+      <AlertDialog
+        open={!!confirmAction}
+        onOpenChange={() => setConfirmAction(null)}
+      >
         <AlertDialogContent className="text-center">
           <AlertDialogHeader>
             <AlertDialogTitle>
@@ -224,11 +267,14 @@ const syncOrders = useCartStore((s) => s.syncOrders);
 
           <p className="text-sm text-foreground">
             Are you sure you want to {confirmAction} order #
-            {selectedOrder?.id || "OFF"} at table {tableName}?
+            {selectedOrder?.id || selectedOrder?.offlineId.substring(0, 6)} at
+            table {tableName}?
           </p>
 
           <AlertDialogFooter className="mt-4">
-            <AlertDialogCancel disabled={loading}>No, Go Back</AlertDialogCancel>
+            <AlertDialogCancel disabled={loading}>
+              No, Go Back
+            </AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirm}
               disabled={loading}
