@@ -1,9 +1,12 @@
 import { create } from "zustand";
+import axios from "axios";
 
-export const useCartStore = create((set) => ({
-
+export const useCartStore = create((set, get) => ({
   cart: {},
-  selectedTable: null, 
+  selectedTable: null,
+
+  // Offline orders queue
+  ordersQueue: [],
 
   addToCart: (item) =>
     set((state) => {
@@ -38,13 +41,10 @@ export const useCartStore = create((set) => ({
         const initializedModifierGroups = (item.modifierGroups || []).map(
           (group) => {
             let initialSelectedOptions = [];
-            
-            const groupType = "single"; 
-
+            const groupType = "single";
             if (group.options && group.options.length > 0) {
-                initialSelectedOptions = [{ ...group.options[0], quantity: 1 }];
+              initialSelectedOptions = [{ ...group.options[0], quantity: 1 }];
             }
-
             return {
               ...group,
               type: groupType,
@@ -69,60 +69,26 @@ export const useCartStore = create((set) => ({
 
   selectModifierOption: (itemName, groupName, optionId) =>
     set((state) => {
-      console.log("--- selectModifierOption Called ---");
-      console.log("Attempting to select:", { itemName, groupName, optionId });
-
       const cartEntry = state.cart[itemName];
-      if (!cartEntry) {
-        console.warn(`Cart entry for item "${itemName}" NOT FOUND. State not updated.`);
-        return state;
-      }
-      console.log("Found cart entry:", cartEntry);
+      if (!cartEntry) return state;
 
       const updatedModifierGroups = (cartEntry.modifierGroups ?? []).map((group) => {
         if (group.name === groupName) {
-          console.log(`Matching modifier group found: ${group.name}. Type: ${group.type}`);
-
           const optionToSelect = group.options.find(opt => opt.id === optionId);
-
-          if (!optionToSelect) {
-            console.warn(`Modifier option with ID "${optionId}" NOT FOUND within group "${groupName}" options. Available options for this group:`, group.options);
-            return group;
-          }
-          console.log("Option to select found:", optionToSelect);
+          if (!optionToSelect) return group;
 
           if (group.type === "single") {
-            console.log("Handling single-select modifier.");
-            return {
-              ...group,
-              selectedOptions: [{ ...optionToSelect, quantity: 1 }],
-            };
+            return { ...group, selectedOptions: [{ ...optionToSelect, quantity: 1 }] };
           } else if (group.type === "multiple") {
-            console.log("Handling multiple-select modifier.");
-            const isAlreadySelected = (group.selectedOptions || []).some(
-              (opt) => opt.id === optionId
-            );
-
-            let newSelectedOptions;
-            if (isAlreadySelected) {
-              newSelectedOptions = (group.selectedOptions || []).filter(
-                (opt) => opt.id !== optionId
-              );
-              console.log("Option already selected, removing. New selected options:", newSelectedOptions);
-            } else {
-              newSelectedOptions = [...(group.selectedOptions || []), { ...optionToSelect, quantity: 1 }];
-              console.log("Option not selected, adding. New selected options:", newSelectedOptions);
-            }
+            const isAlreadySelected = (group.selectedOptions || []).some(opt => opt.id === optionId);
+            const newSelectedOptions = isAlreadySelected
+              ? (group.selectedOptions || []).filter(opt => opt.id !== optionId)
+              : [...(group.selectedOptions || []), { ...optionToSelect, quantity: 1 }];
             return { ...group, selectedOptions: newSelectedOptions };
           }
-          console.warn(`Modifier group type "${group.type}" is not recognized ('single' or 'multiple'). No selection logic applied.`);
-          return group;
         }
         return group;
       });
-
-      console.log("Updated modifier groups for item:", updatedModifierGroups);
-      console.log("--- selectModifierOption END ---");
 
       return {
         cart: {
@@ -147,41 +113,28 @@ export const useCartStore = create((set) => ({
         updated[itemName].quantity -= 1;
       }
 
-      
-
       return { cart: updated };
     }),
 
-    DeleteFromCartCompletely: (itemName) =>
+  DeleteFromCartCompletely: (itemName) =>
     set((state) => {
       const updatedCart = { ...state.cart };
       delete updatedCart[itemName];
       return { cart: updatedCart };
     }),
-    
-
   updateAddOnQuantity: (itemName, addonId, quantity) =>
     set((state) => {
       const cartEntry = state.cart[itemName];
-      if (!cartEntry) {
-        console.warn(`Cart entry for item "${itemName}" not found when updating add-on.`);
-        return state;
-      }
+      if (!cartEntry) return state;
 
-      const updatedDirectAddOns = (cartEntry.directAddOns || []).map((addon) => {
-        if (addon.id === addonId) {
-          return { ...addon, quantity };
-        }
-        return addon;
-      });
+      const updatedDirectAddOns = (cartEntry.directAddOns || []).map((addon) =>
+        addon.id === addonId ? { ...addon, quantity } : addon
+      );
 
       return {
         cart: {
           ...state.cart,
-          [itemName]: {
-            ...cartEntry,
-            directAddOns: updatedDirectAddOns,
-          },
+          [itemName]: { ...cartEntry, directAddOns: updatedDirectAddOns },
         },
       };
     }),
@@ -194,24 +147,36 @@ export const useCartStore = create((set) => ({
       return {
         cart: {
           ...state.cart,
-          [itemName]: {
-            ...item,
-            note,
-          },
+          [itemName]: { ...item, note },
         },
       };
     }),
 
-  // FIX FOR BUG 1: Clear cart AND selectedTable
   clearCart: () => set({ cart: {}, selectedTable: null }),
 
-
   setSelectedTable: (table) => set({ selectedTable: table }),
-
-  assignTable: (table) => set({ selectedTable: table }), 
-  clearSelectedTable: () => set({ selectedTable: null }), // Can be removed if clearCart is the primary way to clear both.
+  assignTable: (table) => set({ selectedTable: table }),
+  clearSelectedTable: () => set({ selectedTable: null }),
 
   addonEditOnlyItemName: null,
   setAddonEditOnlyItem: (name) => set({ addonEditOnlyItemName: name }),
   clearAddonEditOnlyItem: () => set({ addonEditOnlyItemName: null }),
+
+  // --- Offline order support ---
+  addOfflineOrder: (order) =>
+    set((state) => ({ ordersQueue: [...state.ordersQueue, order] })),
+
+  syncOrders: async () => {
+    const state = get();
+    const successful = [];
+    for (let order of state.ordersQueue) {
+      try {
+        await axios.post("/api/order/create", order);
+        successful.push(order);
+      } catch (err) {
+        console.warn("Failed to sync order:", err);
+      }
+    }
+    set({ ordersQueue: state.ordersQueue.filter(o => !successful.includes(o)) });
+  },
 }));

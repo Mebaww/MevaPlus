@@ -69,107 +69,110 @@ const CartDrawer = () => {
       [itemName]: !prev[itemName],
     }));
   };
-  const handleAssignClick = async () => {
-    if (!selectedTable && !isDelivery) {
-      router.push("/waiter/tables");
-      return;
-    }
-    const orderItems = items.map(
-      ({
+const handleAssignClick = async () => {
+  if (!selectedTable && !isDelivery) {
+    router.push("/waiter/tables");
+    return;
+  }
+
+  const orderItems = items.map(
+    ({
+      dishId,
+      name,
+      quantity,
+      price,
+      note,
+      directAddOns,
+      modifierGroups,
+    }) => {
+      const basePrice = price * quantity;
+      const addOnsTotal = (directAddOns || []).reduce(
+        (acc, addon) => acc + addon.price * (addon.quantity || 0),
+        0
+      );
+      const modifiersTotal = (modifierGroups || []).reduce((groupSum, group) => {
+        const optionsTotal = (group.selectedOptions || []).reduce(
+          (optSum, opt) => optSum + opt.price * (opt.quantity || 0),
+          0
+        );
+        return groupSum + optionsTotal;
+      }, 0);
+
+      return {
         dishId,
         name,
         quantity,
-        price,
-        note,
-        directAddOns,
-        modifierGroups,
-      }) => {
-        const basePrice = price * quantity;
-
-        const addOnsTotal = (directAddOns || []).reduce(
-          (acc, addon) => acc + addon.price * (addon.quantity || 0),
-          0
-        );
-
-        const modifiersTotal = (modifierGroups || []).reduce(
-          (groupSum, group) => {
-            const optionsTotal = (group.selectedOptions || []).reduce(
-              (optSum, opt) => optSum + opt.price * (opt.quantity || 0),
-              0
-            );
-            return groupSum + optionsTotal;
-          },
-          0
-        );
-
-        const totalPrice = basePrice + addOnsTotal + modifiersTotal;
-
-        return {
-          dishId,
-          name,
-          quantity,
-          basePrice,
-          addOnsTotal,
-          modifiersTotal,
-          totalPrice,
-          ...(isDelivery ? {} : { note: note || "" }),
-          addOns: (directAddOns || [])
-            .filter((a) => a.quantity > 0)
-            .map((addon) => ({
-              addOnId: addon.id,
-              name: addon.name,
-              quantity: addon.quantity,
-              price: addon.price,
-            })),
-          modifiers: (modifierGroups || []).map((group) => ({
-            groupId: group.id,
-            groupName: group.name,
-            options: (group.selectedOptions || [])
-              .filter((opt) => opt.quantity > 0)
-              .map((opt) => ({
-                modifierOptionId: opt.id,
-                name: opt.name,
-                quantity: opt.quantity,
-                price: opt.price,
-              })),
+        basePrice,
+        addOnsTotal,
+        modifiersTotal,
+        totalPrice: basePrice + addOnsTotal + modifiersTotal,
+        ...(isDelivery ? {} : { note: note || "" }),
+        addOns: (directAddOns || [])
+          .filter((a) => a.quantity > 0)
+          .map((addon) => ({
+            addOnId: addon.id,
+            name: addon.name,
+            quantity: addon.quantity,
+            price: addon.price,
           })),
-        };
-      }
-    );
-    const orderPayload = {
-      type: isDelivery ? "delivery" : "dine_in",
-      tableId: isDelivery ? null : selectedTable?.id,
-      businessId,
-      guests: 1,
-      userId: user.id,
-      total,
-      items: orderItems,
-    };
+        modifiers: (modifierGroups || []).map((group) => ({
+          groupId: group.id,
+          groupName: group.name,
+          options: (group.selectedOptions || [])
+            .filter((opt) => opt.quantity > 0)
+            .map((opt) => ({
+              modifierOptionId: opt.id,
+              name: opt.name,
+              quantity: opt.quantity,
+              price: opt.price,
+            })),
+        })),
+      };
+    }
+  );
 
-    try {
-      setIsLoading(true);
+  const orderPayload = {
+    type: isDelivery ? "delivery" : "dine_in",
+    tableId: isDelivery ? null : selectedTable?.id,
+    businessId,
+    guests: 1,
+    userId: user.id,
+    total,
+    items: orderItems,
+  };
+
+  try {
+    setIsLoading(true);
+
+    if (navigator.onLine) {
+      // Online: send order immediately
       const { data } = await axios.post("/api/order/create", orderPayload);
 
       if (data.success) {
         toast.success("Order placed successfully!");
         if (isConnected) {
           socket.emit("order-placed", { order: data.order, room: businessId });
-        } else {
-          console.warn("Socket not connected, real-time update was skipped.");
         }
         clearCart();
         router.push("/waiter");
       } else {
         toast.error(data.error || "Failed to place order.");
-        console.error("API error:", data.error);
       }
-    } catch (error) {
-      toast.error("An error occurred while placing the order.");
-      console.error("Axios error:", error);
-    } finally {
-      setIsLoading(false);
+    } else {
+      // Offline: add to local queue
+      useCartStore.getState().addOfflineOrder(orderPayload);
+      toast.success("You are offline. Order queued and will sync later.");
+      clearCart();
+      router.push("/waiter");
     }
-  };
+  } catch (error) {
+    toast.error("An error occurred while placing the order.");
+    console.error("Axios error:", error);
+  } finally {
+    setIsLoading(false);
+  }
+};
+
   return (
     <>
       <aside className="md:w-[220px] md:h-[calc(100vh-1rem)] lg:h-screen lg:w-[280px] max-h-[90vhs] bg-card border-l fixed top-0 right-0 z-50 flex flex-col rounded-l-3xl overflow-hidden">

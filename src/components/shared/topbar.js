@@ -11,6 +11,8 @@ import {
   Users,
   UserCircle,
   UserPen,
+  CloudCheck,
+  CloudOff,
 } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -51,7 +53,22 @@ const TopBar = () => {
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
     };
   }, []);
+const [isOnline, setIsOnline] = useState(true);
 
+  // Detect online/offline
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    setIsOnline(navigator.onLine);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
   const toggleFullscreen = () => {
     const elem = document.documentElement;
 
@@ -128,13 +145,16 @@ const TopBar = () => {
         </div>
       </div>
       <div className="flex items-center gap-4">
-        <Button
-          size={"icon"}
-          className="relative p-3 bg-card rounded-full shadow-md hover:shadow-lg transition-all focus:outline-none focus:ring-2 focus:ring-primary/50"
-        >
-          <Bell className="w-5 h-5 text-card-foreground" />
-          <span className="absolute top-1 right-1 h-2 w-2 bg-red-500 rounded-full animate-pulse"></span>
-        </Button>
+        <div className="flex items-center gap-1">
+      {isOnline ? (
+        <CloudCheck className="w-4 h-4 text-green-500" title="Online" />
+      ) : (
+        <CloudOff className="w-4 h-4 text-red-500 animate-pulse" title="Offline" />
+      )}
+      <span className="text-sm font-medium text-muted-foreground">
+        {isOnline ? "Online" : "Offline"}
+      </span>
+    </div>
         <ModeToggle />
         {/* Profile Dropdown (unchanged) */}
         <div className="relative" ref={profileRef}>
@@ -182,7 +202,7 @@ const TopBar = () => {
                     className="rounded-full object-cover border-2 border-white shadow"
                   />
                 ) : (
-                  <div className="w-10 h-10 rounded-full bg-card flex items-center justify-center text-primary font-bold text-lg border-2 border-primary shadow">
+                  <div className="w-10 h-10 rounded-full bg-card flex items-center justify-center text-popover-foreground font-bold text-lg border-2 border-primary shadow">
                     {getUserInitials(user.name)}
                   </div>
                 )}
@@ -210,7 +230,7 @@ const TopBar = () => {
                 <Users className="w-4 h-4 mr-2" /> Switch Account
               </button>
               <button
-                className="flex items-center w-full px-4 py-2 text-red-400 hover:text-red-700 transition rounded-md text-sm  mt-1 pt-2"
+                className="flex items-center cursor-pointer w-full px-4 py-2 text-red-400 hover:text-red-700 transition rounded-md text-sm  mt-1 pt-2"
                 onClick={() => {
                   signOut({ redirect: false }).then(() =>
                     router.push("/login")
