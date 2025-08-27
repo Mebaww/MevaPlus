@@ -1,4 +1,3 @@
-// app/api/kitchen/[id]/route.js (Corrected PATCH method)
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
@@ -11,12 +10,12 @@ export async function PATCH(request, { params }) {
   }
 
   try {
-    // ✅ Include nested data in the update response
+    //  Include nested data in the update response
     const order = await prisma.order.update({
       where: { id: orderId },
       data: { status },
       include: {
-        // ✅ Add this include block
+      
         items: {
           include: {
             dish: true,

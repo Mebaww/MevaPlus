@@ -9,8 +9,6 @@ import {
   CloudOff,
 } from "lucide-react";
 import { MdDeliveryDining } from "react-icons/md";
-import { useSession } from "next-auth/react";
-import { useSocket } from "@/hooks/use-socket";
 import axios from "axios";
 import {
   Dialog,
@@ -21,7 +19,6 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import toast from "react-hot-toast";
-import { useCartStore } from "@/lib/store/cart";
 
 const getTimeColor = (minutes) => {
   if (minutes < 5)
@@ -49,82 +46,29 @@ const getStatusColor = (status) => {
   }
 };
 
-export default function OngoingOrders({ orders: initialOrders }) {
-  const [orders, setOrders] = useState(initialOrders || []);
+export default function OngoingOrders({ orders }) {
   const [now, setNow] = useState(Date.now());
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const offlineOrders = useCartStore((state) => state.ordersQueue);
-  const isOnline = navigator.onLine;
-
-  const { data: session } = useSession();
-  const businessId = session?.user.businessId;
-  const { socket, isConnected } = useSocket(businessId);
-
-  useEffect(() => {
-    // ➡️ Use a temporary Set to ensure uniqueness based on either ID
-    const combinedOrdersMap = new Map();
-
-    // Add initial orders from the server
-    initialOrders.forEach(order => combinedOrdersMap.set(`online-${order.id}`, order));
-
-    // Add offline orders from Zustand, overwriting any duplicates from the server if they've already been synced
-    offlineOrders.forEach(order => combinedOrdersMap.set(`offline-${order.offlineId}`, order));
-
-    setOrders(Array.from(combinedOrdersMap.values()));
-  }, [initialOrders, offlineOrders]);
-
-  // Refresh every 30s
+  // This hook is okay because it's only for time display, not data fetching
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(interval);
   }, []);
 
-  // Socket updates
-  useEffect(() => {
-    if (!socket || !isConnected) return;
-
-    const onOrderUpdate = (payload) => {
-      if (!payload?.order) return;
-      const updatedOrder = payload.order;
-      setOrders((prev) => {
-        const idx = prev.findIndex(
-          (o) =>
-            o.id === updatedOrder.id || o.offlineId === updatedOrder.offlineId
-        );
-        if (idx > -1) {
-          const copy = [...prev];
-          copy[idx] = updatedOrder;
-          return copy;
-        }
-        return [updatedOrder, ...prev];
-      });
-    };
-    socket.on("order-placed", onOrderUpdate);
-    socket.on("order-approved", onOrderUpdate);
-    socket.on("order-status-update", onOrderUpdate);
-    return () => {
-      socket.off("order-placed", onOrderUpdate);
-      socket.off("order-approved", onOrderUpdate);
-      socket.off("order-status-update", onOrderUpdate);
-    };
-  }, [socket, isConnected]);
-
-  // Serve order
   const serveOrder = async (orderId) => {
     if (!navigator.onLine) {
       toast.error("You are offline. Cannot serve orders from the server.");
       return;
     }
-
     try {
       await axios.patch(`/api/order/serve/${orderId}`);
-      setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, status: "dine_in" } : o))
-      );
       toast.success(`Order #${orderId} marked as on dine`);
       setDialogOpen(false);
+      // NOTE: You no longer need to manually update state here.
+      // The parent component's socket listener will trigger a re-fetch,
+      // and this component will automatically re-render with the new data.
     } catch (err) {
       console.error(err);
       toast.error("Failed to serve order");
@@ -145,8 +89,6 @@ export default function OngoingOrders({ orders: initialOrders }) {
               (now - new Date(order.createdAt).getTime()) / 60000
             );
             const isOfflineOrder = order.pendingSync;
-            
-            // ➡️ The fix: combine the ID and a unique prefix
             const orderKey = isOfflineOrder ? `offline-${order.offlineId}` : `online-${order.id}`;
 
             return (

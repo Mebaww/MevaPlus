@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import axios from "axios";
 import Menu from "@/components/waiter/menu/Menu";
 import OngoingOrders from "@/components/waiter/orders/onGoingOrders";
@@ -8,58 +8,107 @@ import ResponsiveLayout from "@/components/layouts/ResponsiveLayouts";
 import TopBar from "@/components/shared/topbar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cacheMenu, getCachedMenu } from "@/lib/cache/MenuCache";
+import { useSession } from "next-auth/react";
+import { useSocket } from "@/hooks/use-socket";
 import { CloudCheck, CloudOff } from "lucide-react";
 
 export default function POSDashboard() {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState({ categories: [], allDishes: [], orders: [] });
 
-  async function fetchData() {
+  const { data: session } = useSession();
+  const businessId = session?.user?.businessId;
+  const { socket, isConnected } = useSocket(businessId);
+
+  //  Fetches both the menu and orders. Used for initial load.
+  const fetchData = useCallback(async () => {
     setLoading(true);
 
     if (!navigator.onLine) {
-      // 🟢 Case 1: Strictly offline. Serve cache if available.
       const cached = await getCachedMenu();
       setData(cached || { categories: [], allDishes: [], orders: [] });
       setLoading(false);
       return;
     }
 
-    // 🟡 Case 2: Online or just came online. Attempt network fetch first.
     try {
-      const res = await axios.get("/api/waiter/dishes");
-      setData(res.data);
-      await cacheMenu(res.data);
+      const [menuRes, ordersRes] = await Promise.all([
+        axios.get("/api/waiter/dishes"),
+        axios.get(`/api/order/get`), 
+      ]);
+
+      const payload = {
+        ...menuRes.data,
+        orders: ordersRes.data,
+      };
+      
+      setData(payload);
+      
+      await cacheMenu({
+        categories: menuRes.data.categories,
+        allDishes: menuRes.data.allDishes,
+      });
+
     } catch (err) {
-      // 🔴 Case 3: Online but network request failed (e.g., slow or server error).
-      // Fallback to cache for a smoother user experience, but warn the user.
       console.warn("Failed to fetch fresh data. Displaying cached content.", err);
       const cached = await getCachedMenu();
       setData(cached || { categories: [], allDishes: [], orders: [] });
-      // You could add a toast or a banner here to inform the user
     } finally {
-      // This is the key: loading is set to false only after the entire process is done
       setLoading(false);
     }
-  }
+  }, [businessId]);
 
+  //  Fetches only the orders. Used for real-time updates.
+  const fetchOrders = useCallback(async () => {
+    if (!navigator.onLine) {
+        console.warn("Offline. Cannot fetch fresh orders.");
+        return;
+    }
+    
+    try {
+      const ordersRes = await axios.get(`/api/order/get`);
+      setData(prev => ({ ...prev, orders: ordersRes.data }));
+    } catch (err) {
+      console.error("Failed to fetch fresh orders.", err);
+    }
+  }, []);
+
+
+  //  This useEffect handles initial fetch, network, and socket listeners
   useEffect(() => {
-    // ➡️ Initial fetch when the component mounts
-    fetchData();
+    if (!businessId) return;
+    
+    fetchData(); // Initial fetch of all data
 
     function handleOnline() {
-      // ➡️ When the browser detects it's back online, call fetchData again
-      console.log("Network back online, re-fetching data...");
+      console.log("Network back online, re-fetching all data...");
       fetchData();
     }
-
-    // ➡️ No need for a separate handleOffline, as fetchData handles offline logic itself
     window.addEventListener("online", handleOnline);
-    
+
+    if (socket && isConnected) {
+      const onOrderUpdate = (payload) => {
+        console.log("Socket event received, re-fetching only orders...");
+        //  Call the dedicated function to fetch only orders
+        fetchOrders();
+      };
+      
+      socket.on("order-placed", onOrderUpdate);
+      socket.on("order-approved", onOrderUpdate);
+      socket.on("order-status-update", onOrderUpdate);
+      
+      return () => {
+        window.removeEventListener("online", handleOnline);
+        socket.off("order-placed", onOrderUpdate);
+        socket.off("order-approved", onOrderUpdate);
+        socket.off("order-status-update", onOrderUpdate);
+      };
+    }
+
     return () => {
-      window.removeEventListener("online", handleOnline);
-    };
-  }, []); // The empty dependency array ensures this effect runs only once on mount
+        window.removeEventListener("online", handleOnline);
+    }
+  }, [fetchData, fetchOrders, businessId, socket, isConnected]);
 
   if (loading) {
     return (
