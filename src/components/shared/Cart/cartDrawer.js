@@ -78,19 +78,30 @@ const CartDrawer = () => {
     }
 
     const orderItems = items.map(
-      ({ dishId, name, quantity, price, note, directAddOns, modifierGroups }) => {
+      ({
+        dishId,
+        name,
+        quantity,
+        price,
+        note,
+        directAddOns,
+        modifierGroups,
+      }) => {
         const basePrice = price * quantity;
         const addOnsTotal = (directAddOns || []).reduce(
           (acc, addon) => acc + addon.price * (addon.quantity || 0),
           0
         );
-        const modifiersTotal = (modifierGroups || []).reduce((groupSum, group) => {
-          const optionsTotal = (group.selectedOptions || []).reduce(
-            (optSum, opt) => optSum + opt.price * (opt.quantity || 0),
-            0
-          );
-          return groupSum + optionsTotal;
-        }, 0);
+        const modifiersTotal = (modifierGroups || []).reduce(
+          (groupSum, group) => {
+            const optionsTotal = (group.selectedOptions || []).reduce(
+              (optSum, opt) => optSum + opt.price * (opt.quantity || 0),
+              0
+            );
+            return groupSum + optionsTotal;
+          },
+          0
+        );
 
         return {
           dishId,
@@ -144,7 +155,10 @@ const CartDrawer = () => {
         if (data.success) {
           toast.success("Order placed successfully!");
           if (isConnected) {
-            socket.emit("order-placed", { order: data.order, room: businessId });
+            socket.emit("order-placed", {
+              order: data.order,
+              room: businessId,
+            });
           }
           clearCart();
           router.push("/waiter");
@@ -153,10 +167,14 @@ const CartDrawer = () => {
         }
       } else {
         // Offline queue
-        useCartStore.getState().addOfflineOrder(orderPayload);
-        toast.success("You are offline. Order queued and will sync later.");
-        clearCart();
-        router.push("/waiter");
+        if (user.role == "cashier" || user.role == "owner" || user.role == "manager") {
+          useCartStore.getState().addOfflineOrder(orderPayload, user?.role);
+          toast.success("You are offline. Order queued and will sync later.");
+          clearCart();
+          router.push("/waiter");
+        } else {
+          toast.error("Only cashiers, owners, and managers can place offline orders.");
+        }
       }
     } catch (error) {
       toast.error("An error occurred while placing the order.");
@@ -206,7 +224,9 @@ const CartDrawer = () => {
               >
                 <div className="flex justify-between items-start gap-4">
                   <div className="flex-1">
-                    <p className="font-medium text-card-foreground">{item.name}</p>
+                    <p className="font-medium text-card-foreground">
+                      {item.name}
+                    </p>
                     <p className="text-xs text-muted-foreground">
                       {item.quantity} × {item.price.toFixed(2)} Birr
                     </p>
@@ -231,7 +251,9 @@ const CartDrawer = () => {
                   <div className="mt-2 space-y-2 border-t pt-2">
                     {item.modifierGroups?.map((group, gi) => (
                       <div key={gi} className="mb-2 mt-1">
-                        <p className="font-semibold text-sm text-muted-foreground">{group.name}</p>
+                        <p className="font-semibold text-sm text-muted-foreground">
+                          {group.name}
+                        </p>
                         {(group.options || []).map((opt, oi) => {
                           const isSelected = (group.selectedOptions || []).some(
                             (sel) => sel.id === opt.id
@@ -244,11 +266,13 @@ const CartDrawer = () => {
                               option={opt}
                               isSelected={isSelected}
                               onSelect={(itemName, groupName, optionId) =>
-                                useCartStore.getState().selectModifierOption(
-                                  itemName,
-                                  groupName,
-                                  optionId
-                                )
+                                useCartStore
+                                  .getState()
+                                  .selectModifierOption(
+                                    itemName,
+                                    groupName,
+                                    optionId
+                                  )
                               }
                             />
                           );
@@ -300,14 +324,17 @@ const CartDrawer = () => {
                       <StickyNote size={14} />
                       Add Note
                     </button>
-                    {(item.directAddOns?.length > 0 || item.modifierGroups?.length > 0) && (
+                    {(item.directAddOns?.length > 0 ||
+                      item.modifierGroups?.length > 0) && (
                       <button
                         onClick={() => toggleExpand(item.name)}
                         className="text-xs text-card-foreground flex items-center gap-1"
                       >
                         <ChevronDown
                           size={14}
-                          className={expandedItems[item.name] ? "rotate-180" : ""}
+                          className={
+                            expandedItems[item.name] ? "rotate-180" : ""
+                          }
                         />
                         Options
                       </button>
@@ -336,8 +363,8 @@ const CartDrawer = () => {
             {isDelivery
               ? "Place Order"
               : selectedTable
-              ? `Submit Order for Table: ${selectedTable.name}`
-              : "Assign Table"}
+                ? `Submit Order for Table: ${selectedTable.name}`
+                : "Assign Table"}
           </button>
         </div>
       </aside>

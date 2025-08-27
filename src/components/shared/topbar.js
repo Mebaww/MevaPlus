@@ -55,20 +55,6 @@ const TopBar = () => {
   }, []);
 const [isOnline, setIsOnline] = useState(true);
 
-  // Detect online/offline
-  useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-    setIsOnline(navigator.onLine);
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, []);
   const toggleFullscreen = () => {
     const elem = document.documentElement;
 
@@ -146,14 +132,7 @@ const [isOnline, setIsOnline] = useState(true);
       </div>
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-1">
-      {isOnline ? (
-        <CloudCheck className="w-4 h-4 text-green-500" title="Online" />
-      ) : (
-        <CloudOff className="w-4 h-4 text-red-500 animate-pulse" title="Offline" />
-      )}
-      <span className="text-sm font-medium text-muted-foreground">
-        {isOnline ? "Online" : "Offline"}
-      </span>
+     
     </div>
         <ModeToggle />
         {/* Profile Dropdown (unchanged) */}

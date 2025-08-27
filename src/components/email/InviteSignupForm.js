@@ -6,6 +6,9 @@ import { inviteSignupSchema } from "@/lib/schema/auth";
 import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import axios from "axios";
+import { ModeToggle } from "../mode-toggle";
+import { Input } from "../ui/input";
+import { Button } from "../ui/button";
 
 export default function InviteSignupForm({ invite }) {
   const router = useRouter();
@@ -40,8 +43,10 @@ export default function InviteSignupForm({ invite }) {
   };
 
   return (
-    <div className="h-screen flex items-center justify-center py-10 bg-neutral-100 px-4">
-      <div className="bg-white rounded-2xl shadow-lg px-6 max-w-md w-full py-4">
+    <div className="h-screen flex items-center justify-center py-10 bg-background px-4">
+     
+      <div className="bg-card rounded-2xl shadow-lg px-6 max-w-md w-full py-4">
+         <ModeToggle />
         <div className="text-center">
           {invite.restaurantLogo && (
             <img
@@ -50,32 +55,32 @@ export default function InviteSignupForm({ invite }) {
               className="max-h-10 mx-auto"
             />
           )}
-          <h2 className="text-2xl font-bold text-primary">
+          <h2 className="text-2xl font-bold text-popover-foreground">
             Join {invite.restaurantName}
           </h2>
-          <p className="text-gray-600">
-            as a <strong className="text-accent">{invite.role}</strong>
+          <p className="text-muted-foreground ">
+            as a <strong className="text-secondary">{invite.role}</strong>
           </p>
         </div>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-3 mt-4">
           {/* Email (readonly) */}
           <div>
             <label className="block text-sm">Email</label>
-            <input
+            <Input
               type="email"
               value={invite.email}
               disabled
-              className="w-full bg-gray-100 border border-neutral-500 px-4 py-1.5 rounded-lg"
+              className="w-full px-4 py-1.5 rounded-lg"
             />
           </div>
 
           {/* Name */}
           <div>
             <label className="block text-sm">Name</label>
-            <input
+            <Input
               {...register("name")}
-              className="w-full border border-neutral-500 px-4 py-1.5 rounded-lg"
-              placeholder="Your full name"
+              className="w-full border  px-4 py-1.5 rounded-lg"
+              placeholder="Your first name"
             />
             {errors.name && (
               <p className="text-sm text-red-500 mt-1">{errors.name.message}</p>
@@ -85,9 +90,9 @@ export default function InviteSignupForm({ invite }) {
           {/* Phone */}
           <div>
             <label className="block text-sm">Phone</label>
-            <input
+            <Input
               {...register("phone")}
-              className="w-full border border-neutral-500 px-4 py-1.5 rounded-lg"
+              className="w-full border  px-4 py-1.5 rounded-lg"
               placeholder="09..."
             />
             {errors.phone && (
@@ -98,10 +103,10 @@ export default function InviteSignupForm({ invite }) {
           {/* Password */}
           <div>
             <label className="block text-sm">Password</label>
-            <input
+            <Input
               type="password"
               {...register("password")}
-              className="w-full border border-neutral-500 px-4 py-1.5 rounded-lg"
+              className="w-full border  px-4 py-1.5 rounded-lg"
               placeholder="••••••••"
             />
             {errors.password && (
@@ -110,11 +115,12 @@ export default function InviteSignupForm({ invite }) {
           </div>
 
           {/* Checkbox */}
-          <div className="flex items-center space-x-2 text-sm text-gray-700">
+          <div className="flex items-center space-x-2 pt-2 mx-1 text-sm text-foreground">
             <input
               type="checkbox"
               {...register("confirmInfo")}
               id="confirmInfo"
+            
             />
             <label htmlFor="confirmInfo">
               I confirm the phone number is accurate
@@ -125,13 +131,15 @@ export default function InviteSignupForm({ invite }) {
           )}
 
           {/* Submit */}
-          <button
+          <Button
+            variant={'secondary'}
+            size={'lg'}
             type="submit"
             disabled={isSubmitting}
-            className="w-full bg-accent text-primary font-semibold py-1.5 mt-3 rounded-xl hover:bg-yellow-500 transition"
+            className="w-full bg-accent  font-semibold py-1.5 mt-3 rounded-xl transition"
           >
             {isSubmitting ? "Creating account..." : "Create Account"}
-          </button>
+          </Button>
         </form>
       </div>
     </div>

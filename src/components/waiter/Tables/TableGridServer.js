@@ -9,48 +9,47 @@ import { cacheTables, getCachedTables } from "@/lib/cache/TableCache";
 export default function TableGrid() {
   const [data, setData] = useState({ tables: [], visits: [] });
   const [loading, setLoading] = useState(true);
-  const [isOffline, setIsOffline] = useState(!navigator.onLine);
 
   async function fetchTableData() {
+    setLoading(true); 
+
     if (!navigator.onLine) {
-      // Offline: load from cache
+      //  Strictly offline. Load from cache only.
       const cached = await getCachedTables();
       setData(cached ?? { tables: [], visits: [] });
       setLoading(false);
       return;
     }
 
+    //  Online. Attempt to fetch fresh data.
     try {
       const res = await axios.get("/api/waiter/tables");
       setData(res.data);
       await cacheTables(res.data);
     } catch (err) {
-      console.warn("Failed to fetch tables, using cache...", err);
-      const cached = await getCachedTables();
-      setData(cached ?? { tables: [], visits: [] });
+      // 🔴 Case 3: Online but fetch failed.
+      // Do NOT fall back to cache here to prevent stale data.
+      // The app will remain on a loading screen or show an error state.
+      console.warn("Failed to fetch tables online. Displaying empty or old state.", err);
+      // You could set a specific error state here if desired
+      setData({ tables: [], visits: [] });
     } finally {
-      setLoading(false);
+      setLoading(false); 
     }
   }
 
   useEffect(() => {
+    //  Initial data fetch on component mount
     fetchTableData();
 
     function handleOnline() {
-      setIsOffline(false);
+      console.log("Network back online, re-fetching table data...");
       fetchTableData(); // re-fetch on reconnect
     }
-
-    function handleOffline() {
-      setIsOffline(true);
-    }
-
     window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
 
     return () => {
       window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
     };
   }, []);
 

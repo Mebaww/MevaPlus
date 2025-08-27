@@ -23,6 +23,8 @@ export default async function HomePage() {
       redirect("/platform");
       case "manager":
         redirect("/manager")
+      case "cashier":
+        redirect("/cashier");
     default:
       redirect("/login"); // fallback for unknown roles
   }

@@ -13,66 +13,53 @@ import { CloudCheck, CloudOff } from "lucide-react";
 export default function POSDashboard() {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState({ categories: [], allDishes: [], orders: [] });
-  const [isOffline, setIsOffline] = useState(!navigator.onLine);
 
   async function fetchData() {
+    setLoading(true);
+
     if (!navigator.onLine) {
-      // Offline: load from cache only
+      // 🟢 Case 1: Strictly offline. Serve cache if available.
       const cached = await getCachedMenu();
-      if (cached) {
-        setData({
-          categories: cached.categories || [],
-          allDishes: cached.allDishes || [],
-          orders: [],
-        });
-      } else {
-        setData({ categories: [], allDishes: [], orders: [] });
-      }
+      setData(cached || { categories: [], allDishes: [], orders: [] });
       setLoading(false);
       return;
     }
 
+    // 🟡 Case 2: Online or just came online. Attempt network fetch first.
     try {
       const res = await axios.get("/api/waiter/dishes");
       setData(res.data);
       await cacheMenu(res.data);
     } catch (err) {
-      console.warn("Failed to fetch menu, using cache...", err);
+      // 🔴 Case 3: Online but network request failed (e.g., slow or server error).
+      // Fallback to cache for a smoother user experience, but warn the user.
+      console.warn("Failed to fetch fresh data. Displaying cached content.", err);
       const cached = await getCachedMenu();
-      if (cached) {
-        setData({
-          categories: cached.categories || [],
-          allDishes: cached.allDishes || [],
-          orders: [],
-        });
-      } else {
-        setData({ categories: [], allDishes: [], orders: [] });
-      }
+      setData(cached || { categories: [], allDishes: [], orders: [] });
+      // You could add a toast or a banner here to inform the user
     } finally {
+      // This is the key: loading is set to false only after the entire process is done
       setLoading(false);
     }
   }
 
   useEffect(() => {
+    // ➡️ Initial fetch when the component mounts
     fetchData();
 
     function handleOnline() {
-      setIsOffline(false);
-      fetchData(); // refetch when back online
+      // ➡️ When the browser detects it's back online, call fetchData again
+      console.log("Network back online, re-fetching data...");
+      fetchData();
     }
 
-    function handleOffline() {
-      setIsOffline(true);
-    }
-
+    // ➡️ No need for a separate handleOffline, as fetchData handles offline logic itself
     window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-
+    
     return () => {
       window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
     };
-  }, []);
+  }, []); // The empty dependency array ensures this effect runs only once on mount
 
   if (loading) {
     return (
@@ -103,9 +90,6 @@ export default function POSDashboard() {
 
   return (
     <ResponsiveLayout>
-      <div className="flex justify-end p-2">
-        {isOffline ? <CloudOff className="text-red-500" /> : <CloudCheck className="text-green-500" />}
-      </div>
       <TopBar />
       <OngoingOrders orders={data.orders} />
       <Menu categories={data.categories} allDishes={data.allDishes} />

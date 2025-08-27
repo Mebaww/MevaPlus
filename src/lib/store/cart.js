@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import axios from "axios";
 import { v4 as uuidv4 } from "uuid";
+import { getServerSession } from "next-auth";
 export const useCartStore = create((set, get) => ({
   cart: {},
   selectedTable: null,
@@ -179,66 +180,98 @@ export const useCartStore = create((set, get) => ({
   clearAddonEditOnlyItem: () => set({ addonEditOnlyItemName: null }),
 
   // --- Offline order support ---
- 
-    
-  addOfflineOrder: (order) =>
-  set((state) => ({
-    ordersQueue: [
-      ...state.ordersQueue,
-      { ...order, pendingSync: true, offlineId: uuidv4() }, // keep offlineId for tracking
-    ],
-  })),
 
-cancelOfflineOrder: (offlineId) =>
-  set((state) => ({
-    ordersQueue: state.ordersQueue.filter((o) => o.offlineId !== offlineId),
-  })),
+  addOfflineOrder: (order, role) => {
+    // Only cashier can add offline orders
+    if (role !== "cashier") {
+      console.warn("Only cashiers can create offline orders");
+      return; // exit without adding
+    }
 
-completeOrder: async (order) => {
-  if (order.pendingSync) {
-    // mark offline order as completed
+    // Add order to offline queue
     set((state) => ({
-      ordersQueue: state.ordersQueue.map((o) =>
-        o.offlineId === order.offlineId ? { ...o, status: "completed" } : o
+      ordersQueue: [
+        ...state.ordersQueue,
+        { ...order, pendingSync: true, offlineId: uuidv4() }, // offlineId for tracking
+      ],
+      cart: {},
+      selectedTable: null
+    }));
+  },
+
+  cancelOfflineOrder: (offlineId) =>
+    set((state) => ({
+      ordersQueue: state.ordersQueue.filter((o) => o.offlineId !== offlineId),
+    })),
+
+  completeOrder: async (order) => {
+    if (order.pendingSync) {
+      // mark offline order as completed
+      set((state) => ({
+        ordersQueue: state.ordersQueue.map((o) =>
+          o.offlineId === order.offlineId ? { ...o, status: "completed" } : o
+        ),
+      }));
+    } else {
+      // send to server if already synced
+      try {
+        await axios.post(`/api/order/complete/${order.id}`);
+      } catch (err) {
+        console.warn("Failed to complete server order:", err);
+      }
+    }
+  },
+
+  syncOrders: async () => {
+    const state = get();
+    const successfullySynced = [];
+
+    for (let offlineOrder of state.ordersQueue) {
+      if (offlineOrder.syncing) continue; // skip if already syncing
+
+      set((s) => ({
+        ordersQueue: s.ordersQueue.map((o) =>
+          o.offlineId === offlineOrder.offlineId ? { ...o, syncing: true } : o
+        ),
+      }));
+
+      try {
+        const res = await axios.post("/api/order/create", offlineOrder);
+        const realOrder = res.data.order;
+
+        successfullySynced.push(offlineOrder);
+
+        if (state.socket && state.isConnected) {
+          state.socket.emit("order-placed", {
+            order: realOrder,
+            room: state.businessId,
+          });
+        }
+      } catch (err) {
+        console.warn("Failed to sync order:", err);
+        // increment retry attempts
+        set((s) => ({
+          ordersQueue: s.ordersQueue.map((o) =>
+            o.offlineId === offlineOrder.offlineId
+              ? {
+                  ...o,
+                  syncAttempts: (o.syncAttempts || 0) + 1,
+                  syncing: false,
+                }
+              : o
+          ),
+        }));
+      }
+    }
+
+    // Remove successfully synced orders
+    set((s) => ({
+      ordersQueue: s.ordersQueue.filter(
+        (o) =>
+          !successfullySynced.some((synced) => synced.offlineId === o.offlineId)
       ),
     }));
-  } else {
-    // send to server if already synced
-    try {
-      await axios.post(`/api/order/complete/${order.id}`);
-    } catch (err) {
-      console.warn("Failed to complete server order:", err);
-    }
-  }
-},
-
-syncOrders: async () => {
-  const state = get();
-  const successfullySynced = [];
-
-  for (let offlineOrder of state.ordersQueue) {
-    try {
-      // Send offline order to server
-      const res = await axios.post("/api/order/create", offlineOrder);
-      const realOrder = res.data.order; // server returns order with real id
-
-      // Replace offline order in queue with real server order
-      successfullySynced.push(offlineOrder);
-
-      if (state.socket && state.isConnected) {
-        // Emit the real order id to cashier client
-        state.socket.emit("order-placed", { order: realOrder, room: state.businessId });
-      }
-    } catch (err) {
-      console.warn("Failed to sync order:", err);
-    }
-  }
-  set({
-    ordersQueue: state.ordersQueue.filter(
-      (o) => !successfullySynced.includes(o)
-    ),
-  });
-},
+  },
 
   // --- Selectors ---
   getTableOrders: () => {

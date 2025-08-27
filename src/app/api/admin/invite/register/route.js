@@ -38,7 +38,7 @@ export async function POST(req) {
     // Mark invite as accepted
     await prisma.invite.update({
       where: { email },
-      data: { accepted: true },
+      data: { accepted: true, name: name },
     });
 
     return NextResponse.json({ message: "User registered successfully", userId: user.id });

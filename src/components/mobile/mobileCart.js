@@ -187,11 +187,15 @@ export default function MobileCart() {
             toast.error(data.error || "Failed to place order.");
           }
         } else {
-          // Offline: add to local queue
-          useCartStore.getState().addOfflineOrder(orderPayload);
-          toast.success("You are offline. Order queued and will sync later.");
-          clearCart();
-          router.push("/waiter");
+        // Offline queue
+                if (user.role == "cashier" || user.role == "owner" || user.role == "manager") {
+                  useCartStore.getState().addOfflineOrder(orderPayload, user?.role);
+                  toast.success("You are offline. Order queued and will sync later.");
+                  clearCart();
+                  router.push("/waiter");
+                } else {
+                  toast.error("Only cashiers, owners, and managers can place offline orders.");
+                }
         }
       } catch (error) {
         toast.error("An error occurred while placing the order.");
