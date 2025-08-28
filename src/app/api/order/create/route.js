@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/authOptions";
 
 export async function POST(req) {
+  const session = await getServerSession(authOptions);
+  if (!session || session?.user.role !== "cashier" || session?.user.role !== "owner" || session?.user.role !== "manager") {
+    return new Response("Unauthorized", { status: 403 });
+  }
+
   try {
     const body = await req.json();
     const {

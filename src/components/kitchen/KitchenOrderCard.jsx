@@ -57,7 +57,6 @@ export function KitchenOrderCard({ order, socket,isConnected  }) {
         Table: <span className="font-medium">{order.table?.name || "N/A"}</span> ·{" "}
         Guests: {order.guests} · <span className="italic">{timeWaiting}</span>
       </div>
-
       <div>
         <h3 className="font-semibold">Items:</h3>
         <ul className="pl-4 list-disc space-y-2 text-sm">

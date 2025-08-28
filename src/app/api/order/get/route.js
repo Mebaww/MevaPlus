@@ -6,7 +6,12 @@ import { getServerSession } from "next-auth";
 export async function GET(req) {
    const session = await getServerSession(authOptions)
    const businessId = session?.user?.businessId;
-    try{
+
+   if(session?.user.role !== "cashier" && session?.user.role !== "owner" && session?.user.role !== "manager" && session?.user.role !== "waiter") {
+     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+   }
+
+   try{
          const orders = await prisma.order.findMany({
     where: {
       businessId,
