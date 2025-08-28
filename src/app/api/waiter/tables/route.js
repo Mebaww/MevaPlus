@@ -5,7 +5,14 @@ import prisma from "@/lib/prisma";
 export async function GET(req) {
   const session = await getServerSession(authOptions);
   const businessId = session?.user?.businessId;
-
+ const allowedRoles = ["cashier", "owner", "manager", "waiter"];
+ 
+  if (!session) {
+  return new Response("Unauthorized", { status: 403 });
+}
+if (!allowedRoles.includes(session?.user?.role)) {
+  return new Response("Unauthorized", { status: 403 });
+}
   if (!businessId) {
     return Response.json({ tables: [], visits: [] }, { status: 401 });
   }

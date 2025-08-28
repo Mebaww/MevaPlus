@@ -6,10 +6,14 @@ import { NextResponse } from "next/server"; // You need to import NextResponse
 export async function GET(request) {
   const session = await getServerSession(authOptions);
   const businessId = session?.user?.businessId;
-
-  if (!session || session?.user.role !== "cashier" || session?.user.role !== "owner" || session?.user.role !== "manager") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+ const allowedRoles = ["cashier", "owner", "manager", "waiter"];
+ 
+  if (!session) {
+  return new Response("Unauthorized", { status: 403 });
+}
+if (!allowedRoles.includes(session?.user?.role)) {
+  return new Response("Unauthorized", { status: 403 });
+}
 
   try {
     const pendingOrders = await prisma.order.findMany({

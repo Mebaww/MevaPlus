@@ -49,10 +49,14 @@ export async function PATCH(request, { params }) {
   const { status } = await request.json();
   const orderId = parseInt(params.id);
 
-  if(!session || session?.user.role !== "kitchen" || session?.user.role !== "owner") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
-  }
-
+ const allowedRoles = ["cashier", "owner", "manager", "waiter"];
+ 
+  if (!session) {
+  return new Response("Unauthorized", { status: 403 });
+}
+if (!allowedRoles.includes(session?.user?.role)) {
+  return new Response("Unauthorized", { status: 403 });
+}
   if (!["preparing", "ready"].includes(status)) {
     return NextResponse.json({ error: "Invalid status" }, { status: 400 });
   }

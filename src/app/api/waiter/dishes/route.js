@@ -4,15 +4,15 @@ import prisma from "@/lib/prisma";
 
 export async function GET(req) {
   const session = await getServerSession(authOptions);
-
-  if (!session || !session.user) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-    });
-  }
-
-  const businessId = session.user.businessId;
-
+   const businessId = session.user.businessId;
+ const allowedRoles = ["cashier", "owner", "manager", "waiter"];
+ 
+  if (!session) {
+  return new Response("Unauthorized", { status: 403 });
+}
+if (!allowedRoles.includes(session?.user?.role)) {
+  return new Response("Unauthorized", { status: 403 });
+}
   const [allDishes, categories, orders] = await Promise.all([
     prisma.dish.findMany({
       where: { businessId, available: true },

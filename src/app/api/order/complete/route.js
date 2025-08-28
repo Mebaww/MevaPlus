@@ -5,9 +5,14 @@ import { NextResponse } from "next/server";
 
 export async function POST(req) {
   const session = await getServerSession(authOptions);
-  if (!session || session?.user.role !== "cashier" || session?.user.role !== "owner" || session?.user.role !== "manager") {
-    return new Response("Unauthorized", { status: 403 });
-  }
+  const allowedRoles = ["cashier", "owner", "manager", "waiter"];
+ 
+  if (!session) {
+  return new Response("Unauthorized", { status: 403 });
+}
+if (!allowedRoles.includes(session?.user?.role)) {
+  return new Response("Unauthorized", { status: 403 });
+}
 
   try {
     const body = await req.json();

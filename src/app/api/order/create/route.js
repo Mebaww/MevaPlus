@@ -5,10 +5,14 @@ import { authOptions } from "@/lib/authOptions";
 
 export async function POST(req) {
   const session = await getServerSession(authOptions);
-  if (!session || session?.user.role !== "cashier" || session?.user.role !== "owner" || session?.user.role !== "manager") {
+  const allowedRoles = ["cashier", "owner", "manager", "waiter"];
+
+  if (!session) {
     return new Response("Unauthorized", { status: 403 });
   }
-
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
   try {
     const body = await req.json();
     const {
@@ -67,113 +71,118 @@ export async function POST(req) {
       return sum + itemBasePrice + addOnsTotal + modifiersTotal;
     }, 0);
 
-    const newOrder = await prisma.$transaction(async (tx) => {
-      let visitId = null;
+    const newOrder = await prisma.$transaction(
+      async (tx) => {
+        let visitId = null;
 
-      if (type === "dine_in" && tableId) {
-        const existingVisit = await tx.visit.findFirst({
-          where: {
-            tableId,
-            businessId,
-            endedAt: null,
-          },
-        });
-
-        if (existingVisit) {
-          visitId = existingVisit.id;
-        } else {
-          const newVisit = await tx.visit.create({
-            data: {
+        if (type === "dine_in" && tableId) {
+          const existingVisit = await tx.visit.findFirst({
+            where: {
               tableId,
               businessId,
-              startedAt: new Date(),
+              endedAt: null,
             },
           });
-          visitId = newVisit.id;
-          // When a new visit is created, update the table status.
-          await tx.table.update({
-            where: { id: tableId },
-            data: { status: "on_dine" },
-          });
-        }
-      }
 
-      const createdOrder = await tx.order.create({
-        data: {
-          type,
-          status,
-          guests,
-          total,
-          ...(tableId && { table: { connect: { id: tableId } } }),
-          ...(visitId && { visit: { connect: { id: visitId } } }),
-          user: {
-            connect: { id: userId },
-          },
-          business: {
-            connect: { id: businessId },
-          },
-          items: {
-            create: items.map((item) => ({
-              dishId: item.dishId,
-              name: item.name,
-              quantity: typeof item.quantity === "number" ? item.quantity : 0,
-              basePrice: typeof item.basePrice === "number" ? item.basePrice : 0,
-              addOnsTotal: typeof item.addOnsTotal === "number" ? item.addOnsTotal : 0,
-              totalPrice: typeof item.totalPrice === "number" ? item.totalPrice : 0,
-              note: item.note || null,
-              addOns: {
-                create: (item.addOns || []).map((addon) => ({
-                  addOnId: addon.addOnId ?? addon.id,
-                  quantity: addon.quantity ?? 1,
-                  name: addon.name,
-                  price: addon.price,
-                })),
+          if (existingVisit) {
+            visitId = existingVisit.id;
+          } else {
+            const newVisit = await tx.visit.create({
+              data: {
+                tableId,
+                businessId,
+                startedAt: new Date(),
               },
-              modifierSelections: {
-                create: (item.modifiers || []).flatMap((group) =>
-                  (group.options || []).map((opt) => ({
-                    modifierOption: {
-                      connect: { id: opt.modifierOptionId ?? opt.id },
-                    },
-                    quantity: opt.quantity ?? 1,
-                    modifierGroup: {
-                      connect: { id: group.groupId },
-                    },
-                  }))
-                ),
-              },
-            })),
+            });
+            visitId = newVisit.id;
+            // When a new visit is created, update the table status.
+            await tx.table.update({
+              where: { id: tableId },
+              data: { status: "on_dine" },
+            });
+          }
+        }
+
+        const createdOrder = await tx.order.create({
+          data: {
+            type,
+            status,
+            guests,
+            total,
+            ...(tableId && { table: { connect: { id: tableId } } }),
+            ...(visitId && { visit: { connect: { id: visitId } } }),
+            user: {
+              connect: { id: userId },
+            },
+            business: {
+              connect: { id: businessId },
+            },
+            items: {
+              create: items.map((item) => ({
+                dishId: item.dishId,
+                name: item.name,
+                quantity: typeof item.quantity === "number" ? item.quantity : 0,
+                basePrice:
+                  typeof item.basePrice === "number" ? item.basePrice : 0,
+                addOnsTotal:
+                  typeof item.addOnsTotal === "number" ? item.addOnsTotal : 0,
+                totalPrice:
+                  typeof item.totalPrice === "number" ? item.totalPrice : 0,
+                note: item.note || null,
+                addOns: {
+                  create: (item.addOns || []).map((addon) => ({
+                    addOnId: addon.addOnId ?? addon.id,
+                    quantity: addon.quantity ?? 1,
+                    name: addon.name,
+                    price: addon.price,
+                  })),
+                },
+                modifierSelections: {
+                  create: (item.modifiers || []).flatMap((group) =>
+                    (group.options || []).map((opt) => ({
+                      modifierOption: {
+                        connect: { id: opt.modifierOptionId ?? opt.id },
+                      },
+                      quantity: opt.quantity ?? 1,
+                      modifierGroup: {
+                        connect: { id: group.groupId },
+                      },
+                    }))
+                  ),
+                },
+              })),
+            },
           },
-        },
-        include: {
-          items: {
-            include: {
-              addOns: true,
-              modifierSelections: {
-                include: {
-                  modifierOption: true,
+          include: {
+            items: {
+              include: {
+                addOns: true,
+                modifierSelections: {
+                  include: {
+                    modifierOption: true,
+                  },
                 },
               },
             },
+            visit: true,
+            table: true,
           },
-          visit: true,
-          table: true,
-        },
-      });
+        });
 
         await tx.table.update({
-      where: { id: tableId },
-      data: { 
-        status: "on_dine",
-        orderId: createdOrder.id, 
-      },
-    });
+          where: { id: tableId },
+          data: {
+            status: "on_dine",
+            orderId: createdOrder.id,
+          },
+        });
 
-      return createdOrder;
-    }, { timeout: 50000 });
+        return createdOrder;
+      },
+      { timeout: 50000 }
+    );
 
     return NextResponse.json({ success: true, order: newOrder });
-
   } catch (err) {
     console.error("Order create error", err);
     return NextResponse.json(
