@@ -115,7 +115,7 @@ export default async function OverviewDashboard({ searchParams }) {
                   Revenue Growth
                 </CardTitle>
                 {isPositive && (
-                  <span className="inline-flex items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 h-7 w-7">
+                  <span className="inline-flex items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 h-7 w-7">
                     <ArrowUpRight className="h-4 w-4" />
                   </span>
                 )}

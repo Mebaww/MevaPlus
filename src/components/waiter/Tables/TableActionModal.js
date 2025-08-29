@@ -114,7 +114,6 @@ const allOrders = [
           confirmAction === "complete"
             ? "/api/order/complete"
             : "/api/order/cancel";
-
         const { data: updatedOrder } = await axios.post(endpoint, {
           orderId: selectedOrder.id,
         });

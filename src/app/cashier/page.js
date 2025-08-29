@@ -16,6 +16,9 @@ import CashierCard from "@/components/cashier/CashierCard";
 import ResponsiveLayout from "@/components/layouts/ResponsiveLayouts";
 import toast from "react-hot-toast";
 import CashierSkeleton from "@/components/cashier/cashierSkeleton";
+import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { HandPlatter } from "lucide-react";
 
 export default function CashierClient() {
   const { data: session, status } = useSession();
@@ -52,14 +55,23 @@ export default function CashierClient() {
     setPendingOrders((prev) => [...prev, newOrder.order]);
   }, []);
 
-  console.log("Pending orders:", pendingOrders);
   const handleOrderUpdate = useCallback((updatedOrder) => {
     console.log("Order update received:", updatedOrder);
-    setPendingOrders((prev) =>
-      prev.map((order) =>
-        order.id === updatedOrder.id ? updatedOrder : order
-      )
-    );
+    setPendingOrders((prev) => {
+      // Check if the order is cancelled or completed
+      console.log("status :", updatedOrder.order.status);
+      if (
+        updatedOrder.order.status === "cancelled" ||
+        updatedOrder.order.status === "completed"
+      ) {
+        return prev.filter((order) => order.id !== updatedOrder.order.id);
+      } else {
+        // If not, just update the existing order in the list
+        return prev.map((order) =>
+          order.id === updatedOrder.order.id ? updatedOrder.order : order
+        );
+      }
+    });
   }, []);
 
   const handleOrderRemove = useCallback((orderId) => {
@@ -83,6 +95,7 @@ export default function CashierClient() {
             });
             toast.success("Sent order to kitchen");
           }
+          // Local removal for a faster UI
           handleOrderRemove(orderId);
         }
       } catch (err) {
@@ -103,6 +116,7 @@ export default function CashierClient() {
         const res = await axios.post("/api/order/cancel", { orderId });
         if (res.status === 200) {
           toast.success("Order cancelled successfully");
+          // Local removal for a faster UI
           handleOrderRemove(orderId);
         }
       } catch (err) {
@@ -122,19 +136,18 @@ export default function CashierClient() {
     }
   }, [status, businessId, fetchAllOrders]);
 
+  // Updated useEffect to only use handleOrderUpdate for all status changes from the socket.
   useEffect(() => {
     if (!socket || !isConnected) return;
     socket.on("order-placed", handleNewOrder);
     socket.on("order-approved", handleOrderUpdate);
     socket.on("order-status-update", handleOrderUpdate);
-    socket.on("order-cancelled", handleOrderRemove);
     return () => {
       socket.off("order-placed", handleNewOrder);
       socket.off("order-approved", handleOrderUpdate);
       socket.off("order-status-update", handleOrderUpdate);
-      socket.off("order-cancelled", handleOrderRemove);
     };
-  }, [isConnected, socket, handleNewOrder, handleOrderUpdate, handleOrderRemove]);
+  }, [isConnected, socket, handleNewOrder, handleOrderUpdate]);
 
   if (loading || status === "loading") {
     return <CashierSkeleton />;
@@ -142,18 +155,35 @@ export default function CashierClient() {
 
   return (
     <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold text-popover-foreground">
-          Cashier Panel
-        </h1>
-        <div className="flex items-center gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+        {/* Title + Status */}
+        <div className="flex items-center gap-3">
+          <h1 className="text-3xl font-bold text-popover-foreground">
+            Cashier Panel
+          </h1>
           <span
-            className={`w-3 h-3 rounded-full ${
-              isConnected ? "bg-green-500" : "bg-red-500"
+            className={`flex items-center gap-1 text-sm font-medium ${
+              isConnected ? "text-green-600" : "text-red-600"
             }`}
             title={isConnected ? "Online" : "Offline"}
-          />
+          >
+            <span
+              className={`w-2.5 h-2.5 rounded-full ${
+                isConnected ? "bg-green-500" : "bg-red-500"
+              }`}
+            />
+            {isConnected ? "Online" : "Offline"}
+          </span>
+        </div>
+        {/* Actions */}
+        <div className="flex items-center gap-3 flex-wrap">
           <ModeToggle />
+          <Link href="/waiter">
+            <Button variant="outline" className="flex items-center gap-2">
+              <HandPlatter className="h-4 w-4" />
+              Waiter Panel
+            </Button>
+          </Link>
         </div>
       </div>
       <Tabs defaultValue="pending" className="w-full">

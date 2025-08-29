@@ -55,7 +55,7 @@ export default function OngoingOrders({ orders, onServe }) {
     return () => clearInterval(interval);
   }, []);
 
-  // Update selectedOrder state to match the new orders prop
+
   useEffect(() => {
     if (selectedOrder) {
       const updatedSelectedOrder = orders.find(
@@ -216,7 +216,7 @@ export default function OngoingOrders({ orders, onServe }) {
                         </div>
                       )}
                       {item.note && (
-                        <p className="mt-1 text-xs text-muted italic">
+                        <p className="mt-1 text-xs text-muted-foreground italic">
                           Note: {item.note}
                         </p>
                       )}
