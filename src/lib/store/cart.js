@@ -182,8 +182,8 @@ export const useCartStore = create((set, get) => ({
   // --- Offline order support ---
 
   addOfflineOrder: (order, role) => {
-    // Only cashier can add offline orders
-    if (role !== "cashier") {
+    // Only cashier, owner, and manager can add offline orders
+    if (role !== "cashier" && role !== "owner" && role !== "manager") {
       console.warn("Only cashiers can create offline orders");
       return; // exit without adding
     }

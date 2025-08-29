@@ -161,7 +161,7 @@ export default function OngoingOrders({ orders, onServe }) {
             <div className="space-y-4 text-sm text-foreground">
               <div className="flex flex-col space-y-1">
                 <div className="flex items-center justify-between text-base">
-                  <span className="font-semibold text-primary/80">
+                  <span className="font-semibold text-popover-foreground">
                     Order Total:
                   </span>
                   <span className="font-bold">ETB {selectedOrder.total}</span>
