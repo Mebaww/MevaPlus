@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCartStore } from "@/lib/store/cart";
 import {
   X,
@@ -26,7 +26,7 @@ export default function MobileCart() {
   const [isExpanded, setIsExpanded] = useState(false);
   const [noteTargetItem, setNoteTargetItem] = useState(null);
   const [expandedItems, setExpandedItems] = useState({});
-  const [loading, setLoading] = useState()
+  const [loading, setLoading] = useState();
   const {
     cart,
     addToCart,
@@ -48,6 +48,13 @@ export default function MobileCart() {
   const businessId = session?.user.businessId;
   const { socket, isConnected } = useSocket(businessId);
   const cartItems = Object.values(cart);
+
+
+  useEffect(() => {
+    if (socket) {
+      useCartStore.getState().setSocket(socket, businessId);
+    }
+  }, [socket, businessId]);
 
   const totalAmount = cartItems.reduce((sum, item) => {
     const basePrice = item.price * item.quantity;
@@ -163,41 +170,50 @@ export default function MobileCart() {
       items: orderItems,
     };
 
-     try {
-        setLoading(true);
-    
-        if (navigator.onLine) {
-          // Online: send order immediately
-          const { data } = await axios.post("/api/order/create", orderPayload);
-    
-          if (data.success) {
-            toast.success("Order placed successfully!");
-            if (isConnected) {
-              socket.emit("order-placed", { order: data.order, room: businessId });
-            }
-            console.log("Order placed:", data.order);
-            clearCart();
-            router.push("/waiter");
-          } else {
-            toast.error(data.error || "Failed to place order.");
+    try {
+      setLoading(true);
+
+      if (navigator.onLine) {
+        // Online: send order immediately
+        const { data } = await axios.post("/api/order/create", orderPayload);
+
+        if (data.success) {
+          toast.success("Order placed successfully!");
+          if (isConnected) {
+            socket.emit("order-placed", {
+              order: data.order,
+              room: businessId,
+            });
           }
+
+          clearCart();
+          router.push("/waiter");
         } else {
-          // Offline: add to local queue
-          if (user.role == "cashier" || user.role == "owner" || user.role == "manager") {
-                   useCartStore.getState().addOfflineOrder(orderPayload, user?.role);
-                   toast.success("You are offline. Order queued and will sync later.");
-                   clearCart();
-                   router.push("/waiter");
-                 } else {
-                   toast.error("Only cashiers, owners, and managers can place offline orders.");
-                 }
+          toast.error(data.error || "Failed to place order.");
         }
-      } catch (error) {
-        toast.error("An error occurred while placing the order.");
-        console.error("Axios error:", error);
-      } finally {
-        setLoading(false);
+      } else {
+        // Offline: add to local queue
+        if (
+          user.role == "cashier" ||
+          user.role == "owner" ||
+          user.role == "manager"
+        ) {
+          useCartStore.getState().addOfflineOrder(orderPayload, user?.role);
+          toast.success("You are offline. Order queued and will sync later.");
+          clearCart();
+          router.push("/waiter");
+        } else {
+          toast.error(
+            "Only cashiers, owners, and managers can place offline orders."
+          );
+        }
       }
+    } catch (error) {
+      toast.error("An error occurred while placing the order.");
+      console.error("Axios error:", error);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -247,7 +263,9 @@ export default function MobileCart() {
               );
               const selectedModifiers = (item.modifierGroups || []).flatMap(
                 (group) =>
-                  (group.selectedOptions || []).filter((opt) => opt.quantity > 0)
+                  (group.selectedOptions || []).filter(
+                    (opt) => opt.quantity > 0
+                  )
               );
               const addOnsTotal = selectedAddons.reduce(
                 (acc, addon) => acc + addon.price * addon.quantity,
@@ -315,7 +333,8 @@ export default function MobileCart() {
                     </div>
                   </div>
 
-                  {(selectedAddons.length > 0 || selectedModifiers.length > 0) && (
+                  {(selectedAddons.length > 0 ||
+                    selectedModifiers.length > 0) && (
                     <div className="mt-2 pt-2 border-t">
                       {selectedModifiers.length > 0 && (
                         <div className="text-xs text-card-foreground">
@@ -325,7 +344,9 @@ export default function MobileCart() {
                           <ul className="list-disc ml-5 space-y-1">
                             {selectedModifiers.map((opt, i) => (
                               <li key={i}>
-                                <span className="text-secondary font-medium">{opt.name}</span>
+                                <span className="text-secondary font-medium">
+                                  {opt.name}
+                                </span>
                                 {opt.quantity > 1 && ` x${opt.quantity}`}
                               </li>
                             ))}
@@ -340,7 +361,9 @@ export default function MobileCart() {
                           <ul className="list-disc ml-5 space-y-1">
                             {selectedAddons.map((addon, i) => (
                               <li key={i}>
-                                <span className="text-secondary font-medium">{addon.name}</span>
+                                <span className="text-secondary font-medium">
+                                  {addon.name}
+                                </span>
                                 {addon.quantity > 1 && ` x${addon.quantity}`}
                               </li>
                             ))}
@@ -368,7 +391,9 @@ export default function MobileCart() {
                       >
                         <ChevronDown
                           size={14}
-                          className={expandedItems[item.name] ? "rotate-180" : ""}
+                          className={
+                            expandedItems[item.name] ? "rotate-180" : ""
+                          }
                         />
                         Options
                       </Button>
@@ -379,10 +404,14 @@ export default function MobileCart() {
                     <div className="mt-2 space-y-2 border-t pt-2">
                       {item.modifierGroups?.length > 0 && (
                         <div>
-                          <p className="font-semibold text-sm mb-1">Modifiers</p>
+                          <p className="font-semibold text-sm mb-1">
+                            Modifiers
+                          </p>
                           {item.modifierGroups.map((group) => (
                             <div key={group.id} className="mb-2">
-                              <p className="font-normal text-sm text-muted-foreground">{group.name}</p>
+                              <p className="font-normal text-sm text-muted-foreground">
+                                {group.name}
+                              </p>
                               {(group.options || []).map((opt) => {
                                 const isSelected = (
                                   group.selectedOptions || []
@@ -448,8 +477,8 @@ export default function MobileCart() {
               {isDelivery
                 ? "Place Order"
                 : selectedTable
-                ? `Submit Order for Table: ${selectedTable.name}`
-                : "Assign Table"}
+                  ? `Submit Order for Table: ${selectedTable.name}`
+                  : "Assign Table"}
             </Button>
           </div>
         </div>

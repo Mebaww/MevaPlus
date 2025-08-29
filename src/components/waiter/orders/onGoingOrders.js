@@ -216,7 +216,7 @@ export default function OngoingOrders({ orders, onServe }) {
                         </div>
                       )}
                       {item.note && (
-                        <p className="mt-1 text-xs text-gray-500 italic">
+                        <p className="mt-1 text-xs text-muted italic">
                           Note: {item.note}
                         </p>
                       )}

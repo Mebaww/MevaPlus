@@ -14,7 +14,7 @@ export const useCartStore = create((set, get) => ({
   isConnected: false,
   businessId: null,
 
-  setsocket: (socket, businessId) =>
+  setSocket: (socket, businessId) =>
     set({ socket, isConnected: !!socket, businessId }),
   // --- Cart actions ---
   addToCart: (item) =>
@@ -216,6 +216,7 @@ export const useCartStore = create((set, get) => ({
       // send to server if already synced
       try {
         await axios.post(`/api/order/complete/${order.id}`);
+        
       } catch (err) {
         console.warn("Failed to complete server order:", err);
       }
@@ -238,14 +239,13 @@ export const useCartStore = create((set, get) => ({
       try {
         const res = await axios.post("/api/order/create", offlineOrder);
         const realOrder = res.data.order;
-
         successfullySynced.push(offlineOrder);
-
         if (state.socket && state.isConnected) {
           state.socket.emit("order-placed", {
             order: realOrder,
             room: state.businessId,
-          });
+      });
+          console.log("offline order cart", offlineOrder)
         }
       } catch (err) {
         console.warn("Failed to sync order:", err);

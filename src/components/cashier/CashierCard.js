@@ -44,7 +44,7 @@ const CashierCard = ({ pendingOrders, onApprove, onCancel }) => {
                 Order #{order.id}
               </span>
               <Badge
-                variant="secondary"
+                variant="outline"
                 className="capitalize text-xs px-2 py-1"
               >
                 {order.type}

@@ -41,7 +41,7 @@ const CartDrawer = () => {
   // Initialize socket in cart store
   useEffect(() => {
     if (socket) {
-      useCartStore.getState().setsocket(socket, businessId);
+      useCartStore.getState().setSocket(socket, businessId);
     }
   }, [socket, businessId]);
 
