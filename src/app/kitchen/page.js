@@ -1,5 +1,3 @@
-// components/kitchen/KitchenClientPage.js
-
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
@@ -8,8 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { KitchenOrderCard } from "@/components/kitchen/KitchenOrderCard";
 import { useSocket } from "@/hooks/use-socket";
 import axios from "axios";
-import { Skeleton } from "@/components/ui/skeleton";
-import ResponsiveLayout from "@/components/layouts/ResponsiveLayouts";
+import KitchenSkeleton from "@/components/kitchen/kitchenSkeleton";
 
 export default function KitchenClientPage() {
   const { data: session, status } = useSession();
@@ -20,49 +17,77 @@ export default function KitchenClientPage() {
 
   const { socket, isConnected } = useSocket(businessId);
 
-  // ➡️ Fetches all orders for the kitchen view
+  // 1. Refactored fetchOrders function
   const fetchOrders = useCallback(async () => {
-    // Only fetch if authenticated and online
     if (status !== "authenticated" || !businessId) return;
 
     setLoading(true);
     try {
-      // Assuming you have an API route like /api/kitchen/orders
       const response = await axios.get("/api/kitchen/[id]");
       setOrders(response.data || []);
     } catch (err) {
       console.error("Failed to fetch kitchen orders", err);
-      setOrders([]); // Set to empty array on error
+      setOrders([]);
     } finally {
       setLoading(false);
     }
   }, [status, businessId]);
 
-  // ➡️ Effect for initial data fetch and session management
+  // 2. New handler to manage local state based on socket events
+  const handleOrderUpdate = useCallback((payload) => {
+    const updatedOrder = payload.order;
+    setOrders((prevOrders) => {
+      const orderIndex = prevOrders.findIndex(
+        (order) => order.id === updatedOrder.id
+      );
+      if (orderIndex > -1) {
+        // Update an existing order
+        const newOrders = [...prevOrders];
+        newOrders[orderIndex] = updatedOrder;
+        return newOrders;
+      } else {
+        // Add a new order (e.g., from a cashier)
+        return [...prevOrders, updatedOrder];
+      }
+    });
+  }, []);
+
+  // 3. Handler to remove an order when its status is 'on_dine', 'completed', or 'cancelled'
+  const handleOrderRemoval = useCallback((payload) => {
+    const removedOrderId = payload.order.id;
+    setOrders((prevOrders) =>
+      prevOrders.filter((order) => order.id !== removedOrderId)
+    );
+  }, []);
+
+  // ➡️ Initial data fetch and session management
   useEffect(() => {
     if (status === "authenticated" && businessId) {
       fetchOrders();
     }
   }, [status, businessId, fetchOrders]);
 
-  // ➡️ Effect for socket listeners
+  // ➡️ Socket listeners for direct state manipulation
   useEffect(() => {
     if (!socket || !isConnected) return;
 
-    const onOrderUpdate = (payload) => {
-      console.log("Socket event received, re-fetching kitchen orders...");
-      fetchOrders();
-    };
+    // Listen for updates
+    socket.on("order-status-update", handleOrderUpdate);
+    socket.on("order-approved", handleOrderUpdate);
+    socket.on("order-placed", handleOrderUpdate); // Listen for new orders
 
-    socket.on("order-approved", onOrderUpdate);
-    socket.on("order-status-update", onOrderUpdate);
+    // Listen for removals
+    socket.on("order-served", handleOrderRemoval);
+    socket.on("order-cancelled", handleOrderRemoval);
 
     return () => {
-      console.log("Removing socket event listeners.");
-      socket.off("order-approved", onOrderUpdate);
-      socket.off("order-status-update", onOrderUpdate);
+      socket.off("order-status-update", handleOrderUpdate);
+      socket.off("order-approved", handleOrderUpdate);
+      socket.off("order-placed", handleOrderUpdate);
+      socket.off("order-served", handleOrderRemoval);
+      socket.off("order-cancelled", handleOrderRemoval);
     };
-  }, [socket, isConnected, fetchOrders]);
+  }, [socket, isConnected, handleOrderUpdate, handleOrderRemoval]);
 
   const grouped = { confirmed: [], preparing: [], ready: [] };
   if (orders) {
@@ -70,18 +95,9 @@ export default function KitchenClientPage() {
       if (grouped[order.status]) grouped[order.status].push(order);
     }
   }
-  
-  // A simple loading skeleton
+
   if (loading || status === "loading") {
-      return (
-          <ResponsiveLayout>
-            <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Skeleton className="h-[calc(100vh-100px)] w-full rounded-xl bg-muted/50" />
-              <Skeleton className="h-[calc(100vh-100px)] w-full rounded-xl bg-muted/50" />
-              <Skeleton className="h-[calc(100vh-100px)] w-full rounded-xl bg-muted/50" />
-            </div>
-          </ResponsiveLayout>
-      );
+    return <KitchenSkeleton />;
   }
 
   return (
@@ -90,16 +106,18 @@ export default function KitchenClientPage() {
         <section key={status}>
           <Card>
             <CardHeader>
-              <CardTitle>{status[0].toUpperCase() + status.slice(1)} Orders</CardTitle>
+              <CardTitle>
+                {status[0].toUpperCase() + status.slice(1)} Orders
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 max-h-[calc(100vh-150px)] overflow-y-auto">
               {grouped[status].length > 0 ? (
                 grouped[status].map((order) => (
-                  <KitchenOrderCard 
-                    key={order.id} 
-                    order={order} 
-                    socket={socket} 
-                    isConnected={isConnected} 
+                  <KitchenOrderCard
+                    key={order.id}
+                    order={order}
+                    socket={socket}
+                    isConnected={isConnected}
                   />
                 ))
               ) : (

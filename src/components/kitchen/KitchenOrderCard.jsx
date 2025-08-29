@@ -8,14 +8,21 @@ import axios from "axios";
 import { useSocket } from "@/hooks/use-socket";
 import { useSession } from "next-auth/react";
 
-export function KitchenOrderCard({ order, socket,isConnected  }) {
-  if (!order || !order.id) {
-    return null; // Don't render anything if the order prop is invalid
-  }
-
+export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
+  // Use local state for optimistic updates
+  const [order, setOrder] = useState(initialOrder);
   const [loading, setLoading] = useState(false);
   const { data: session } = useSession();
   const businessId = session?.user.businessId;
+
+  // Sync initial order prop with local state when it changes from outside
+  useState(() => {
+    setOrder(initialOrder);
+  }, [initialOrder]);
+
+  if (!order || !order.id) {
+    return null; // Don't render anything if the order prop is invalid
+  }
 
   const timeWaiting = formatDistanceToNow(new Date(order.createdAt), {
     addSuffix: true,
@@ -27,6 +34,15 @@ export function KitchenOrderCard({ order, socket,isConnected  }) {
       return;
     }
 
+    const previousStatus = order.status;
+    const previousOrder = { ...order };
+
+    // Optimistically update the status in the UI immediately
+    setOrder(prevOrder => ({
+      ...prevOrder,
+      status: nextStatus
+    }));
+
     try {
       setLoading(true);
       const res = await axios.patch(`/api/kitchen/${order.id}`, {
@@ -34,18 +50,24 @@ export function KitchenOrderCard({ order, socket,isConnected  }) {
       });
 
       if (res.status === 200) {
-        toast.success(`Order marked as ${nextStatus}`);  
+        toast.success(`Order marked as ${nextStatus}`);
         const updatedOrder = res.data;
-        socket.emit("order-status-update", { 
-          order: updatedOrder, 
-          room: businessId 
+
+        // The socket event will now correctly update all other clients, including the main KitchenClientPage.
+        socket.emit("order-status-update", {
+          order: updatedOrder,
+          room: businessId,
         });
-        console.log("Order Status updated: ", updatedOrder)
+        console.log("Order Status updated: ", updatedOrder);
       } else {
-        toast.error("Failed to update status");
+        toast.error("Failed to update status. Reverting change.");
+        // Revert the status if the server call fails
+        setOrder(previousOrder);
       }
     } catch (error) {
-      toast.error("Something went wrong");
+      toast.error("Something went wrong. Reverting change.");
+      // Revert the status on network error
+      setOrder(previousOrder);
     } finally {
       setLoading(false);
     }
@@ -98,14 +120,15 @@ export function KitchenOrderCard({ order, socket,isConnected  }) {
 
       <div className="mt-2 space-x-2">
         {order.status === "confirmed" && (
-          <Button variant={'outline'} onClick={() => updateStatus("preparing")} disabled={loading}>
+          <Button onClick={() => updateStatus("preparing")} disabled={loading}>
             {loading ? "Updating..." : "Mark as Preparing"}
           </Button>
         )}
         {order.status === "preparing" && (
           <Button
             onClick={() => updateStatus("ready")}
-            variant="default"
+            variant=""
+            className={'text-white'}
             disabled={loading}
           >
             {loading ? "Updating..." : "Mark as Ready"}

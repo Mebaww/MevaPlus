@@ -22,9 +22,19 @@ export async function GET(req) {
           notIn: ["completed", "cancelled", "on_dine"],
         },
       },
+      orderBy: {
+        createdAt: "desc",
+      },
       include: {
         items: {
           include: {
+            modifierSelections: {
+              include: {
+                modifierGroup: true,
+                modifierOption: true,
+              }
+            },
+          
             addOns: {
               include: {
                 addOn: true,
@@ -32,12 +42,20 @@ export async function GET(req) {
             },
           },
         },
+        user: {
+          select: {
+          id: true,
+          name: true,
+          role: true,   
+          }
+        },
         table: {
           select: {
             name: true,
             status: true,
           },
         },
+
       },
     });
     return new Response(JSON.stringify(orders), { status: 200 });

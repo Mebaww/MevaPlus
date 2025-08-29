@@ -9,6 +9,7 @@ import axios from "axios";
 import { ModeToggle } from "../mode-toggle";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
+import Image from "next/image";
 
 export default function InviteSignupForm({ invite }) {
   const router = useRouter();
@@ -24,6 +25,7 @@ export default function InviteSignupForm({ invite }) {
       name: "",
       phone: "",
       password: "",
+      confirmPassword: "",
       confirmInfo: false,
     },
   });
@@ -43,18 +45,21 @@ export default function InviteSignupForm({ invite }) {
   };
 
   return (
-    <div className="h-screen flex items-center justify-center py-10 bg-background px-4">
-     
-      <div className="bg-card rounded-2xl shadow-lg px-6 max-w-md w-full py-4">
-         <ModeToggle />
+    <div className="h-screen flex items-center justify-center bg-background px-4">
+      <div className="bg-card rounded-2xl shadow-lg px-6 max-w-md w-full pb-6 pt-2">
+        <ModeToggle />
         <div className="text-center">
-          {invite.restaurantLogo && (
-            <img
+          <div className="relative h-20 w-20 mx-auto">
+           
+            {/* Add a container with dimensions and position:relative */}
+            <Image
               src={invite.restaurantLogo}
               alt="Restaurant Logo"
-              className="max-h-10 mx-auto"
+              fill 
+              className="object-cover rounded-full"
             />
-          )}
+          </div>
+
           <h2 className="text-2xl font-bold text-popover-foreground">
             Join {invite.restaurantName}
           </h2>
@@ -96,12 +101,15 @@ export default function InviteSignupForm({ invite }) {
               placeholder="09..."
             />
             {errors.phone && (
-              <p className="text-sm text-red-500 mt-1">{errors.phone.message}</p>
+              <p className="text-sm text-red-500 mt-1">
+                {errors.phone.message}
+              </p>
             )}
           </div>
 
           {/* Password */}
-          <div>
+          <div className="flex gap-4">
+            <div>
             <label className="block text-sm">Password</label>
             <Input
               type="password"
@@ -110,33 +118,49 @@ export default function InviteSignupForm({ invite }) {
               placeholder="••••••••"
             />
             {errors.password && (
-              <p className="text-sm text-red-500 mt-1">{errors.password.message}</p>
+              <p className="text-sm text-red-500 mt-1">
+                {errors.password.message}
+              </p>
             )}
           </div>
-
+          <div>
+            <label className="block text-sm">Confirm Password</label>
+            <Input
+              type="password"
+              {...register("confirmPassword")}
+              className="w-full border  px-4 py-1.5 rounded-lg"
+              placeholder="••••••••"
+            />
+            {errors.confirmPassword && (
+              <p className="text-sm text-red-500 mt-1">
+                {errors.confirmPassword.message}
+              </p>
+            )}
+          </div>
+          </div>
           {/* Checkbox */}
           <div className="flex items-center space-x-2 pt-2 mx-1 text-sm text-foreground">
             <input
               type="checkbox"
               {...register("confirmInfo")}
               id="confirmInfo"
-            
             />
             <label htmlFor="confirmInfo">
               I confirm the phone number is accurate
             </label>
           </div>
           {errors.confirmInfo && (
-            <p className="text-sm text-red-500 mt-1">{errors.confirmInfo.message}</p>
+            <p className="text-sm text-red-500 mt-1">
+              {errors.confirmInfo.message}
+            </p>
           )}
 
           {/* Submit */}
           <Button
-            variant={'secondary'}
-            size={'lg'}
+            size={"lg"}
             type="submit"
             disabled={isSubmitting}
-            className="w-full bg-accent  font-semibold py-1.5 mt-3 rounded-xl transition"
+            className="w-full  font-semibold py-1.5  rounded-xl transition"
           >
             {isSubmitting ? "Creating account..." : "Create Account"}
           </Button>

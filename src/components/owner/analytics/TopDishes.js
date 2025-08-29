@@ -1,11 +1,10 @@
 import prisma from "@/lib/prisma";
 import { getDatesFromTimeRange } from "../utils/DataRange";
 
-export async function getTopDishes(limit = 6, businessId, timeRange = "30d") {
-  // Get the start and end dates based on the timeRange
+export async function getTopDishes(limit = 6, businessId, timeRange ) {
+
   const { start, end } = getDatesFromTimeRange(timeRange);
 
-  // Fetch all completed orders for the specified business and time range
   const orders = await prisma.order.findMany({
     where: {
       businessId,
@@ -13,7 +12,7 @@ export async function getTopDishes(limit = 6, businessId, timeRange = "30d") {
       createdAt: { gte: start, lte: end },
     },
     select: {
-      items: { // Assuming 'items' is the correct relation name
+      items: { 
         select: {
           dishId: true,
           quantity: true,

@@ -31,7 +31,7 @@ const phoneOptional = z.string()
   .optional()
   .or(z.literal(""));
 
-/**  Frontend Registration Schema (includes confirmPassword) */
+/**  Frontend Registration Schema */
 export const registrationSchema = z.object({
   name,
   email,
@@ -40,7 +40,7 @@ export const registrationSchema = z.object({
   phone,
   business_name: z.string()
     .min(2, "Business name must be at least 2 characters.")
-    .max(100, "Business name cannot exceed 100 characters.")
+    .max(10, "Business name cannot exceed 10 characters.")
     .trim(),
   phone1: phone, // Reusing the 'phone' validator
   phone2: phoneOptional,
@@ -58,7 +58,7 @@ export const backendRegistrationSchema = z.object({
   phone,
   business_name: z.string()
     .min(2, "Business name must be at least 2 characters.")
-    .max(100, "Business name cannot exceed 100 characters.")
+    .max(10, "Business name cannot exceed 10 characters.")
     .trim(),
   phone1: phone, // Reusing the 'phone' validator
   phone2: phoneOptional,
@@ -88,7 +88,13 @@ export const inviteSignupSchema = z.object({
     .regex(/[a-z]/, "At least one lowercase letter required")
     .regex(/[A-Z]/, "At least one uppercase letter required")
     .regex(/[0-9]/, "At least one number required"),
+  confirmPassword: z.string().min(1, "Confirm Password is required."),
   confirmInfo: z.literal(true, {
     errorMap: () => ({ message: "You must confirm the phone number is accurate." }),
   }),
+})
+.refine((data) => data.password === data.confirmPassword, {
+  
+  message: "Passwords do not match.",
+  path: ["confirmPassword"], 
 });

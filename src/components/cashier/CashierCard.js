@@ -15,27 +15,50 @@ import { toast } from "react-hot-toast";
 
 const CashierCard = ({ pendingOrders, onApprove, onCancel }) => {
   if (!pendingOrders || pendingOrders.length === 0) {
-    return <p className="text-muted-foreground">No pending orders.</p>;
+    return (
+      <div className="text-center py-10 text-muted-foreground">
+        <p className="text-sm">🎉 No pending orders at the moment.</p>
+      </div>
+    );
   }
+
+  const handleApproveClick = (id) => {
+    onApprove(id);
+  };
+
+  const handleCancelClick = (id) => {
+    onCancel(id);
+  };
+
   return (
-    <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5 max-h-[calc(100vh-200px)] overflow-y-auto pr-2">
+    <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 auto-rows-max">
+     
       {pendingOrders.map((order) => (
-        <Card key={order.id} className="border shadow-sm">
+        <Card
+          key={order.id}
+          className="border hover:shadow-lg transition-shadow duration-200 rounded-2xl"
+        >
           <CardHeader>
             <CardTitle className="flex justify-between items-center text-base">
               <span className="font-semibold text-card-foreground">
                 Order #{order.id}
               </span>
-              <Badge variant="ghost" className="capitalize">
+              <Badge
+                variant="secondary"
+                className="capitalize text-xs px-2 py-1"
+              >
                 {order.type}
               </Badge>
             </CardTitle>
           </CardHeader>
-
-          <CardContent>
-            <ul className="space-y-3">
-              {order.items.map((item, index) => (
-                <li key={index} className="text-sm">
+          <CardContent className="space-y-3">
+            <ul className="space-y-2">
+              {/* Use item.id or a combination if not available */}
+              {order.items?.map((item, index) => (
+                <li
+                  key={item.id || `${order.id}-${index}`}
+                  className="text-sm border-b pb-2 last:border-none"
+                >
                   <div className="flex justify-between font-medium text-card-foreground">
                     <span>
                       <span className="font-bold">{item.quantity}x</span>{" "}
@@ -44,54 +67,58 @@ const CashierCard = ({ pendingOrders, onApprove, onCancel }) => {
                     <span>{item.totalPrice} Birr</span>
                   </div>
                   {item.modifierSelections?.length > 0 && (
-                    <div className="text-xs text-muted-foreground ml-2 mt-1">
-                      <span className="font-medium text-muted-foreground">Modifiers:</span>{" "}
-                      {item.modifierSelections.map((ms) => ms.modifierOption?.name).join(", ")}
-                    </div>
+                    <p className="text-xs text-muted-foreground ml-2 mt-1">
+                      <span className="font-medium">Modifiers:</span>{" "}
+                      {item.modifierSelections
+                        .map((ms) => ms.modifierOption?.name)
+                        .join(", ")}
+                    </p>
                   )}
                   {item.addOns?.length > 0 && (
-                    <div className="text-xs text-muted-foreground ml-2 mt-1">
-                      <span className="font-medium text-muted-foreground">Add-ons:</span>{" "}
-                      {item.addOns.map((addOn) => `${addOn.name} (${addOn.quantity})`).join(", ")}
-                    </div>
+                    <p className="text-xs text-muted-foreground ml-2 mt-1">
+                      <span className="font-medium">Add-ons:</span>{" "}
+                      {item.addOns
+                        .map((addOn) => `${addOn.name} (${addOn.quantity})`)
+                        .join(", ")}
+                    </p>
                   )}
                   {item.note && (
-                    <div className="text-xs italic text-muted-foreground ml-2 mt-1">
+                    <p className="text-xs italic text-muted-foreground ml-2 mt-1">
                       Note: {item.note}
-                    </div>
+                    </p>
                   )}
                 </li>
               ))}
             </ul>
             {order.table && (
-              <p className="mt-4 text-sm">
-                <span className="font-bold text-popover-foreground">Table:</span>{" "}
-                {order.table.name}
+              <p className="text-sm">
+                <span className="font-bold">Table:</span> {order.table.name}
               </p>
             )}
             {order.user && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                <span className="font-semibold">User:</span> {order.user.name} ({order.user.phone})
+              <p className="text-xs text-muted-foreground">
+                <span className="font-semibold">User:</span> {order.user.name} (
+                {order.user.phone})
               </p>
             )}
           </CardContent>
-
-          <CardFooter className="flex justify-between items-center mt-2">
-            <span className="font-bold text-popover-foreground text-base">
+          <CardFooter className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+            <span className="font-bold text-base text-popover-foreground">
               Total: {order.total} Birr
             </span>
-            <div className="flex gap-2">
+            <div className="flex gap-2 w-full sm:w-auto">
               <Button
                 variant="destructive"
-                onClick={() => onCancel(order.id)}
+                onClick={() => handleCancelClick(order.id)}
+                className="flex-1 sm:flex-none"
               >
-                <XCircle className="w-4 h-4 mr-2" /> Cancel
+                <XCircle className="w-4 h-4 mr-1" /> Cancel
               </Button>
               <Button
-                onClick={() => onApprove(order.id)}
-                className="bg-primary text-white hover:bg-primary"
+                onClick={() => handleApproveClick(order.id)}
+                className="bg-primary text-white hover:bg-primary/90 flex-1 sm:flex-none"
               >
-                <CheckCircle className="w-4 h-4 mr-2" /> Approve
+                <CheckCircle className="w-4 h-4 mr-1" /> Approve
               </Button>
             </div>
           </CardFooter>

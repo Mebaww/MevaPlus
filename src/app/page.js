@@ -9,7 +9,6 @@ export default async function HomePage() {
     redirect("/login");
   }
 
-
   const role = session.user.role;
 
   switch (role) {
@@ -21,11 +20,13 @@ export default async function HomePage() {
       redirect("/kitchen");
     case "platform":
       redirect("/platform");
-      case "manager":
-        redirect("/manager")
-      case "cashier":
-        redirect("/cashier");
+    case "manager":
+      redirect("/manager");
+    case "cashier":
+      redirect("/cashier");
     default:
-      redirect("/login"); // fallback for unknown roles
+      // Redirect authenticated users with an unrecognized role to a default page
+      // that is not protected by the middleware
+      redirect("/login");
   }
 }

@@ -1,46 +1,43 @@
 import { withAuth } from "next-auth/middleware";
 import { NextResponse } from "next/server";
 
-
-// For testing purposes the waiter have access to the cashier, and kitchen
 export default withAuth(
   function middleware(req) {
     const token = req.nextauth.token;
     const { pathname } = req.nextUrl;
     const userRole = token?.role;
+    
+    const accessControl = {
+      waiter: ["owner", "manager", "waiter", "cashier"],
+      kitchen: ["owner", "manager", "kitchen", "cashier"],
+      cashier: ["owner", "manager", "cashier"],
+      owner: ["owner"],
+      manager: ["owner", "manager"],
+      platform: ["platform"],
+    };
 
-    // Define authorized roles for the dashboard and other routes.
-    const authorizedRoles = ["owner", "manager", "waiter", "kitchen", "cashier"];
+    // Find the path that matches a key in our accessControl map
+    const pathPrefix = Object.keys(accessControl).find((prefix) =>
+      pathname.startsWith(`/${prefix}`)
+    );
 
-    // Check if the user's role is in the authorized list for general routes
-    if (pathname.startsWith("/waiter") && !authorizedRoles.includes(userRole)) {
-      return NextResponse.rewrite(new URL("/unauthorized", req.url));
-    }
-    if(pathname.startsWith("/cashier") && (userRole !== "cashier" && userRole !== "owner" && userRole !== "manager")){
-      return NextResponse.rewrite(new URL("/unauthorized", req.url));
-    }
-    // Check if the user is an owner or manager for specific routes
-    if ((pathname.startsWith("/owner") || pathname.startsWith("/manager")) && (userRole !== "owner" && userRole !== "manager")) {
-      return NextResponse.rewrite(new URL("/unauthorized", req.url));
-    }
-
-    // Exclude the 'platform' route from all roles except 'platform'
-    if (pathname.startsWith("/platform") && userRole !== "platform") {
+    // If the path is protected and the user's role is not allowed, redirect
+    if (pathPrefix && !accessControl[pathPrefix].includes(userRole)) {
+      console.log(`Access Denied: ${userRole} trying to access ${pathname}`);
       return NextResponse.rewrite(new URL("/unauthorized", req.url));
     }
     
-
+    // Allow the request to proceed
+    return NextResponse.next();
   },
   {
     callbacks: {
-      authorized: ({ token }) => {
-        return !!token;
-      },
+      authorized: ({ token }) => !!token,
     },
   }
 );
 
-
 export const config = {
-  matcher: ["/owner/:path*", "/manager/:path*", "/platform/:path*", "/waiter/:path*"],
+  // Protect all these routes
+  matcher: ["/owner/:path*", "/manager/:path*", "/platform/:path*", "/waiter/:path*", "/kitchen/:path*", "/cashier/:path*"],
 };

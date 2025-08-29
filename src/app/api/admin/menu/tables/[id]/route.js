@@ -7,10 +7,14 @@ export async function POST(req) {
   const session = await getServerSession(authOptions);
   const { name, seats, shape } = await req.json();
 
-  if (!session?.user?.businessId || session.user.role !== "owner") {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const allowedRoles = ["owner"];
 
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
   const table = await prisma.table.create({
     data: {
       name,
@@ -42,7 +46,6 @@ export async function PUT(req, { params }) {
   }
 }
 
-
 export async function DELETE(req, { params }) {
   const session = await getServerSession(authOptions);
   if (!session || session.user.role !== "owner") {
@@ -58,4 +61,3 @@ export async function DELETE(req, { params }) {
     return NextResponse.json({ error: "Delete failed" }, { status: 500 });
   }
 }
-

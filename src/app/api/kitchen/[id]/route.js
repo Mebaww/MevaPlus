@@ -17,9 +17,7 @@ export async function GET(req) {
 if (!allowedRoles.includes(session?.user?.role)) {
   return new Response("Unauthorized", { status: 403 });
 }
-  if (!["preparing", "ready"].includes(status)) {
-    return NextResponse.json({ error: "Invalid status" }, { status: 400 });
-  }
+
   try{
       const kitchenOrders = await prisma.order.findMany({
     where: {
@@ -69,7 +67,7 @@ if (!allowedRoles.includes(session?.user?.role)) {
   }
 
   try {
-    //  Include nested data in the update response
+
     const order = await prisma.order.update({
       where: { id: orderId },
       data: { status },

@@ -55,7 +55,7 @@ useEffect(() => {
               className={`p-2 rounded-xl transition-colors duration-200 ${
                 isActive
                   ? "bg-primary text-white"
-                  : "text-muted-foreground hover:bg-accent"
+                  : "text-muted-foreground hover:bg-primary/30 hover:text-card-foreground"
               }`}
             >
               <Icon className="w-5 h-5" />

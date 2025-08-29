@@ -1,6 +1,6 @@
 {
   "name": "mevaplus",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
@@ -66,6 +66,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4.1.10",
+    "@types/react": "19.1.12",
     "eslint": "^9",
     "eslint-config-next": "15.5.0",
     "prisma": "^6.13.0",

@@ -83,7 +83,6 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
       const payload = {
         id: existingGroup?.id,
         name: formData.name.trim(),
-        businessId,
         dishId: formData.selectedDishId === "global" ? null : parseInt(formData.selectedDishId),
         required: formData.required,
         minSelect: Number(formData.minSelect),

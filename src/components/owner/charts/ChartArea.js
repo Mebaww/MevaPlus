@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useSession } from "next-auth/react";
 
 const chartConfig = {
   dineIn: { label: "Dine In", color: "var(--color-chart-1)" },
@@ -31,8 +32,7 @@ const chartConfig = {
   total: { label: "Total Revenue", color: "var(--color-chart-3)" },
 };
 
-export function ChartAreaInteractive({ chartData, businessId }) {
-
+export function ChartAreaInteractive({ chartData }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentTimeRange = searchParams.get("timeRange") || "7d";

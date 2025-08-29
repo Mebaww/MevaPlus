@@ -9,7 +9,7 @@ import {
 } from "date-fns";
 import prisma from "@/lib/prisma";
 
-export async function getOrderTypeAnalytics(businessId, timeRange = "30d") {
+export async function getOrderTypeAnalytics(businessId, timeRange) {
   const now = new Date();
 
   let start, end = endOfDay(now);

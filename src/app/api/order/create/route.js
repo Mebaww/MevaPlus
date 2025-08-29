@@ -166,6 +166,14 @@ export async function POST(req) {
             },
             visit: true,
             table: true,
+            user: {
+              select: {
+                id: true,
+                name: true,
+                phone: true,
+                role: true
+              }
+            }
           },
         });
 

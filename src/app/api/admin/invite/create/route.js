@@ -8,10 +8,14 @@ import InviteEmployeeEmail from "@/components/email/InviteEmployeeEmail";
 export async function POST(req) {
   const session = await getServerSession(authOptions);
 
-  if (!session?.user || session.user.role !== "owner") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const allowedRoles = ["owner"];
 
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
   const { email, role } = await req.json();
 
   const validRoles = ["waiter", "kitchen", "manager", "cashier"];
@@ -27,7 +31,10 @@ export async function POST(req) {
   try {
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
-      return NextResponse.json({ error: "User already exists" }, { status: 409 });
+      return NextResponse.json(
+        { error: "User already exists" },
+        { status: 409 }
+      );
     }
 
     const latestInvite = await prisma.invite.findFirst({
@@ -41,14 +48,20 @@ export async function POST(req) {
       const isExpired = latestInvite.expiresAt && now > latestInvite.expiresAt;
 
       if (latestInvite.accepted) {
-        return NextResponse.json({ error: "This invite has already been accepted." }, { status: 409 });
+        return NextResponse.json(
+          { error: "This invite has already been accepted." },
+          { status: 409 }
+        );
       }
 
       if (!isExpired) {
-        return NextResponse.json({
-          error: "An active invite already exists for this user.",
-          inviteId: latestInvite.id,
-        }, { status: 409 });
+        return NextResponse.json(
+          {
+            error: "An active invite already exists for this user.",
+            inviteId: latestInvite.id,
+          },
+          { status: 409 }
+        );
       }
     }
 
@@ -81,9 +94,15 @@ export async function POST(req) {
       react: emailComponent,
     });
 
-    return NextResponse.json({ success: true, invite: newInvite }, { status: 201 });
+    return NextResponse.json(
+      { success: true, invite: newInvite },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("Invite creation error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 }
+    );
   }
 }

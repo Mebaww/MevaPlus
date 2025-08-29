@@ -1,22 +1,18 @@
 import {
   Body,
   Button,
-  Column,
   Container,
   Head,
   Heading,
-  Hr,
   Html,
-  Img,
   Link,
   Preview,
-  Row,
   Section,
   Tailwind,
   Text,
-} from '@react-email/components';
+} from "@react-email/components";
 
-const baseUrl = process.env.NEXT_PUBLIC_APP_URL || '';
+const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "";
 
 export function InviteEmployeeEmail({
   email,
@@ -31,53 +27,45 @@ export function InviteEmployeeEmail({
     <Html>
       <Head />
       <Tailwind>
-        <Body className="bg-white font-sans px-2 my-auto mx-auto">
+        <Body className="bg-white font-sans">
           <Preview>{previewText}</Preview>
-          <Container className="border border-[#eaeaea] rounded max-w-[465px] mx-auto p-6 my-10">
-            <Section className="text-center">
-              <Img
-                src={logoUrl}
-                width="60"
-                height="60"
-                alt="Restaurant Logo"
-                className="mx-auto"
-              />
-              <Heading className="text-[20px] mt-4 text-black">
-                Welcome to <strong>{restaurantName}</strong> on MevaPlus!
-              </Heading>
-            </Section>
 
-            <Text className="text-[14px] text-black leading-[24px]">
-              You’ve been invited to join <strong>{restaurantName}</strong> as a{' '}
-              <strong>{role}</strong>.
+          <Container className="max-w-[480px] mx-auto p-6">
+            {/* Heading */}
+            <Heading className="text-[20px] font-semibold text-gray-900 mb-4">
+              Invitation to join {restaurantName}
+            </Heading>
+
+            {/* Message */}
+            <Text className="text-[15px] text-gray-800 leading-[24px] mb-6">
+              Hi,
+              <br />
+              You’ve been invited to join <strong>{restaurantName}</strong> as a{" "}
+              <strong>{role}</strong> on MevaPlus.
             </Text>
 
-            <Section className="text-center my-6">
+            {/* CTA Button */}
+            <Section className="mb-6">
               <Button
-                className="bg-[#03513e] text-white cursor-pointer text-[14px] py-3 px-5 rounded font-semibold"
                 href={inviteLink}
+                className="bg-green-700 text-white text-[15px] py-3 px-6 rounded-md font-medium"
               >
                 Accept Invitation
               </Button>
             </Section>
 
-            <Text className="text-[14px] text-black leading-[24px]">
-              Or copy and paste this URL into your browser:
-              <br />
-              <Link
-                href={inviteLink}
-                className="text-blue-600 break-words"
-              >
+            {/* Fallback Link */}
+            <Text className="text-[14px] text-gray-700 leading-[22px] mb-6">
+              Or copy and paste this link into your browser: <br />
+              <Link href={inviteLink} className="text-blue-600 break-words">
                 {inviteLink}
               </Link>
             </Text>
 
-            <Hr className="my-6 border border-[#eaeaea]" />
-
-            <Text className="text-[12px] text-[#666] leading-[20px]">
-              This invitation was intended for{' '}
-              <span className="text-black">{email}</span> from IP{' '} 
-              If you didn’t expect this, you can ignore this email.
+            {/* Footer */}
+            <Text className="text-[12px] text-gray-500 leading-[20px]">
+              This invitation was sent to <strong>{email}</strong>. If you weren’t
+              expecting it, you can ignore this message.
             </Text>
           </Container>
         </Body>

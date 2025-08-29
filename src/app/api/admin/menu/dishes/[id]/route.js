@@ -6,80 +6,89 @@ import { getServerSession } from "next-auth/next";
 import { NextResponse } from "next/server";
 
 export async function POST(req) {
- const session = await getServerSession(authOptions);
+  const session = await getServerSession(authOptions);
 
- if (!session || !session.user) {
-  return new Response("Unauthorized", { status: 401 });
- }
+  const allowedRoles = ["owner"];
 
- if (session.user.role !== "owner") {
-  return new Response("Forbidden: Only owners can add dishes.", { status: 403 });
- }
-
- try {
-  const body = await req.json();
-
-  const parsed = addFoodSchema.safeParse(body);
-  if (!parsed.success) {
-   // A good practice is to return the validation issues for debugging
-   return NextResponse.json({ error: "Validation Failed", issues: parsed.error.issues }, { status: 400 });
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
   }
 
-  const data = parsed.data;
+  try {
+    const body = await req.json();
 
-  if (!session.user.businessId) {
-   return NextResponse.json({ error: "User has no associated business" }, { status: 400 });
+    const parsed = addFoodSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Validation Failed", issues: parsed.error.issues },
+        { status: 400 }
+      );
+    }
+
+    const data = parsed.data;
+
+    if (!session.user.businessId) {
+      return NextResponse.json(
+        { error: "User has no associated business" },
+        { status: 400 }
+      );
+    }
+
+    const newFood = await prisma.dish.create({
+      data: {
+        name: data.name,
+        price: data.price,
+        description: data.description,
+        categoryId: parseInt(data.categoryId),
+        isFasting: data.isFasting,
+        available: data.isAvailable,
+        image: data.imageUrl || "",
+        businessId: session.user.businessId,
+      },
+    });
+
+    return NextResponse.json({ success: true, food: newFood }, { status: 200 });
+  } catch (err) {
+    console.error(err);
+    return NextResponse.json({ error: "Server Error" }, { status: 500 });
   }
-
-  const newFood = await prisma.dish.create({
-   data: {
-    name: data.name,
-    price: data.price,
-    description: data.description,
-    categoryId: parseInt(data.categoryId),
-    isFasting: data.isFasting,
-    available: data.isAvailable,
-    image: data.imageUrl || "",
-    businessId: session.user.businessId,
-   },
-  });
-
-  return NextResponse.json({ success: true, food: newFood }, { status: 200 });
- } catch (err) {
-  console.error(err);
-  return NextResponse.json({ error: "Server Error" }, { status: 500 });
- }
 }
 
 export async function PATCH(req, { params }) {
   const id = parseInt(params.id, 10);
   const session = await getServerSession(authOptions);
+  const allowedRoles = ["owner"];
 
-  if (!session || !session.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
   }
-  if (session.user.role !== "owner") {
-    return NextResponse.json({ error: "Forbidden: Only owners can edit dishes." }, { status: 403 });
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
   }
-
   try {
     const body = await req.json();
 
     const parsed = updateFoodSchema.safeParse(body);
     if (!parsed.success) {
       // Create a more readable error object
-      const fieldErrors = parsed.error.issues.map(issue => ({
+      const fieldErrors = parsed.error.issues.map((issue) => ({
         field: issue.path.join("."),
         message: issue.message,
-        received: body[issue.path[0]]
+        received: body[issue.path[0]],
       }));
 
       console.error("PATCH Validation Failed:", fieldErrors);
 
-      return NextResponse.json({
-        error: "Validation Failed",
-        details: fieldErrors
-      }, { status: 400 });
+      return NextResponse.json(
+        {
+          error: "Validation Failed",
+          details: fieldErrors,
+        },
+        { status: 400 }
+      );
     }
 
     const existingDish = await prisma.dish.findUnique({
@@ -87,7 +96,10 @@ export async function PATCH(req, { params }) {
     });
 
     if (!existingDish || existingDish.businessId !== session.user.businessId) {
-      return NextResponse.json({ error: "Dish not found or access denied" }, { status: 404 });
+      return NextResponse.json(
+        { error: "Dish not found or access denied" },
+        { status: 404 }
+      );
     }
 
     const data = parsed.data;
@@ -100,52 +112,65 @@ export async function PATCH(req, { params }) {
         categoryId: data.categoryId ? parseInt(data.categoryId, 10) : undefined,
         available: data.isAvailable,
         isFasting: data.isFasting,
-        image: data.imageUrl
+        image: data.imageUrl,
       },
     });
 
-    return NextResponse.json({ success: true, dish: updatedDish }, { status: 200 });
+    return NextResponse.json(
+      { success: true, dish: updatedDish },
+      { status: 200 }
+    );
   } catch (err) {
     console.error("PATCH Server Error:", err);
-    return NextResponse.json({ error: "Server Error", message: err.message }, { status: 500 });
+    return NextResponse.json(
+      { error: "Server Error", message: err.message },
+      { status: 500 }
+    );
   }
 }
 
-
 export async function DELETE(req, { params }) {
- const session = await getServerSession(authOptions);
+  const session = await getServerSession(authOptions);
+ const allowedRoles = ["owner"];
 
- if (!session || !session.user) {
-  return new Response("Unauthorized", { status: 401 });
- }
-
- if (session.user.role !== "owner") {
-  return new Response("Forbidden: Only owners can delete dishes.", { status: 403 });
- }
-
- try {
-  const id = parseInt(params.id);
-
-  const existingDish = await prisma.dish.findUnique({
-   where: { id },
-  });
-
-  if (!existingDish || existingDish.businessId !== session.user.businessId) {
-   return NextResponse.json({ error: "Dish not found or access denied" }, { status: 404 });
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
   }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  try {
+    const id = parseInt(params.id);
 
-  await prisma.$transaction([
-   prisma.orderItem.deleteMany({
-    where: { dishId: id },
-   }),
-   prisma.dish.delete({
-    where: { id },
-   }),
-  ]);
+    const existingDish = await prisma.dish.findUnique({
+      where: { id },
+    });
 
-  return NextResponse.json({ success: true, message: "Dish deleted" }, { status: 200 });
- } catch (err) {
-  console.error(err);
-  return NextResponse.json({ error: "Server Error", message: err.message }, { status: 500 });
- }
+    if (!existingDish || existingDish.businessId !== session.user.businessId) {
+      return NextResponse.json(
+        { error: "Dish not found or access denied" },
+        { status: 404 }
+      );
+    }
+
+    await prisma.$transaction([
+      prisma.orderItem.deleteMany({
+        where: { dishId: id },
+      }),
+      prisma.dish.delete({
+        where: { id },
+      }),
+    ]);
+
+    return NextResponse.json(
+      { success: true, message: "Dish deleted" },
+      { status: 200 }
+    );
+  } catch (err) {
+    console.error(err);
+    return NextResponse.json(
+      { error: "Server Error", message: err.message },
+      { status: 500 }
+    );
+  }
 }

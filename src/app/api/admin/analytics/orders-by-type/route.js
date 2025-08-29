@@ -1,23 +1,30 @@
-import { startOfMonth, endOfMonth, startOfWeek, endOfWeek, format } from "date-fns";
+import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { getDatesFromTimeRange } from "@/components/owner/utils/DataRange";
+import { addDays, format } from "date-fns";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/authOptions";
 
 export async function GET(request) {
+
+
+  const session = await getServerSession(authOptions)
+  const businessId = session?.user?.businessId;
+  const { searchParams } = new URL(request.url);
+  const timeRange = searchParams.get("timeRange") || "7d";
+  const allowedRoles = ["owner", "manager"];
+
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+
+  
   try {
-    const { searchParams } = new URL(request.url);
-    const businessIdParam = searchParams.get("businessId");
-    if (!businessIdParam) {
-      return new Response(
-        JSON.stringify({ error: "Missing businessId" }),
-        { status: 400, headers: { "Content-Type": "application/json" } }
-      );
-    }
-    const businessId = parseInt(businessIdParam);
+    const { start, end } = getDatesFromTimeRange(timeRange);
 
-    const now = new Date();
-    const start = startOfMonth(now);
-    const end = endOfMonth(now);
-
-    // Group orderItems by orderId with sums within month
     const grouped = await prisma.orderItem.groupBy({
       by: ["orderId"],
       where: {
@@ -28,70 +35,103 @@ export async function GET(request) {
           createdAt: { gte: start, lte: end },
         },
       },
-      _sum: {
-        quantity: true,
-      },
+      _sum: { quantity: true },
     });
 
     const orderIds = grouped.map((g) => g.orderId);
-
-    // Get orders info for type and createdAt
     const orders = await prisma.order.findMany({
       where: { id: { in: orderIds } },
-      select: {
-        id: true,
-        type: true,
-        createdAt: true,
-      },
+      select: { id: true, type: true, createdAt: true },
     });
 
-    const dataByWeek = {};
-
+    const dataByKey = {};
     for (const item of grouped) {
       const order = orders.find((o) => o.id === item.orderId);
       if (!order) continue;
 
-      // Monday as start of week, compute explicit range label
-      const weekStart = startOfWeek(order.createdAt, { weekStartsOn: 1 });
-      const weekEnd = endOfWeek(order.createdAt, { weekStartsOn: 1 });
-      const sameMonth = weekStart.getMonth() === weekEnd.getMonth();
-      const weekLabel = sameMonth
-        ? `${format(weekStart, "MMM d")}-${format(weekEnd, "d")}`
-        : `${format(weekStart, "MMM d")} - ${format(weekEnd, "MMM d")}`;
-
-      if (!dataByWeek[weekLabel]) {
-        dataByWeek[weekLabel] = {
-          week: weekLabel,
-          dine_In: 0,
-          Delivery: 0,
-        };
+      const key = format(order.createdAt, "yyyy-MM-dd");
+      if (!dataByKey[key]) {
+        dataByKey[key] = { key, period: key, dineIn: 0, delivery: 0 };
       }
 
       if (order.type === "dine_in") {
-        dataByWeek[weekLabel].dine_In += item._sum.quantity || 0;
+        dataByKey[key].dineIn += item._sum.quantity || 0;
       } else if (order.type === "delivery") {
-        dataByWeek[weekLabel].Delivery += item._sum.quantity || 0;
+        dataByKey[key].delivery += item._sum.quantity || 0;
       }
     }
 
-    // Sort by week range start date ascending
-    const result = Object.values(dataByWeek).sort((a, b) => {
-      const parseStart = (label) => {
-        const normalized = label.includes(" - ") ? label.split(" - ")[0] : label.split("-")[0];
-        return new Date(normalized + ", " + new Date().getFullYear());
+    const allDates = [];
+    for (let d = new Date(start); d <= end; d = addDays(d, 1)) {
+      allDates.push(format(d, "yyyy-MM-dd"));
+    }
+
+    const dailyData = allDates.map((key) => {
+      const data = dataByKey[key];
+      return {
+        key,
+        period: format(new Date(key), "MMM d"),
+        dineIn: data?.dineIn || 0,
+        delivery: data?.delivery || 0,
       };
-      return parseStart(a.week) - parseStart(b.week);
     });
 
-    return new Response(JSON.stringify(result), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
+    if (timeRange === "7d" || timeRange === "weekly") {
+      return NextResponse.json(dailyData);
+    }
+
+    if (timeRange === "30d" || timeRange === "lastMonth") {
+      const weeklyData = [];
+      let chunkStartIndex = 0;
+
+      for (let i = 0; i < dailyData.length; i++) {
+        const isWeekEnd = (i + 1) % 7 === 0 || i === dailyData.length - 1;
+        if (isWeekEnd) {
+          const weekChunk = dailyData.slice(chunkStartIndex, i + 1);
+          const weekTotal = weekChunk.reduce(
+            (sum, day) => {
+              sum.dineIn += day.dineIn;
+              sum.delivery += day.delivery;
+              return sum;
+            },
+            { dineIn: 0, delivery: 0 }
+          );
+          const startDate = new Date(weekChunk[0].key);
+          const endDate = new Date(weekChunk[weekChunk.length - 1].key);
+          const label = `${format(startDate, "MMM d")}-${format(endDate, "MMM d")}`;
+          weeklyData.push({ period: label, ...weekTotal });
+          chunkStartIndex = i + 1;
+        }
+      }
+
+      return NextResponse.json(weeklyData);
+    }
+
+    const monthlyMap = {};
+    dailyData.forEach((d) => {
+      const date = new Date(d.key);
+      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+      if (!monthlyMap[monthKey]) {
+        monthlyMap[monthKey] = {
+          period: format(date, "MMM"),
+          dineIn: 0,
+          delivery: 0,
+        };
+      }
+      monthlyMap[monthKey].dineIn += d.dineIn;
+      monthlyMap[monthKey].delivery += d.delivery;
     });
+
+    const sortedMonthlyData = Object.keys(monthlyMap)
+      .sort()
+      .map((key) => monthlyMap[key]);
+
+    return NextResponse.json(sortedMonthlyData);
   } catch (error) {
-    console.error("API error:", error);
-    return new Response(
-      JSON.stringify({ error: "Internal server error" }),
-      { status: 500, headers: { "Content-Type": "application/json" } }
+    console.error("API Error: Failed to fetch order type analytics", error);
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 }
     );
   }
 }

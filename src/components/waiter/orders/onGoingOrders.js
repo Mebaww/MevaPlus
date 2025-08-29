@@ -5,11 +5,10 @@ import {
   UtensilsCrossed,
   ListOrdered,
   Clock,
-  CloudCheck,
   CloudOff,
+  User,
 } from "lucide-react";
 import { MdDeliveryDining } from "react-icons/md";
-import axios from "axios";
 import {
   Dialog,
   DialogContent,
@@ -18,7 +17,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import toast from "react-hot-toast";
 
 const getTimeColor = (minutes) => {
   if (minutes < 5)
@@ -46,34 +44,35 @@ const getStatusColor = (status) => {
   }
 };
 
-export default function OngoingOrders({ orders }) {
+export default function OngoingOrders({ orders, onServe }) {
   const [now, setNow] = useState(Date.now());
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [timeSinceOrder, setTimeSinceOrder] = useState(0);
 
-  // This hook is okay because it's only for time display, not data fetching
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(interval);
   }, []);
 
-  const serveOrder = async (orderId) => {
-    if (!navigator.onLine) {
-      toast.error("You are offline. Cannot serve orders from the server.");
-      return;
+  // Update selectedOrder state to match the new orders prop
+  useEffect(() => {
+    if (selectedOrder) {
+      const updatedSelectedOrder = orders.find(
+        (o) => o.id === selectedOrder.id
+      );
+      setSelectedOrder(updatedSelectedOrder || null);
     }
-    try {
-      await axios.patch(`/api/order/serve/${orderId}`);
-      toast.success(`Order #${orderId} marked as on dine`);
-      setDialogOpen(false);
-      // NOTE: You no longer need to manually update state here.
-      // The parent component's socket listener will trigger a re-fetch,
-      // and this component will automatically re-render with the new data.
-    } catch (err) {
-      console.error(err);
-      toast.error("Failed to serve order");
+  }, [orders, selectedOrder]);
+
+  useEffect(() => {
+    if (selectedOrder) {
+      const minutes = Math.floor(
+        (now - new Date(selectedOrder.createdAt).getTime()) / 60000
+      );
+      setTimeSinceOrder(minutes);
     }
-  };
+  }, [selectedOrder, now]);
 
   if (!orders || orders.length === 0) return null;
 
@@ -89,7 +88,10 @@ export default function OngoingOrders({ orders }) {
               (now - new Date(order.createdAt).getTime()) / 60000
             );
             const isOfflineOrder = order.pendingSync;
-            const orderKey = isOfflineOrder ? `offline-${order.offlineId}` : `online-${order.id}`;
+            const isReady = order.status === "ready";
+            const orderKey = isOfflineOrder
+              ? `offline-${order.offlineId}`
+              : `online-${order.id}`;
 
             return (
               <div
@@ -98,7 +100,7 @@ export default function OngoingOrders({ orders }) {
                   setSelectedOrder(order);
                   setDialogOpen(true);
                 }}
-                className="cursor-pointer min-w-[200px] max-w-[220px] bg-card shadow-sm rounded-xl px-3 py-2 flex flex-col justify-between border hover:shadow-md hover:scale-[1.01] transition-all"
+                className={`cursor-pointer min-w-[200px] max-w-[220px] bg-card shadow-sm rounded-xl px-3 py-2 flex flex-col justify-between border transition-all ${isReady ? 'hover:scale-[1.02] shadow-md animate-pulse' : 'hover:scale-[1.01] hover:shadow-md'}`}
               >
                 <div className="flex justify-between items-center mb-2">
                   <span
@@ -134,9 +136,12 @@ export default function OngoingOrders({ orders }) {
                       </div>
                     )}
                   </div>
-                  <div className="flex items-center text-muted-foreground text-xs">
-                    <ListOrdered className="w-3.5 h-3.5 mr-1" />
-                    {order._count?.items ?? order.items?.length ?? 0} items
+                  <div className="flex justify-between items-center text-muted-foreground text-xs">
+                    <div className="flex items-center">
+                      <ListOrdered className="w-3.5 h-3.5 mr-1" />
+                      {order._count?.items ?? order.items?.length ?? 0} items
+                    </div>
+                    <div> Order ID: {order.id}</div>
                   </div>
                 </div>
               </div>
@@ -146,45 +151,97 @@ export default function OngoingOrders({ orders }) {
       </div>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-[425px] sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
               Order #{selectedOrder?.id || selectedOrder?.offlineId} Details
             </DialogTitle>
           </DialogHeader>
           {selectedOrder && (
-            <div className="space-y-2 text-sm text-foreground">
-              <p>Type: {selectedOrder.type}</p>
-              {selectedOrder.type === "dine_in" && (
-                <p>Table: {selectedOrder?.table?.name}</p>
-              )}
-              <p>
-                Status: <b>{selectedOrder.status}</b>
-              </p>
-              <p>Items:</p>
-              <ul className="list-disc ml-5">
-                {selectedOrder.items?.map((item) => (
-                  <li key={item.id || item.name}>
-                    {item.name} x {item.quantity}
-                  </li>
-                ))}
-              </ul>
-              <p>
-                Total: <b>ETB {selectedOrder.total}</b>
-              </p>
+            <div className="space-y-4 text-sm text-foreground">
+              <div className="flex flex-col space-y-1">
+                <div className="flex items-center justify-between text-base">
+                  <span className="font-semibold text-primary/80">
+                    Order Total:
+                  </span>
+                  <span className="font-bold">ETB {selectedOrder.total}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1 text-muted-foreground">
+                    <User className="w-4 h-4" />
+                    <span className="text-xs">
+                      Taken by: {selectedOrder.user?.name || "N/A"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 text-muted-foreground">
+                    <Clock className="w-4 h-4" />
+                    <span className="text-xs">{timeSinceOrder} minutes ago</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <h3 className="font-semibold text-base">Items</h3>
+                <ul className="space-y-3">
+                  {selectedOrder.items?.map((item) => (
+                    <li key={item.id} className="border-b pb-2 last:border-b-0 last:pb-0">
+                      <div className="flex justify-between items-center font-medium">
+                        <span>
+                          {item.name} x {item.quantity}
+                        </span>
+                        <span>ETB {item.totalPrice}</span>
+                      </div>
+                      {item.addOns?.length > 0 && (
+                        <div className="text-xs text-muted-foreground mt-1 ml-2">
+                          <span className="font-semibold">Add-ons:</span>
+                          <ul className="list-disc ml-4">
+                            {item.addOns.map((addon, index) => (
+                              <li key={index}>
+                                {addon.addOn?.name} (+ETB {addon.addOn?.price})
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {item.modifierSelections?.length > 0 && (
+                        <div className="text-xs text-muted-foreground mt-1 ml-2">
+                          <span className="font-semibold">Modifiers:</span>
+                          <ul className="list-disc ml-4">
+                            {item.modifierSelections.map((modifier, index) => (
+                              <li key={index}>
+                                {modifier.modifierOption?.name} (+ETB {modifier.modifierOption?.price})
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {item.note && (
+                        <p className="mt-1 text-xs text-gray-500 italic">
+                          Note: {item.note}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           )}
           <DialogFooter className="mt-4">
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
-              Cancel
+              Close
             </Button>
-            <Button
-              onClick={() => serveOrder(selectedOrder.id)}
-              className={"text-white"}
-              disabled={selectedOrder?.pendingSync}
-            >
-              Serve
-            </Button>
+            {selectedOrder?.status === "ready" && (
+              <Button
+                onClick={() => {
+                  onServe(selectedOrder.id);
+                  setDialogOpen(false);
+                }}
+                className={"text-white"}
+                disabled={selectedOrder?.pendingSync}
+              >
+                Serve
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
