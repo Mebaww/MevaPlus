@@ -23,8 +23,8 @@ export async function POST(req) {
     return NextResponse.json({ error: "Invalid role" }, { status: 400 });
   }
 
-  const businessId = session.user.businessId;
-  if (!businessId) {
+  const tenantId = session.user.tenantId;
+  if (!tenantId) {
     return NextResponse.json({ error: "Missing Business ID" }, { status: 400 });
   }
 
@@ -38,7 +38,7 @@ export async function POST(req) {
     }
 
     const latestInvite = await prisma.invite.findFirst({
-      where: { email, businessId },
+      where: { email, tenantId },
       orderBy: { createdAt: "desc" },
     });
 
@@ -71,7 +71,7 @@ export async function POST(req) {
       data: {
         email,
         role,
-        businessId,
+        tenantId,
         expiresAt,
       },
     });
@@ -81,7 +81,7 @@ export async function POST(req) {
     const emailComponent = InviteEmployeeEmail({
       email,
       role,
-      restaurantName: session.user.businessName || "Your Restaurant",
+      restaurantName: session.user.tenantName || "Your Restaurant",
       inviteLink,
       logoUrl:
         session.user.logo ||

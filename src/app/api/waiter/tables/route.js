@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 
 export async function GET(req) {
   const session = await getServerSession(authOptions);
-  const businessId = session?.user?.businessId;
+  const tenantId = session?.user?.tenantId;
  const allowedRoles = ["cashier", "owner", "manager", "waiter"];
  
   if (!session) {
@@ -13,13 +13,13 @@ export async function GET(req) {
 if (!allowedRoles.includes(session?.user?.role)) {
   return new Response("Unauthorized", { status: 403 });
 }
-  if (!businessId) {
+  if (!tenantId) {
     return Response.json({ tables: [], visits: [] }, { status: 401 });
   }
 
   try {
     const tables = await prisma.table.findMany({
-      where: { businessId },
+      where: { tenantId },
       orderBy: { id: "asc" },
       select: {
         id: true,
@@ -32,7 +32,7 @@ if (!allowedRoles.includes(session?.user?.role)) {
 
     const visits = await prisma.visit.findMany({
       where: {
-        businessId,
+        tenantId,
         endedAt: null,
       },
       orderBy: { startedAt: "desc" },

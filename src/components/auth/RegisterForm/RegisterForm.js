@@ -28,7 +28,7 @@ const router = useRouter()
       password: "",
       confirmPassword: "",
       phone: "",
-      business_name: "",
+      tenant_name: "",
       phone1: "",
       phone2: "",
     },
@@ -192,21 +192,21 @@ const router = useRouter()
             )}
           </div>
 
-          {/* Business Name */}
+          {/* tenant Name */}
           <div className="flex flex-col">
             <label className="text-sm font-medium text-muted-foreground mb-1">
-              Business Name
+              tenant Name
             </label>
             <Input
-              {...register("business_name")}
+              {...register("tenant_name")}
               className={`px-4 py-1 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
-                errors.business_name ? "border-red-500" : "border"
+                errors.tenant_name ? "border-red-500" : "border"
               }`}
               placeholder="MevaPlus Ltd."
             />
-            {errors.business_name && (
+            {errors.tenant_name && (
               <p className="text-red-500 text-sm mt-1">
-                {errors.business_name.message}
+                {errors.tenant_name.message}
               </p>
             )}
           </div>
@@ -214,7 +214,7 @@ const router = useRouter()
           {/* Phone 1 */}
           <div className="flex flex-col">
             <label className="text-sm font-medium text-muted-foreground mb-1">
-              Business Phone 1
+              tenant Phone 1
             </label>
             <Input
               {...register("phone1")}
@@ -232,7 +232,7 @@ const router = useRouter()
           {/* Phone 2 */}
           <div className="flex flex-col">
             <label className="text-sm font-medium text-muted-foreground mb-1">
-              Business Phone 2
+              tenant Phone 2
             </label>
             <Input
               {...register("phone2")}

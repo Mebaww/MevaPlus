@@ -26,13 +26,13 @@ const CartDrawer = () => {
   const selectedTable = useCartStore((state) => state.selectedTable);
   const { data: session } = useSession();
   const user = session?.user;
-  const businessId = session?.user?.businessId;
+  const tenantId = session?.user?.tenantId;
   const items = Object.values(cart);
   const pathname = usePathname();
   const isDelivery = pathname === "/waiter/delivery";
 
   const router = useRouter();
-  const { socket, isConnected } = useSocket(businessId);
+  const { socket, isConnected } = useSocket(tenantId);
 
   const [loading, setIsLoading] = useState(false);
   const [noteModalItem, setNoteModalItem] = useState(null);
@@ -41,9 +41,9 @@ const CartDrawer = () => {
   // Initialize socket in cart store
   useEffect(() => {
     if (socket) {
-      useCartStore.getState().setSocket(socket, businessId);
+      useCartStore.getState().setSocket(socket, tenantId);
     }
-  }, [socket, businessId]);
+  }, [socket, tenantId]);
 
   const total = items.reduce((sum, item) => {
     const basePrice = item.price * item.quantity;
@@ -139,7 +139,7 @@ const CartDrawer = () => {
     const orderPayload = {
       type: isDelivery ? "delivery" : "dine_in",
       tableId: isDelivery ? null : selectedTable?.id,
-      businessId,
+      tenantId,
       guests: 1,
       userId: user.id,
       total,
@@ -157,7 +157,7 @@ const CartDrawer = () => {
           if (isConnected) {
             socket.emit("order-placed", {
               order: data.order,
-              room: businessId,
+              room: tenantId,
             });
           }
           clearCart();

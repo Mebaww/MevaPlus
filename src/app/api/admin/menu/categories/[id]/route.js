@@ -19,13 +19,13 @@ export async function POST(req) {
   }
 
   const { name } = parsed.data;
-  const businessId = session.user.businessId;
+  const tenantId = session.user.tenantId;
 
   try {
     const category = await prisma.category.create({
       data: {
         name,
-        businessId,
+        tenantId,
       },
     });
 
@@ -45,7 +45,7 @@ export async function PUT(req, { params }) {
 
   const { id } = params;
   const idInt = parseInt(id, 10);
-  const businessId = session.user.businessId;
+  const tenantId = session.user.tenantId;
 
   if (isNaN(idInt)) {
     return NextResponse.json({ error: "Invalid category ID" }, { status: 400 });
@@ -64,7 +64,7 @@ export async function PUT(req, { params }) {
     const updatedCategory = await prisma.category.updateMany({
       where: {
         id: idInt,
-        businessId,
+        tenantId,
       },
       data: { name },
     });
@@ -89,7 +89,7 @@ export async function DELETE(req, { params }) {
 
   const { id } = params;
   const idInt = parseInt(id, 10);
-  const businessId = session.user.businessId;
+  const tenantId = session.user.tenantId;
 
   if (isNaN(idInt)) {
     return NextResponse.json({ error: "Invalid category ID" }, { status: 400 });
@@ -99,7 +99,7 @@ export async function DELETE(req, { params }) {
     const deleted = await prisma.category.deleteMany({
       where: {
         id: idInt,
-        businessId,
+        tenantId,
       },
     });
 

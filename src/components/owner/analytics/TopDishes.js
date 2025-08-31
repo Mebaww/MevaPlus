@@ -1,13 +1,13 @@
 import prisma from "@/lib/prisma";
 import { getDatesFromTimeRange } from "../utils/DataRange";
 
-export async function getTopDishes(limit = 6, businessId, timeRange ) {
+export async function getTopDishes(limit = 6, tenantId, timeRange ) {
 
   const { start, end } = getDatesFromTimeRange(timeRange);
 
   const orders = await prisma.order.findMany({
     where: {
-      businessId,
+      tenantId,
       status: "completed",
       createdAt: { gte: start, lte: end },
     },

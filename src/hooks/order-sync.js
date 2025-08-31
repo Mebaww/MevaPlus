@@ -7,8 +7,8 @@ import axios from "axios";
 
 export const useOrderSync = () => {
   const { data: session } = useSession();
-  const businessId = session?.user?.businessId;
-  const { socket, isConnected } = useSocket(businessId);
+  const tenantId = session?.user?.tenantId;
+  const { socket, isConnected } = useSocket(tenantId);
   
   const ordersQueue = useCartStore((state) => state.ordersQueue);
   const removeSuccessfullySyncedOrders = useCartStore((state) => state.removeSuccessfullySyncedOrders);
@@ -30,7 +30,7 @@ export const useOrderSync = () => {
         
         // 🆕 Emit the socket event after a successful sync 🆕
         if (socket) {
-          socket.emit("order_created", { ...res.data, businessId });
+          socket.emit("order_created", { ...res.data, tenantId });
         }
         
         // Mark this order for removal from the queue
@@ -47,7 +47,7 @@ export const useOrderSync = () => {
       console.log(`Successfully synced ${successfulOfflineIds.length} orders.`);
       removeSuccessfullySyncedOrders(successfulOfflineIds);
     }
-  }, [ordersQueue, isConnected, socket, businessId, removeSuccessfullySyncedOrders]);
+  }, [ordersQueue, isConnected, socket, tenantId, removeSuccessfullySyncedOrders]);
 
   // Listen for online status and socket connection changes
   useEffect(() => {

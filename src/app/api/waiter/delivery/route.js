@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
-  const businessId = session?.user?.businessId;
+  const tenantId = session?.user?.tenantId;
   const allowedRoles = ["cashier", "owner", "manager", "waiter"];
  
   if (!session) {
@@ -14,16 +14,16 @@ export async function GET() {
 if (!allowedRoles.includes(session?.user?.role)) {
   return new Response("Unauthorized", { status: 403 });
 }
-  if (!businessId) {
+  if (!tenantId) {
     return NextResponse.json({ categories: [], allDishes: [] });
   }
 
   const categories = await prisma.category.findMany({
-    where: { businessId },
+    where: { tenantId },
   });
 
   const allDishes = await prisma.dish.findMany({
-    where: { businessId, available: true },
+    where: { tenantId, available: true },
     include: {
       category: true,
       directAddOns: true,

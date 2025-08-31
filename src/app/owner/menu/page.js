@@ -5,10 +5,10 @@ import { authOptions } from "@/lib/authOptions";
 
 export default async function MenuPage() {
   const session = await getServerSession(authOptions);
-  const businessId = session?.user.businessId;
-  const categories = await prisma.category.findMany({ where: { businessId } });
+  const tenantId = session?.user.tenantId;
+  const categories = await prisma.category.findMany({ where: { tenantId } });
   const foods = await prisma.dish.findMany({
-    where: { businessId },
+    where: { tenantId },
     include: { category: true },
   });
 

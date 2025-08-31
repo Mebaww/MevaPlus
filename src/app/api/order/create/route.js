@@ -19,7 +19,7 @@ export async function POST(req) {
       type,
       status = "pending",
       tableId,
-      businessId,
+      tenantId,
       guests,
       items,
       userId,
@@ -32,7 +32,7 @@ export async function POST(req) {
       );
     }
 
-    if (!businessId) {
+    if (!tenantId) {
       return NextResponse.json(
         { success: false, error: "Business ID is required" },
         { status: 400 }
@@ -79,7 +79,7 @@ export async function POST(req) {
           const existingVisit = await tx.visit.findFirst({
             where: {
               tableId,
-              businessId,
+              tenantId,
               endedAt: null,
             },
           });
@@ -90,7 +90,7 @@ export async function POST(req) {
             const newVisit = await tx.visit.create({
               data: {
                 tableId,
-                businessId,
+                tenantId,
                 startedAt: new Date(),
               },
             });
@@ -115,7 +115,7 @@ export async function POST(req) {
               connect: { id: userId },
             },
             business: {
-              connect: { id: businessId },
+              connect: { id: tenantId },
             },
             items: {
               create: items.map((item) => ({

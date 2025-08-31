@@ -26,6 +26,7 @@ export default function InviteSignupForm({ invite }) {
       phone: "",
       password: "",
       confirmPassword: "",
+      pinCode: "",
       confirmInfo: false,
     },
   });
@@ -46,20 +47,18 @@ export default function InviteSignupForm({ invite }) {
 
   return (
     <div className="h-screen flex items-center justify-center bg-background px-4">
-      <div className="bg-card rounded-2xl shadow-lg px-6 max-w-md w-full pb-6 pt-2">
+      <div className="bg-card rounded-2xl shadow-lg px-6 max-w-md w-full pb-6">
         <ModeToggle />
         <div className="text-center">
-          <div className="relative h-20 w-20 mx-auto">
-           
+          <div className="relative h-10 w-10 mx-auto">
             {/* Add a container with dimensions and position:relative */}
             <Image
               src={invite.restaurantLogo}
               alt="Restaurant Logo"
-              fill 
+              fill
               className="object-cover rounded-full"
             />
           </div>
-
           <h2 className="text-2xl font-bold text-popover-foreground">
             Join {invite.restaurantName}
           </h2>
@@ -67,7 +66,7 @@ export default function InviteSignupForm({ invite }) {
             as a <strong className="text-secondary">{invite.role}</strong>
           </p>
         </div>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3 mt-4">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
           {/* Email (readonly) */}
           <div>
             <label className="block text-sm">Email</label>
@@ -75,7 +74,7 @@ export default function InviteSignupForm({ invite }) {
               type="email"
               value={invite.email}
               disabled
-              className="w-full px-4 py-1.5 rounded-lg"
+              className="w-full px-4 py-1 rounded-lg"
             />
           </div>
 
@@ -84,7 +83,7 @@ export default function InviteSignupForm({ invite }) {
             <label className="block text-sm">Name</label>
             <Input
               {...register("name")}
-              className="w-full border  px-4 py-1.5 rounded-lg"
+              className="w-full border  px-4 py-1 rounded-lg"
               placeholder="Your first name"
             />
             {errors.name && (
@@ -97,7 +96,8 @@ export default function InviteSignupForm({ invite }) {
             <label className="block text-sm">Phone</label>
             <Input
               {...register("phone")}
-              className="w-full border  px-4 py-1.5 rounded-lg"
+              type={"tel"}
+              className="w-full border  px-4 py-1 rounded-lg"
               placeholder="09..."
             />
             {errors.phone && (
@@ -106,37 +106,51 @@ export default function InviteSignupForm({ invite }) {
               </p>
             )}
           </div>
-
           {/* Password */}
           <div className="flex gap-4">
             <div>
-            <label className="block text-sm">Password</label>
+              <label className="block text-sm">Password</label>
+              <Input
+                type="password"
+                {...register("password")}
+                className="w-full border  px-4 py-1.5 rounded-lg"
+                placeholder="••••••••"
+              />
+              {errors.password && (
+                <p className="text-sm text-red-500 mt-1">
+                  {errors.password.message}
+                </p>
+              )}
+            </div>
+            <div>
+              <label className="block text-sm">Confirm Password</label>
+              <Input
+                type="password"
+                {...register("confirmPassword")}
+                className="w-full border  px-4 py-1.5 rounded-lg"
+                placeholder="••••••••"
+              />
+              {errors.confirmPassword && (
+                <p className="text-sm text-red-500 mt-1">
+                  {errors.confirmPassword.message}
+                </p>
+              )}
+            </div>
+          </div>
+          {/* PIN Code */}
+          <div className="py-1">
             <Input
-              type="password"
-              {...register("password")}
-              className="w-full border  px-4 py-1.5 rounded-lg"
-              placeholder="••••••••"
+              type={"number"}
+              max={9999}
+              {...register("pinCode")}
+              placeholder="Enter your 4-digit PIN"
+            
             />
-            {errors.password && (
+            {errors.pinCode && (
               <p className="text-sm text-red-500 mt-1">
-                {errors.password.message}
+                {errors.pinCode.message}
               </p>
             )}
-          </div>
-          <div>
-            <label className="block text-sm">Confirm Password</label>
-            <Input
-              type="password"
-              {...register("confirmPassword")}
-              className="w-full border  px-4 py-1.5 rounded-lg"
-              placeholder="••••••••"
-            />
-            {errors.confirmPassword && (
-              <p className="text-sm text-red-500 mt-1">
-                {errors.confirmPassword.message}
-              </p>
-            )}
-          </div>
           </div>
           {/* Checkbox */}
           <div className="flex items-center space-x-2 pt-2 mx-1 text-sm text-foreground">

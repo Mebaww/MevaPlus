@@ -6,7 +6,9 @@ import {
   ChevronDown,
   HandPlatter,
   LayoutDashboard,
+  LogOut,
   Settings,
+  UserCogIcon,
   Users,
 } from "lucide-react";
 
@@ -43,6 +45,8 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useSession, signOut } from "next-auth/react";
 import { ModeToggle } from "@/components/mode-toggle";
+import { MdPointOfSale } from "react-icons/md";
+import { AvatarInitials } from "@/components/shared/avatar-initials";
 
 const ROUTES = {
   dashboard: "/owner/dashboard",
@@ -56,11 +60,9 @@ const ROUTES = {
   settings: "/owner/settings",
 };
 
-
 const activeClass =
   "bg-primary text-primary-foreground dark:bg-primary/80 dark:text-foreground";
-const hoverClass =
-  "hover:bg-accent";
+const hoverClass = "hover:bg-accent";
 
 export function AppSidebar() {
   const pathname = usePathname();
@@ -100,11 +102,11 @@ export function AppSidebar() {
 
   const { data: session } = useSession();
   const user = session?.user;
-
+  console.log("User session data:", user);
   return (
     <Sidebar className="w-[10rem]">
       <SidebarHeader className="mx-4 flex items-center justify-between text-xl font-bold">
-        <span>{user?.businessName}</span>
+        <span>{user?.tenantName}</span>
         <ModeToggle />
       </SidebarHeader>
 
@@ -319,9 +321,15 @@ export function AppSidebar() {
                 hoverClass
               )}
             >
-              <Avatar className="h-8 w-8">
-                <AvatarImage src={user?.logo} alt="User avatar" />
-                <AvatarFallback>ME</AvatarFallback>
+              <Avatar className="">
+                <AvatarImage
+                  src={user?.logo}
+                  alt="User avatar"
+                  className={"h-8 w-8"}
+                />
+                <AvatarFallback>
+                  <AvatarInitials name={user?.name} size={30} />
+                </AvatarFallback>
               </Avatar>
               <div className="flex flex-col text-left text-sm leading-tight">
                 <span className="font-medium">{user?.name}</span>
@@ -339,17 +347,22 @@ export function AppSidebar() {
             sideOffset={8}
           >
             <DropdownMenuItem asChild>
-              <a href="/waiter">POS</a>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/owner/settings">Settings</Link>
+              <a href="/waiter">
+                <div className="flex gap-2">
+                  <MdPointOfSale className="text-foreground" />
+                  Pos
+                </div>
+              </a>
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() =>
                 signOut({ redirect: false }).then(() => router.push("/login"))
               }
             >
-              Logout
+              <div className="flex gap-2">
+                <LogOut className="text-foreground" />
+                Logout
+              </div>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

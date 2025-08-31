@@ -45,16 +45,16 @@ export default function MobileCart() {
 
   const { data: session } = useSession();
   const user = session?.user;
-  const businessId = session?.user.businessId;
-  const { socket, isConnected } = useSocket(businessId);
+  const tenantId = session?.user.tenantId;
+  const { socket, isConnected } = useSocket(tenantId);
   const cartItems = Object.values(cart);
 
 
   useEffect(() => {
     if (socket) {
-      useCartStore.getState().setSocket(socket, businessId);
+      useCartStore.getState().setSocket(socket, tenantId);
     }
-  }, [socket, businessId]);
+  }, [socket, tenantId]);
 
   const totalAmount = cartItems.reduce((sum, item) => {
     const basePrice = item.price * item.quantity;
@@ -163,7 +163,7 @@ export default function MobileCart() {
     const orderPayload = {
       type: isDelivery ? "delivery" : "dine_in",
       tableId: isDelivery ? null : selectedTable?.id,
-      businessId: user.businessId,
+      tenantId: user.tenantId,
       guests: 1,
       userId: user.id,
       total: totalAmount,
@@ -182,7 +182,7 @@ export default function MobileCart() {
           if (isConnected) {
             socket.emit("order-placed", {
               order: data.order,
-              room: businessId,
+              room: tenantId,
             });
           }
 

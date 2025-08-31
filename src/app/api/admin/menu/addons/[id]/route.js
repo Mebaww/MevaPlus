@@ -5,17 +5,17 @@ import prisma from "@/lib/prisma";
 export async function POST(req) {
   try {
     const body = await req.json();
-    const { name, price, dishId, businessId } = body;
+    const { name, price, dishId, tenantId } = body;
 
-    if (!name || !businessId) {
-      return NextResponse.json({ error: "Name and businessId are required" }, { status: 400 });
+    if (!name || !tenantId) {
+      return NextResponse.json({ error: "Name and tenantId are required" }, { status: 400 });
     }
 
     const addon = await prisma.addOn.create({
       data: {
         name,
         price,
-        businessId,
+        tenantId,
         ...(dishId ? { dishId } : {}),
       },
     });

@@ -10,7 +10,7 @@ export default async function InvitePage({ searchParams }) {
 
   const invite = await prisma.invite.findUnique({
     where: { id: Number(token) },
-    include: { business: true },
+    include: { tenant: true },
   });
 
   const isExpired = !invite || invite.accepted || new Date() > invite.expiresAt
@@ -25,8 +25,8 @@ export default async function InvitePage({ searchParams }) {
       invite={{
         email: invite.email,
         role: invite.role,
-        restaurantName: invite.business?.business_name,
-        restaurantLogo: invite.business?.logo,
+        restaurantName: invite.tenant?.tenant_name,
+        restaurantLogo: invite.tenant?.logo,
       }}
     />
   );

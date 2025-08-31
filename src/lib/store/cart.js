@@ -12,10 +12,10 @@ export const useCartStore = create((set, get) => ({
   //socket logic
   socket: null,
   isConnected: false,
-  businessId: null,
+  tenantId: null,
 
-  setSocket: (socket, businessId) =>
-    set({ socket, isConnected: !!socket, businessId }),
+  setSocket: (socket, tenantId) =>
+    set({ socket, isConnected: !!socket, tenantId }),
   // --- Cart actions ---
   addToCart: (item) =>
     set((state) => {
@@ -243,7 +243,7 @@ export const useCartStore = create((set, get) => ({
         if (state.socket && state.isConnected) {
           state.socket.emit("order-placed", {
             order: realOrder,
-            room: state.businessId,
+            room: state.tenantId,
       });
           console.log("offline order cart", offlineOrder)
         }

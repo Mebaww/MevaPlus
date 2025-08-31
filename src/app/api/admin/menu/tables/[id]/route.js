@@ -20,7 +20,7 @@ export async function POST(req) {
       name,
       seats,
       shape,
-      businessId: session.user.businessId,
+      tenantId: session.user.tenantId,
     },
   });
 

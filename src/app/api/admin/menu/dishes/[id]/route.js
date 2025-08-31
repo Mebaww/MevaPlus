@@ -30,7 +30,7 @@ export async function POST(req) {
 
     const data = parsed.data;
 
-    if (!session.user.businessId) {
+    if (!session.user.tenantId) {
       return NextResponse.json(
         { error: "User has no associated business" },
         { status: 400 }
@@ -46,7 +46,7 @@ export async function POST(req) {
         isFasting: data.isFasting,
         available: data.isAvailable,
         image: data.imageUrl || "",
-        businessId: session.user.businessId,
+        tenantId: session.user.tenantId,
       },
     });
 
@@ -95,7 +95,7 @@ export async function PATCH(req, { params }) {
       where: { id },
     });
 
-    if (!existingDish || existingDish.businessId !== session.user.businessId) {
+    if (!existingDish || existingDish.tenantId !== session.user.tenantId) {
       return NextResponse.json(
         { error: "Dish not found or access denied" },
         { status: 404 }
@@ -146,7 +146,7 @@ export async function DELETE(req, { params }) {
       where: { id },
     });
 
-    if (!existingDish || existingDish.businessId !== session.user.businessId) {
+    if (!existingDish || existingDish.tenantId !== session.user.tenantId) {
       return NextResponse.json(
         { error: "Dish not found or access denied" },
         { status: 404 }

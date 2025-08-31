@@ -49,14 +49,14 @@ export default function CategorySelector({
 
   return (
     <section className="mt-2">
-      <div className="flex justify-between items-center">
+      <div className="flex justify-between my-2  items-center">
         <h1 className="text-xl font-semibold text-foreground mb-3">Menu</h1>
 
-        <div className="flex gap-2 items-center">
+        <div className="flex gap-2  items-center">
           <div
             className={`relative transition-all duration-300 ${searchOpen ? "w-52" : "w-10"} overflow-hidden`}
           >
-            <div className="flex items-center ">
+            <div className="flex items-center  ">
               {searchOpen && (
                 <div className=" rounded-full bg-card px-2 py-1 overflow-hidden flex items-center">
                   <input

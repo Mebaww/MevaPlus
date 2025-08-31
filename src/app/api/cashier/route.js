@@ -5,7 +5,7 @@ import { NextResponse } from "next/server"; // You need to import NextResponse
 
 export async function GET(request) {
   const session = await getServerSession(authOptions);
-  const businessId = session?.user?.businessId;
+  const tenantId = session?.user?.tenantId;
  const allowedRoles = ["cashier", "owner", "manager", "waiter"];
  
   if (!session) {
@@ -17,7 +17,7 @@ if (!allowedRoles.includes(session?.user?.role)) {
 
   try {
     const pendingOrders = await prisma.order.findMany({
-      where: { businessId, status: "pending" },
+      where: { tenantId, status: "pending" },
       include: {
         items: {
           include: {

@@ -35,7 +35,13 @@ if (!allowedRoles.includes(session?.user?.role)) {
           },
         },
         table: true,
-        user: true,
+        user: {
+          select: {
+            id: true,
+            name: true,
+            role: true
+          }
+        },
       },
     });
 

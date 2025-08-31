@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 
 export async function POST(req) {
   const session = await getServerSession(authOptions);
-  const businessId = session?.user?.businessId;
+  const tenantId = session?.user?.tenantId;
   const allowedRoles = ["owner"];
 
   if (!session) {
@@ -25,7 +25,7 @@ export async function POST(req) {
 
     const result = await prisma.$transaction(async (tx) => {
       const group = await tx.modifierGroup.create({
-        data: { name, businessId, dishId, minSelect, maxSelect, required },
+        data: { name, tenantId, dishId, minSelect, maxSelect, required },
       });
 
       if (options.length > 0) {

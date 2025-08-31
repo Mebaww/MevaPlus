@@ -28,7 +28,7 @@ export function AddonDialog({ children, dishes = [], addon = null }) {
   const [price, setPrice] = useState("");
   const [selectedDishId, setSelectedDishId] = useState("");
   const { data: session } = useSession();
-  const businessId = session?.user?.businessId;
+  const tenantId = session?.user?.tenantId;
   const router = useRouter();
 
   useEffect(() => {
@@ -47,7 +47,7 @@ export function AddonDialog({ children, dishes = [], addon = null }) {
     const payload = {
       name,
       price: parseFloat(price) || 0,
-      businessId,
+      tenantId,
       dishId: selectedDishId === "none" ? null : selectedDishId,
     };
 

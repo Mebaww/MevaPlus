@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma";
 import bcrypt from "bcrypt";
 import { backendRegistrationSchema } from "@/lib/schema/auth";
 import { NextResponse } from "next/server";
+import { connect } from "socket.io-client";
 
 export async function POST(req) {
   try {
@@ -22,7 +23,7 @@ export async function POST(req) {
       );
     }
     // Destructure validated data (confirmPassword is not in validationResult.data)
-    const { name, email, password, phone, business_name, phone1, phone2 } =
+    const { name, email, password, phone, tenant_name, phone1, phone2 } =
       validationResult.data;
 
     const existingUser = await prisma.user.findUnique({
@@ -49,9 +50,9 @@ export async function POST(req) {
         },
       });
 
-      const business = await tx.business.create({
+      const tenant = await tx.tenant.create({
         data: {
-          business_name,
+          tenant_name,
           phone1,
           phone2,
           owner: {
@@ -59,14 +60,27 @@ export async function POST(req) {
           },
         },
       });
-
+      const userSettings = await tx.userSettings.create({
+        data: {
+          user: {
+            connect: { id: newUser.id },
+          },
+        },
+      });
+      const tenantSettings = await tx.tenantSettings.create({
+        data: {
+          tenant: {
+            connect: { id: tenant.id },
+          },
+        },
+      });
       const updatedUser = await tx.user.update({
         where: { id: newUser.id },
         data: {
-          businessId: business.id,
+          tenantId: tenant.id,
         },
       });
-      return { user: updatedUser, business };
+      return { user: updatedUser, tenant };
     });
 
     return NextResponse.json(
@@ -78,9 +92,9 @@ export async function POST(req) {
           email: result.user.email,
           phone: result.user.phone,
           role: result.user.role,
-          businessId: result.business.id,
+          tenantId: result.tenant.id,
         },
-        business: result.business,
+        tenant: result.tenant,
       },
       {
         status: 201,
@@ -88,9 +102,6 @@ export async function POST(req) {
     );
   } catch (err) {
     console.error("Registration error:", err);
-    return NextResponse.json(
-      { message: "Server Error" },
-      { status: 500 }
-    );
+    return NextResponse.json({ message: "Server Error" }, { status: 500 });
   }
 }

@@ -4,7 +4,7 @@ import React from 'react';
 
 export default function ModifierOptionRadio({ itemName, groupName, option, isSelected, onSelect }) {
  const handleRadioChange = () => {
-    onSelect(itemName, groupName, option.id); // <--- ENSURE THIS IS option.id
+    onSelect(itemName, groupName, option.id); 
 };
   return (
     <div className="flex items-center text-xs text-muted-foreground cursor-pointer py-1">

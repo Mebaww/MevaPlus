@@ -8,7 +8,7 @@ const Category = async () => {
   const session =await getServerSession(authOptions)
  const category = await prisma.category.findMany(
   {
-    where: {businessId: session?.user.businessId}
+    where: {tenantId: session?.user.tenantId}
   }
  );
   

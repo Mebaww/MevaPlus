@@ -39,8 +39,8 @@ export default function TableActionDialog({
   const syncOrders = useCartStore((s) => s.syncOrders);
 
   const { data: session } = useSession();
-  const businessId = session?.user?.businessId;
-  const { socket, isConnected } = useSocket(businessId);
+  const tenantId = session?.user?.tenantId;
+  const { socket, isConnected } = useSocket(tenantId);
 
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showAddOnModal, setShowAddOnModal] = useState(false);
@@ -104,7 +104,7 @@ const allOrders = [
         if (socket && isConnected) {
           socket.emit("order-status-update", {
             order: { ...selectedOrder, status: updatedStatus },
-            room: businessId,
+            room: tenantId,
           });
         }
       }
@@ -121,7 +121,7 @@ const allOrders = [
         if (socket && isConnected) {
           socket.emit("order-status-update", {
             order: updatedOrder,
-            room: businessId,
+            room: tenantId,
           });
         }
       }

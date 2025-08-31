@@ -18,8 +18,8 @@ export default function TableGridClient({ tables, visits }) {
   const completeOfflineOrder = useCartStore((s) => s.completeOrder);
 
   const { data: session } = useSession();
-  const businessId = session?.user?.businessId;
-  const { socket, isConnected } = useSocket(businessId);
+  const tenantId = session?.user?.tenantId;
+  const { socket, isConnected } = useSocket(tenantId);
 
   // Merge online visits and offline orders
   const mergedVisits = useMemo(() => {

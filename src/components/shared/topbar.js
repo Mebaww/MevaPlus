@@ -19,6 +19,8 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { ModeToggle } from "../mode-toggle";
 import { Button } from "../ui/button";
+import Link from "next/link";
+import { AvatarInitials } from "./avatar-initials";
 
 const TopBar = () => {
   const { data: session } = useSession();
@@ -53,7 +55,7 @@ const TopBar = () => {
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
     };
   }, []);
-const [isOnline, setIsOnline] = useState(true);
+  const [isOnline, setIsOnline] = useState(true);
 
   const toggleFullscreen = () => {
     const elem = document.documentElement;
@@ -93,16 +95,7 @@ const [isOnline, setIsOnline] = useState(true);
     day: "numeric",
   });
 
-  const getUserInitials = (name) => {
-    if (!name) return "N/A";
-    const parts = name.split(" ").filter(Boolean);
-    if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-    if (parts.length > 1)
-      return (
-        parts[0].charAt(0) + parts[parts.length - 1].charAt(0)
-      ).toUpperCase();
-    return "N/A";
-  };
+ 
 
   if (!user) return null;
 
@@ -122,7 +115,7 @@ const [isOnline, setIsOnline] = useState(true);
           )}
           <div className="text-card-foreground leading-tight">
             <p className="font-semibold text-xl">
-              {user.businessName || "Business"}
+              {user.tenantName || "Business"}
             </p>
             <p className="text-sm text-muted-foreground">
               {date} • {time}
@@ -131,9 +124,7 @@ const [isOnline, setIsOnline] = useState(true);
         </div>
       </div>
       <div className="flex items-center gap-4">
-        <div className="flex items-center gap-1">
-     
-    </div>
+        <div className="flex items-center gap-1"></div>
         <ModeToggle />
         {/* Profile Dropdown (unchanged) */}
         <div className="relative" ref={profileRef}>
@@ -151,8 +142,8 @@ const [isOnline, setIsOnline] = useState(true);
                 />
               </div>
             ) : (
-              <div className="w-8 h-8 rounded-full  flex items-center justify-center text-popover-foreground font-bold text-base border-2 border-primary shadow-sm">
-                {getUserInitials(user.name)}
+              <div className="rounded-full  flex items-center justify-center text-popover-foreground font-bold text-base shadow-sm">
+              <AvatarInitials name={user?.name} size={30} />
               </div>
             )}
             <div className="text-sm leading-tight text-left hidden sm:block">
@@ -181,8 +172,8 @@ const [isOnline, setIsOnline] = useState(true);
                     className="rounded-full object-cover border-2 border-white shadow"
                   />
                 ) : (
-                  <div className="w-10 h-10 rounded-full bg-card flex items-center justify-center text-popover-foreground font-bold text-lg border-2 border-primary shadow">
-                    {getUserInitials(user.name)}
+                  <div className="w-10 h-10 rounded-full bg-card flex items-center justify-center text-popover-foreground font-bold text-lg  ">
+                    <AvatarInitials name={user?.name} size={30} />
                   </div>
                 )}
                 <div>
@@ -194,9 +185,7 @@ const [isOnline, setIsOnline] = useState(true);
                   </p>
                 </div>
               </div>
-              <button className="flex items-center w-full px-4 py-2 text-foreground hover:text-popover-foreground hover:cursor-pointer hover:underline transition rounded-md text-sm">
-                <UserPen className="w-4 h-4 mr-2" /> Profile
-              </button>
+
               <button
                 className="flex items-center w-full px-4 py-2 text-foreground hover:text-popover-foreground hover:cursor-pointer hover:underline transition rounded-md text-sm"
                 onClick={() => {

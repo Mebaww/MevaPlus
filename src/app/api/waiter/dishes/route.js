@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 
 export async function GET(req) {
   const session = await getServerSession(authOptions);
-   const businessId = session.user.businessId;
+   const tenantId = session.user.tenantId;
  const allowedRoles = ["cashier", "owner", "manager", "waiter"];
  
   if (!session) {
@@ -15,7 +15,7 @@ if (!allowedRoles.includes(session?.user?.role)) {
 }
   const [allDishes, categories, orders] = await Promise.all([
     prisma.dish.findMany({
-      where: { businessId, available: true },
+      where: { tenantId, available: true },
       include: {
         category: true,
         directAddOns: true,
@@ -28,12 +28,12 @@ if (!allowedRoles.includes(session?.user?.role)) {
     }),
 
     prisma.category.findMany({
-      where: { businessId },
+      where: { tenantId },
     }),
 
     prisma.order.findMany({
       where: {
-        businessId,
+        tenantId,
         status: {
           notIn: ["completed", "cancelled", "on_dine"],
         },

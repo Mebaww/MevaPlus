@@ -12,16 +12,16 @@ const AddonPage = async () => {
 
   const [addons, modifierGroups] = await Promise.all([
     prisma.addOn.findMany({
-      where: { businessId: user?.businessId },
+      where: { tenantId: user?.tenantId },
       include: {dish: true}
     }),
     prisma.modifierGroup.findMany({
-      where: { businessId: user?.businessId },
+      where: { tenantId: user?.tenantId },
       include: { options: true, dish: true },
     }),
   ]);
   const dishes = await prisma.dish.findMany({
-  where: { businessId: user?.businessId },
+  where: { tenantId: user?.tenantId },
   select: { id: true, name: true },
 });
 

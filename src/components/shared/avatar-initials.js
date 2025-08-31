@@ -1,17 +1,23 @@
 "use client";
 
 import React from "react";
+import { cn } from "@/lib/utils"; // shadcn helper for merging classNames
 
-export function AvatarInitials({ name = "?", size = 40, className = "" }) {
+export function AvatarInitials({ name = "?", size = 40, className }) {
   const initials = getInitials(name);
   const bgColor = getColorFromName(name);
 
   return (
     <div
-      className={`flex items-center justify-center rounded-full text-white font-semibold text-sm ${className}`}
+      className={cn(
+        `flex items-center justify-center rounded-full font-semibold text-white select-none`,
+        "shadow-sm ring-1 ring-black/10 dark:ring-white/10",
+        className
+      )}
       style={{
         width: size,
         height: size,
+        fontSize: size * 0.4, // auto-scale text size
         backgroundColor: bgColor,
       }}
     >
@@ -20,10 +26,10 @@ export function AvatarInitials({ name = "?", size = 40, className = "" }) {
   );
 }
 
-// --- Helpers ---
+/* ---------------- Helpers ---------------- */
 function getInitials(name) {
   if (!name) return "?";
-  const parts = name.trim().split(" ");
+  const parts = name.trim().split(" ").filter(Boolean);
   if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
   return (
     parts[0].charAt(0).toUpperCase() +
@@ -33,7 +39,13 @@ function getInitials(name) {
 
 function getColorFromName(name) {
   const colors = [
-    "#03513e", "#F0B949", "#1E90FF", "#8A2BE2", "#FF6347", "#00CED1", "#FF69B4"
+    "#03513e", // deep green
+    "#F0B949", // golden
+    "#1E90FF", // blue
+    "#8A2BE2", // purple
+    "#FF6347", // tomato
+    "#00CED1", // teal
+    "#FF69B4", // pink
   ];
   const hash = [...name].reduce((acc, char) => acc + char.charCodeAt(0), 0);
   return colors[hash % colors.length];

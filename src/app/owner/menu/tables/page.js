@@ -7,7 +7,7 @@ import AdminTableGrid from '@/components/owner/tables/AdminTableGrid';
 const Tables = async () => {
   const session = await getServerSession(authOptions)
   const getTables = await prisma.table.findMany({
-    where: {businessId: session.user.businessId}
+    where: {tenantId: session.user.tenantId}
   })
  return (
    <div>

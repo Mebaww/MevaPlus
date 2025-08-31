@@ -21,7 +21,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 
-// Helper function to sort orders
+
 const sortOrders = (orders) => {
   return [...orders].sort((a, b) => {
     if (a.status === "ready" && b.status !== "ready") return -1;
@@ -41,8 +41,8 @@ export default function POSDashboard() {
   });
   const [showNotificationPrompt, setShowNotificationPrompt] = useState(false);
 
-  const businessId = session?.user?.businessId;
-  const { socket, isConnected } = useSocket(businessId);
+  const tenantId = session?.user?.tenantId;
+  const { socket, isConnected } = useSocket(tenantId);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -189,7 +189,7 @@ export default function POSDashboard() {
   };
 
   useEffect(() => {
-    if (status === "authenticated" && businessId) {
+    if (status === "authenticated" && tenantId) {
       fetchData();
       const handleOnline = () => fetchData();
       window.addEventListener("online", handleOnline);
@@ -200,7 +200,7 @@ export default function POSDashboard() {
 
       return () => window.removeEventListener("online", handleOnline);
     }
-  }, [status, businessId, fetchData]);
+  }, [status, tenantId, fetchData]);
 
   useEffect(() => {
     if (socket && isConnected) {
@@ -217,19 +217,36 @@ export default function POSDashboard() {
 
   if (loading || status === "loading") {
     return (
-      <ResponsiveLayout>
-        <div className="space-y-4 px-2 pb-[80px] pt-2">
-          <Skeleton className="h-10 w-full rounded-xl bg-ring" />
-          <div className="space-y-3">
-            <Skeleton className="h-6 w-1/3 bg-ring" />
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="h-20 rounded-xl bg-ring" />
-              ))}
-            </div>
+       <ResponsiveLayout>
+      <div className="space-y-6 px-2 pb-[80px] pt-2">
+        {/* Page Title */}
+        <Skeleton className="h-10 w-1/2 rounded-xl bg-ring" />
+
+        {/* Categories */}
+        <div className="space-y-3">
+          <Skeleton className="h-6 w-1/4 bg-ring" />
+          <div className="flex flex-wrap gap-2">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Skeleton key={i} className="h-8 w-20 rounded-full bg-ring" />
+            ))}
           </div>
         </div>
-      </ResponsiveLayout>
+
+        {/* Menu Grid */}
+        <div className="space-y-3">
+          <Skeleton className="h-6 w-1/3 bg-ring" />
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="space-y-2">
+                <Skeleton className="h-24 w-full rounded-xl bg-ring" />
+                <Skeleton className="h-4 w-2/3 bg-ring" />
+                <Skeleton className="h-4 w-1/3 bg-ring" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </ResponsiveLayout>
     );
   }
 

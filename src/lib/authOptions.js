@@ -20,10 +20,10 @@ export const authOptions = {
             email: true,
             password: true,
             role: true,
-            businessId: true,
-            business: {
+            tenantId: true,
+            tenant: {
               select: {
-                business_name: true,
+                tenant_name: true,
                 logo: true,
               },
             },
@@ -45,9 +45,9 @@ export const authOptions = {
           name: user.name,
           email: user.email,
           role: user.role,
-          businessId: user.businessId,
-          businessName: user.business?.business_name || null, // Handle cases where business might be null
-          logo: user.business?.logo || null,
+          tenantId: user.tenantId,
+          tenantName: user.tenant?.tenant_name || null, // Handle cases where tenant might be null
+          logo: user.tenant?.logo || null,
         };
       },
     }),
@@ -72,8 +72,8 @@ export const authOptions = {
         token.name = user.name;
         token.email = user.email;
         token.role = user.role;
-        token.businessId = user.businessId;
-        token.businessName = user.businessName;
+        token.tenantId = user.tenantId;
+        token.tenantName = user.tenantName;
         token.logo = user.logo;
       }
 
@@ -89,10 +89,10 @@ export const authOptions = {
               name: true,
               email: true,
               role: true,
-              businessId: true,
-              business: {
+              tenantId: true,
+              tenant: {
                 select: {
-                  business_name: true,
+                  tenant_name: true,
                   logo: true,
                 },
               },
@@ -104,9 +104,9 @@ export const authOptions = {
             token.name = dbUser.name;
             token.email = dbUser.email;
             token.role = dbUser.role;
-            token.businessId = dbUser.businessId;
-            token.businessName = dbUser.business?.business_name || null;
-            token.logo = dbUser.business?.logo || null;
+            token.tenantId = dbUser.tenantId;
+            token.tenantName = dbUser.tenant?.tenant_name || null;
+            token.logo = dbUser.tenant?.logo || null;
           } else {
             // If user not found in DB, invalidate the token.
             // This effectively logs the user out.
@@ -127,8 +127,8 @@ export const authOptions = {
         session.user.name = token.name;
         session.user.email = token.email;
         session.user.role = token.role;
-        session.user.businessId = token.businessId;
-        session.user.businessName = token.businessName;
+        session.user.tenantId = token.tenantId;
+        session.user.tenantName = token.tenantName;
         session.user.logo = token.logo;
       } else {
         // If token doesn't have an ID, it means the user was not found in DB

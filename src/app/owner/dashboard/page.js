@@ -24,7 +24,7 @@ function getApiUrl() {
 
 export default async function OverviewDashboard({ searchParams }) {
   const session = await getServerSession(authOptions);
-  const businessId = session?.user?.businessId;
+  const tenantId = session?.user?.tenantId;
   const timeRange = searchParams?.timeRange || "7d";
   const baseUrl = getApiUrl();
 
@@ -35,7 +35,7 @@ export default async function OverviewDashboard({ searchParams }) {
   const requestHeaders = headers();
   const fetchHeaders = new Headers(requestHeaders);
 
-  if (!businessId) {
+  if (!tenantId) {
     return <div>Error: Business ID not found. Please log in again.</div>;
   }
 
@@ -73,7 +73,7 @@ export default async function OverviewDashboard({ searchParams }) {
     const growthColorClass = !isGrowthAvailable
       ? "text-foreground"
       : isPositive
-      ? "text-emerald-600 dark:text-emerald-700"
+      ? "text-emerald-600 dark:text-emerald-600"
       : isNegative
       ? "text-rose-600 dark:text-rose-400"
       : "text-muted-foreground";
@@ -127,7 +127,7 @@ export default async function OverviewDashboard({ searchParams }) {
               </CardHeader>
               <CardContent>
                 <div className="flex items-center gap-2">
-                  <div className={`text-xl font-semibold ${growthColorClass}`}>
+                  <div className={`text-2xl font-bold ${growthColorClass}`}>
                     {growthText}
                   </div>
                 </div>

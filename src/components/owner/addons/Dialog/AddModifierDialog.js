@@ -35,7 +35,7 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
   });
 
   const { data: session } = useSession();
-  const businessId = session?.user?.businessId;
+  const tenantId = session?.user?.tenantId;
 
   useEffect(() => {
     if (open && existingGroup) {

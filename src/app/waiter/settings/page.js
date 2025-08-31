@@ -1,12 +1,249 @@
-import ResponsiveLayout from '@/components/layouts/ResponsiveLayouts'
-import React from 'react'
+"use client";
 
-const Settings = () => {
+import React, { useEffect, useState } from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Settings, Loader2 } from "lucide-react";
+import { ModeToggle } from "@/components/mode-toggle";
+import ResponsiveLayout from "@/components/layouts/ResponsiveLayouts";
+import { AvatarInitials } from "@/components/shared/avatar-initials";
+import axios from "axios";
+import { toast } from "react-hot-toast";
+import { Label } from "@/components/ui/label";
+import { ChangePasswordDialog } from "@/components/shared/fields/changePassword";
+import { ChangePinDialog } from "@/components/shared/fields/changePin";
+
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+export default function ProfilePage() {
+  const [user, setUser] = useState(null);
+  const [settings, setSettings] = useState(null);
+  const [changedFields, setChangedFields] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [changingPin, setChangingPin] = useState(false);
+
+  // Fetch user + settings
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const res = await axios.get("/api/waiter/settings/userProfile");
+        setSettings(res.data);
+        setUser(res.data.user);
+      } catch (err) {
+        toast.error("Failed to load user profile.");
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, []);
+
+  const handleChange = (field, value) => {
+    setChangedFields((prev) => ({ ...prev, [field]: value }));
+    setSettings((prev) => ({ ...prev, [field]: value }));
+  };
+
+  // Save Preferences
+  const handleSaveSettings = async () => {
+    if (!Object.keys(changedFields).length) return;
+    setSavingSettings(true);
+    try {
+      await axios.patch("/api/waiter/settings/update", changedFields);
+      setChangedFields({});
+      toast.success("Preferences updated");
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to save preferences");
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  // Change Password
+  const handleChangePassword = async (data, closeDialog) => {
+    if (data.newPassword !== data.confirmPassword) {
+      return toast.error("New passwords do not match.");
+    }
+    if (data.newPassword.length < 6) {
+      return toast.error("Password must be at least 6 characters.");
+    }
+    setChangingPassword(true);
+    try {
+      await axios.post("/api/waiter/settings/userProfile", data);
+      toast.success("Password updated successfully!");
+      closeDialog();
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to change password");
+    } finally {
+      setChangingPassword(false);
+    }
+  };
+
+  // Change PIN
+  const handleChangePin = async (data, closeDialog) => {
+    if (data.newPin.length < 4 || data.newPin.length > 6) {
+      return toast.error("PIN must be 4–6 digits.");
+    }
+
+    setChangingPin(true);
+    try {
+      await axios.post("/api/waiter/settings/changePin", data);
+      toast.success("PIN updated successfully!");
+      closeDialog();
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to change PIN");
+    } finally {
+      setChangingPin(false);
+    }
+  };
+
+  // Loading state
+  if (loading) {
+    return (
+      <ResponsiveLayout>
+        <div className="flex justify-center items-center min-h-screen bg-background flex-col">
+          <Loader2 className="animate-spin text-primary mb-2" />
+          <p className="text-lg">Loading settings...</p>
+        </div>
+      </ResponsiveLayout>
+    );
+  }
+
   return (
     <ResponsiveLayout>
-        Settings
-    </ResponsiveLayout>
-  )
-}
+      <div className="flex justify-center p-6 bg-background">
+        <div className="w-full max-w-2xl space-y-6">
+          {/* Page Title */}
+          <div className="text-center space-y-1"></div>
 
-export default Settings
+          {/* Profile Card */}
+          <Card>
+            <CardContent className="flex items-center justify-center">
+              <div className="flex flex-col items-center gap-2">
+                <AvatarInitials name={user?.name} size={70} />
+                <div className="text-center space-y-1">
+                  <CardTitle className="text-xl font-semibold text-foreground">
+                    {user?.name || "Guest User"}
+                  </CardTitle>
+                  <CardDescription className="text-sm text-muted-foreground">
+                    {user?.email || "No email available"}
+                  </CardDescription>
+                </div>
+                <ChangePasswordDialog
+                  onSubmit={handleChangePassword}
+                  loading={changingPassword}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Preferences Card */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Settings size={20} className="text-muted-foreground" />
+                <CardTitle className="text-foreground">Preferences</CardTitle>
+              </div>
+              <CardDescription>
+                Customize your experience and security.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex justify-between">
+                <Label className="text-foreground mr-4">Preferred Language</Label>
+                <Select
+                value={settings?.preferredLanguage || "English"}
+                onValueChange={(value) =>
+                  handleChange("preferredLanguage", value)
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue>
+                    {settings?.preferredLanguage || "English"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectLabel>Language</SelectLabel>
+                    <SelectItem value='en'>English</SelectItem>
+                    <SelectItem value='Amharic'>Amharic</SelectItem>
+                    <SelectItem value='Afaan Oromo'>Afaan Oromo</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              </div>
+              {/* Dark Mode */}
+              <div className="flex items-center justify-between">
+                <Label htmlFor="darkmode" className="text-foreground">
+                  Appearance
+                </Label>
+                <ModeToggle />
+              </div>
+
+              {/* Notifications */}
+              <div className="flex items-center justify-between">
+                <Label htmlFor="notifications" className="text-foreground">
+                  Enable Notifications
+                </Label>
+                <Switch
+                  id="notifications"
+                  checked={settings?.notificationsEnabled}
+                  onCheckedChange={(checked) =>
+                    handleChange("notificationsEnabled", checked)
+                  }
+                />
+              </div>
+
+              {/* Waiter PIN Code */}
+              <div className="pt-2 border-t space-y-2">
+                <Label className="text-sm font-medium text-foreground">
+                  Waiter Login PIN
+                </Label>
+                <div className="flex items-center justify-between">
+                  <p className="tracking-widest font-mono text-foreground">
+                    ••••
+                  </p>
+                  <ChangePinDialog
+                    onSubmit={handleChangePin}
+                    loading={changingPin}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Used for waiter quick login.
+                </p>
+              </div>
+
+              {/* Save Preferences */}
+              {Object.keys(changedFields).length > 0 && (
+                <Button
+                  onClick={handleSaveSettings}
+                  className="w-full"
+                  disabled={savingSettings}
+                >
+                  {savingSettings ? "Saving..." : "Save Preferences"}
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </ResponsiveLayout>
+  );
+}

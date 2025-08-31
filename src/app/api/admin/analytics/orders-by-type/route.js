@@ -9,7 +9,7 @@ export async function GET(request) {
 
 
   const session = await getServerSession(authOptions)
-  const businessId = session?.user?.businessId;
+  const tenantId = session?.user?.tenantId;
   const { searchParams } = new URL(request.url);
   const timeRange = searchParams.get("timeRange") || "7d";
   const allowedRoles = ["owner", "manager"];
@@ -30,7 +30,7 @@ export async function GET(request) {
       where: {
         createdAt: { gte: start, lte: end },
         order: {
-          businessId,
+          tenantId,
           status: "completed",
           createdAt: { gte: start, lte: end },
         },

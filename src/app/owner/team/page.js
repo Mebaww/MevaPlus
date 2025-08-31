@@ -5,15 +5,15 @@ import { authOptions } from "@/lib/authOptions";
 
 export default async function TeamPage() {
   const session = await getServerSession(authOptions);
-  const businessId = session?.user?.businessId;
+  const tenantId = session?.user?.tenantId;
 
   const invitations = await prisma.invite.findMany({
-    where: { businessId },
+    where: { tenantId },
     orderBy: { createdAt: "desc" },
   });
 
   const employees = await prisma.user.findMany({
-    where: { businessId },
+    where: { tenantId },
   });
 
   return (

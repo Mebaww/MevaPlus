@@ -7,7 +7,7 @@ import { NextResponse } from "next/server";
 
 export async function GET(req) {
   const session = await getServerSession(authOptions);
-  const businessId = session?.user?.businessId;
+  const tenantId = session?.user?.tenantId;
 
  const allowedRoles = ["cashier", "owner", "manager", "waiter"];
  
@@ -21,7 +21,7 @@ if (!allowedRoles.includes(session?.user?.role)) {
   try{
       const kitchenOrders = await prisma.order.findMany({
     where: {
-      businessId,
+      tenantId,
       status: { in: ["confirmed", "preparing", "ready"] },
     },
     include: {
@@ -50,7 +50,7 @@ if (!allowedRoles.includes(session?.user?.role)) {
 }
 export async function PATCH(request, { params }) {
   const session = await getServerSession(authOptions);
-  const businessId = session?.user?.businessId;
+  const tenantId = session?.user?.tenantId;
   const { status } = await request.json();
   const orderId = parseInt(params.id);
 
