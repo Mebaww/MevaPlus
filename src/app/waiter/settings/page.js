@@ -129,7 +129,7 @@ export default function ProfilePage() {
   return (
     <ResponsiveLayout>
       <div className="flex justify-center p-6 bg-background">
-        <div className="w-full max-w-2xl space-y-6">
+        <div className="w-full  space-y-6">
           {/* Page Title */}
           <div className="text-center space-y-1"></div>
 
