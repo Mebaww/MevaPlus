@@ -10,16 +10,16 @@ import KitchenSkeleton from "@/components/kitchen/kitchenSkeleton";
 
 export default function KitchenClientPage() {
   const { data: session, status } = useSession();
-  const businessId = session?.user.businessId;
+  const tenantId = session?.user.tenantId;
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const { socket, isConnected } = useSocket(businessId);
+  const { socket, isConnected } = useSocket(tenantId);
 
   // 1. Refactored fetchOrders function
   const fetchOrders = useCallback(async () => {
-    if (status !== "authenticated" || !businessId) return;
+    if (status !== "authenticated" || !tenantId) return;
 
     setLoading(true);
     try {
@@ -31,7 +31,7 @@ export default function KitchenClientPage() {
     } finally {
       setLoading(false);
     }
-  }, [status, businessId]);
+  }, [status, tenantId]);
 
   // 2. New handler to manage local state based on socket events
   const handleOrderUpdate = useCallback((payload) => {
@@ -62,10 +62,10 @@ export default function KitchenClientPage() {
 
   // ➡️ Initial data fetch and session management
   useEffect(() => {
-    if (status === "authenticated" && businessId) {
+    if (status === "authenticated" && tenantId) {
       fetchOrders();
     }
-  }, [status, businessId, fetchOrders]);
+  }, [status, tenantId, fetchOrders]);
 
   // ➡️ Socket listeners for direct state manipulation
   useEffect(() => {

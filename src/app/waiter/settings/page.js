@@ -128,7 +128,7 @@ export default function ProfilePage() {
 
   return (
     <ResponsiveLayout>
-      <div className="flex justify-center p-6 bg-background">
+      <div className="flex justify-center w-full px-4 lg:px-12  lg:pb-8 bg-background">
         <div className="w-full  space-y-6">
           {/* Page Title */}
           <div className="text-center space-y-1"></div>
@@ -182,7 +182,7 @@ export default function ProfilePage() {
                 <SelectContent>
                   <SelectGroup>
                     <SelectLabel>Language</SelectLabel>
-                    <SelectItem value='en'>English</SelectItem>
+                    <SelectItem value='English'>English</SelectItem>
                     <SelectItem value='Amharic'>Amharic</SelectItem>
                     <SelectItem value='Afaan Oromo'>Afaan Oromo</SelectItem>
                   </SelectGroup>

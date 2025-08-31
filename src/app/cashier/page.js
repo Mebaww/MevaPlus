@@ -22,15 +22,15 @@ import { HandPlatter } from "lucide-react";
 
 export default function CashierClient() {
   const { data: session, status } = useSession();
-  const businessId = session?.user?.businessId;
-  const { socket, isConnected } = useSocket(businessId);
+  const tenantId = session?.user?.tenantId;
+  const { socket, isConnected } = useSocket(tenantId);
 
   const [loading, setLoading] = useState(true);
   const [pendingOrders, setPendingOrders] = useState([]);
   const offlineOrders = useCartStore((s) => s.ordersQueue);
 
   const fetchAllOrders = useCallback(async () => {
-    if (status !== "authenticated" || !businessId) {
+    if (status !== "authenticated" || !tenantId) {
       setLoading(false);
       return;
     }
@@ -48,7 +48,7 @@ export default function CashierClient() {
     } finally {
       setLoading(false);
     }
-  }, [status, businessId, offlineOrders]);
+  }, [status, tenantId, offlineOrders]);
 
   const handleNewOrder = useCallback((newOrder) => {
     console.log("New order received:", newOrder);
@@ -91,7 +91,7 @@ export default function CashierClient() {
           if (socket && isConnected) {
             socket.emit("order-approved", {
               order: updatedOrder,
-              room: businessId,
+              room: tenantId,
             });
             toast.success("Sent order to kitchen");
           }
@@ -103,7 +103,7 @@ export default function CashierClient() {
         toast.error("Failed to approve order");
       }
     },
-    [socket, isConnected, businessId, handleOrderRemove]
+    [socket, isConnected, tenantId, handleOrderRemove]
   );
 
   const handleCancel = useCallback(
@@ -128,13 +128,13 @@ export default function CashierClient() {
   );
 
   useEffect(() => {
-    if (status === "authenticated" && businessId) {
+    if (status === "authenticated" && tenantId) {
       fetchAllOrders();
       const handleOnline = () => fetchAllOrders();
       window.addEventListener("online", handleOnline);
       return () => window.removeEventListener("online", handleOnline);
     }
-  }, [status, businessId, fetchAllOrders]);
+  }, [status, tenantId, fetchAllOrders]);
 
   // Updated useEffect to only use handleOrderUpdate for all status changes from the socket.
   useEffect(() => {

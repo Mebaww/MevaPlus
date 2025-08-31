@@ -114,7 +114,7 @@ export async function POST(req) {
             user: {
               connect: { id: userId },
             },
-            business: {
+            tenant: {
               connect: { id: tenantId },
             },
             items: {
