@@ -4,43 +4,37 @@ const nextConfig = {
   reactStrictMode: true,
 };
 
+const appUrl = process.env.NEXT_PUBLIC_APP_URL || "";
+
 export default withPWA({
   dest: "public",
   register: true,
   skipWaiting: true,
 
-  runtimeCaching: [
-    // 1. CRITICAL DATA - NetworkFirst (FRESH DATA REQUIRED)
-    {
-      urlPattern: /\/api\/(orders|payments|menu|inventory|tables)\/?.*/,
-      handler: "NetworkFirst",
-      options: {
-        cacheName: "critical-data-cache",
-        networkTimeoutSeconds: 3, // Wait 3 seconds for fresh data
-        expiration: {
-          maxEntries: 100,
-          maxAgeSeconds: 2 * 60, // Only 2 minutes for critical data
-        },
-      },
-    },
+  fallbacks: {
+    document: '/_offline',
+  },
 
-    // 2. APP PAGES - NetworkFirst (But with longer cache)
+  runtimeCaching: [
+    // Cache all critical app pages (waiter, cashier, kitchen) with CacheFirst
     {
       urlPattern: /^\/(waiter|cashier|kitchen)\/?.*/,
       handler: "NetworkFirst",
       options: {
-        cacheName: "app-pages-cache",
-        networkTimeoutSeconds: 2,
+        cacheName: "critical-pages-cache",
         expiration: {
-          maxEntries: 50,
-          maxAgeSeconds: 30 * 60, // 30 minutes for UI pages
+          maxEntries: 100,
+          maxAgeSeconds: 7 * 24 * 60 * 60, // 7 days
+        },
+        cacheableResponse: {
+          statuses: [0, 200],
         },
       },
     },
 
-    // 3. STATIC ASSETS - CacheFirst (OK to cache aggressively)
+    // Cache static assets aggressively
     {
-      urlPattern: /\.(?:js|css|woff|woff2|ttf|eot|png|jpg|jpeg|gif|svg|ico)$/,
+      urlPattern: /\.(?:js|css|woff|woff2|ttf|eot|png|jpg|jpeg|gif|svg|ico|webp|avif)$/,
       handler: "CacheFirst",
       options: {
         cacheName: "static-assets",
@@ -51,15 +45,30 @@ export default withPWA({
       },
     },
 
-    // 4. FALLBACK for offline mode
+    // Cache API responses for all critical functionalities
     {
-      urlPattern: /\/_offline/,
-      handler: "CacheFirst",
+      urlPattern: /\/api\/(waiter|cashier|kitchen)\/?.*/,
+      handler: "NetworkFirst",
       options: {
-        cacheName: "offline-fallback",
+        cacheName: "critical-api-cache",
+        networkTimeoutSeconds: 3,
         expiration: {
-          maxEntries: 1,
-          maxAgeSeconds: 365 * 24 * 60 * 60, // 1 year
+          maxEntries: 50,
+          maxAgeSeconds: 24 * 60 * 60, // 24 hours
+        },
+      },
+    },
+
+    // Fallback for other pages
+    {
+      urlPattern: /^.*\/$/,
+      handler: "NetworkFirst",
+      options: {
+        cacheName: "all-pages",
+        networkTimeoutSeconds: 3,
+        expiration: {
+          maxEntries: 50,
+          maxAgeSeconds: 24 * 60 * 60,
         },
       },
     },
