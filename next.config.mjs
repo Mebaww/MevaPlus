@@ -1,76 +1,61 @@
 import withPWA from "next-pwa";
 
 const nextConfig = {
-  reactStrictMode: true,
+ reactStrictMode: true,
 };
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL || "";
 
 export default withPWA({
-  dest: "public",
-  register: true,
-  skipWaiting: true,
+ dest: "public",
+ register: true,
+ // Prevents a new Service Worker from taking over immediately.
+ // This avoids race conditions on iOS.
+ skipWaiting: false,
 
-  fallbacks: {
-    document: '/_offline',
+ fallbacks: {
+  document: '/_offline',
+ },
+
+ runtimeCaching: [
+
+  {
+   urlPattern: /^\/(waiter|cashier|kitchen)\/?.*/,
+   handler: "StaleWhileRevalidate",
+   options: {
+    cacheName: "critical-pages-cache",
+    expiration: {
+     maxEntries: 100,
+     maxAgeSeconds: 7 * 24 * 60 * 60, // 7 days
+    },
+    cacheableResponse: {
+     statuses: [0, 200],
+    },
+   },
   },
 
-  runtimeCaching: [
-    // Cache all critical app pages (waiter, cashier, kitchen) with CacheFirst
-    {
-      urlPattern: /^\/(waiter|cashier|kitchen)\/?.*/,
-      handler: "NetworkFirst",
-      options: {
-        cacheName: "critical-pages-cache",
-        expiration: {
-          maxEntries: 100,
-          maxAgeSeconds: 7 * 24 * 60 * 60, // 7 days
-        },
-        cacheableResponse: {
-          statuses: [0, 200],
-        },
-      },
-    },
 
-    // Cache static assets aggressively
-    {
-      urlPattern: /\.(?:js|css|woff|woff2|ttf|eot|png|jpg|jpeg|gif|svg|ico|webp|avif)$/,
-      handler: "CacheFirst",
-      options: {
-        cacheName: "static-assets",
-        expiration: {
-          maxEntries: 200,
-          maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
-        },
-      },
-    },
+  // For the most important API endpoints, "NetworkOnly" strategy will be used.
 
-    // Cache API responses for all critical functionalities
-    {
-      urlPattern: /\/api\/(waiter|cashier|kitchen)\/?.*/,
-      handler: "NetworkFirst",
-      options: {
-        cacheName: "critical-api-cache",
-        networkTimeoutSeconds: 3,
-        expiration: {
-          maxEntries: 50,
-          maxAgeSeconds: 24 * 60 * 60, // 24 hours
-        },
-      },
+  {
+   urlPattern: /\/api\/(orders|products|items|tables)\/.*/,
+   handler: "NetworkOnly",
+   options: {
+    // Since NetworkOnly doesn't use the cache, we don't need these options.
+   },
+  },
+ 
+  // Cache static assets aggressively.
+  {
+   urlPattern: /\.(?:js|css|woff|woff2|ttf|eot|png|jpg|jpeg|gif|svg|ico|webp|avif)$/,
+   handler: "CacheFirst",
+   options: {
+    cacheName: "static-assets",
+    expiration: {
+     maxEntries: 200,
+     maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
     },
-
-    // Fallback for other pages
-    {
-      urlPattern: /^.*\/$/,
-      handler: "NetworkFirst",
-      options: {
-        cacheName: "all-pages",
-        networkTimeoutSeconds: 3,
-        expiration: {
-          maxEntries: 50,
-          maxAgeSeconds: 24 * 60 * 60,
-        },
-      },
-    },
-  ],
+   },
+  },
+ ],
 })(nextConfig);

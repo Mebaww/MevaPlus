@@ -13,7 +13,6 @@ export default function ResponsiveLayout({ children }) {
   const [isSyncing, setIsSyncing] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState(null);
   const isDesktopOrTablet = useMediaQuery("(min-width: 768px)");
-
   const syncOrders = useCartStore((state) => state.syncOrders);
   const ordersQueue = useCartStore((state) => state.ordersQueue);
   const clearQueue = useCartStore((state) => state.clearQueue);
@@ -44,7 +43,6 @@ export default function ResponsiveLayout({ children }) {
   const syncWithRetry = useCallback(
     async (retries = 3) => {
       if (!isOnline) return;
-
       for (let attempt = 1; attempt <= retries; attempt++) {
         try {
           setIsSyncing(true);
