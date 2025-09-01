@@ -6,7 +6,7 @@ export default function MobileLayout({ children }) {
   return (
     <div className="flex flex-col h-screen bg-background relative">
       {/* Make main scrollable with padding bottom so content is not hidden behind BottomNavBar */}
-      <main className="flex-1  overflow-auto pb-[72px]">
+      <main className="flex-1 px-2 overflow-auto pb-[72px]">
         {children}
       </main>
 
