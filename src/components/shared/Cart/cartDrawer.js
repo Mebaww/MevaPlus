@@ -6,13 +6,14 @@ import { useRouter } from "next/navigation";
 import { Minus, Plus, StickyNote, ChevronDown } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
-import axios from "axios";
-import toast from "react-hot-toast";
-
 import Modal from "./Modal";
 import AddonControl from "./addOnControl";
 import ModifierOptionRadio from "./modifiersRadio";
 import { useSocket } from "@/hooks/use-socket";
+import toast from "react-hot-toast";
+
+import useCartCalculations from "@/hooks/cart/useCartCalculation";
+import useOrderPlacement from "@/hooks/cart/useOrderPlacement";
 
 const CartDrawer = () => {
   const cart = useCartStore((state) => state.cart);
@@ -22,7 +23,6 @@ const CartDrawer = () => {
   const updateAddOnQuantity = useCartStore(
     (state) => state.updateAddOnQuantity
   );
-  const clearCart = useCartStore((state) => state.clearCart);
   const selectedTable = useCartStore((state) => state.selectedTable);
   const { data: session } = useSession();
   const user = session?.user;
@@ -33,36 +33,24 @@ const CartDrawer = () => {
 
   const router = useRouter();
   const { socket, isConnected } = useSocket(tenantId);
-
-  const [loading, setIsLoading] = useState(false);
   const [noteModalItem, setNoteModalItem] = useState(null);
   const [expandedItems, setExpandedItems] = useState({});
 
-  // Initialize socket in cart store
+  const { total } = useCartCalculations(items);
+  const { placeOrder, loading } = useOrderPlacement(
+    tenantId,
+    user,
+    selectedTable,
+    isDelivery,
+    socket,
+    isConnected
+  );
+
   useEffect(() => {
     if (socket) {
       useCartStore.getState().setSocket(socket, tenantId);
     }
   }, [socket, tenantId]);
-
-  const total = items.reduce((sum, item) => {
-    const basePrice = item.price * item.quantity;
-    const addOnsTotal = (item.directAddOns || []).reduce(
-      (acc, addon) => acc + addon.price * (addon.quantity || 0),
-      0
-    );
-    const modifiersTotal = (item.modifierGroups || []).reduce(
-      (groupSum, group) => {
-        const optionsTotal = (group.selectedOptions || []).reduce(
-          (optSum, opt) => optSum + opt.price * (opt.quantity || 0),
-          0
-        );
-        return groupSum + optionsTotal;
-      },
-      0
-    );
-    return sum + basePrice + addOnsTotal + modifiersTotal;
-  }, 0);
 
   const toggleExpand = (itemName) => {
     setExpandedItems((prev) => ({
@@ -71,132 +59,41 @@ const CartDrawer = () => {
     }));
   };
 
-  const handlePlaceOrder = async () => {
+  const validateRequiredModifiers = () => {
+    for (const item of items) {
+      for (const group of item.modifierGroups || []) {
+        if (group.required && (!group.selectedOptions || group.selectedOptions.length === 0)) {
+          toast.error(`Please select a required modifier for "${item.name}".`);
+          return false;
+        }
+      }
+    }
+    return true;
+  };
+
+  const handlePlaceOrder = () => {
     if (!selectedTable && !isDelivery) {
       router.push("/waiter/tables");
       return;
     }
-
-    const orderItems = items.map(
-      ({
-        dishId,
-        name,
-        quantity,
-        price,
-        note,
-        directAddOns,
-        modifierGroups,
-      }) => {
-        const basePrice = price * quantity;
-        const addOnsTotal = (directAddOns || []).reduce(
-          (acc, addon) => acc + addon.price * (addon.quantity || 0),
-          0
-        );
-        const modifiersTotal = (modifierGroups || []).reduce(
-          (groupSum, group) => {
-            const optionsTotal = (group.selectedOptions || []).reduce(
-              (optSum, opt) => optSum + opt.price * (opt.quantity || 0),
-              0
-            );
-            return groupSum + optionsTotal;
-          },
-          0
-        );
-
-        return {
-          dishId,
-          name,
-          quantity,
-          basePrice,
-          addOnsTotal,
-          modifiersTotal,
-          totalPrice: basePrice + addOnsTotal + modifiersTotal,
-          ...(isDelivery ? {} : { note: note || "" }),
-          addOns: (directAddOns || [])
-            .filter((a) => a.quantity > 0)
-            .map((addon) => ({
-              addOnId: addon.id,
-              name: addon.name,
-              quantity: addon.quantity,
-              price: addon.price,
-            })),
-          modifiers: (modifierGroups || []).map((group) => ({
-            groupId: group.id,
-            groupName: group.name,
-            options: (group.selectedOptions || [])
-              .filter((opt) => opt.quantity > 0)
-              .map((opt) => ({
-                modifierOptionId: opt.id,
-                name: opt.name,
-                quantity: opt.quantity,
-                price: opt.price,
-              })),
-          })),
-        };
-      }
-    );
-
-    const orderPayload = {
-      type: isDelivery ? "delivery" : "dine_in",
-      tableId: isDelivery ? null : selectedTable?.id,
-      tenantId,
-      guests: 1,
-      userId: user.id,
-      total,
-      items: orderItems,
-    };
-
-    try {
-      setIsLoading(true);
-
-      if (navigator.onLine) {
-        const { data } = await axios.post("/api/order/create", orderPayload);
-
-        if (data.success) {
-          toast.success("Order placed successfully!");
-          if (isConnected) {
-            socket.emit("order-placed", {
-              order: data.order,
-              room: tenantId,
-            });
-          }
-          clearCart();
-          router.push("/waiter");
-        } else {
-          toast.error(data.error || "Failed to place order.");
-        }
-      } else {
-        // Offline queue
-        if (user.role == "cashier" || user.role == "owner" || user.role == "manager") {
-          useCartStore.getState().addOfflineOrder(orderPayload, user?.role);
-          toast.success("You are offline. Order queued and will sync later.");
-          clearCart();
-          router.push("/waiter");
-        } else {
-          toast.error("Only cashiers, owners, and managers can place offline orders.");
-        }
-      }
-    } catch (error) {
-      toast.error("An error occurred while placing the order.");
-      console.error(error);
-    } finally {
-      setIsLoading(false);
+    if (!validateRequiredModifiers()) {
+      return;
     }
+    placeOrder(items, total);
   };
 
   if (items.length === 0) return null;
 
   return (
     <>
-      <aside className="md:w-[220px] md:h-[calc(100vh-1rem)] lg:h-screen lg:w-[280px] max-h-[90vhs] bg-card border-l fixed top-0 right-0 z-50 flex flex-col rounded-l-3xl overflow-hidden">
-        {/* Header */}
-        <div className="px-5 py-4 border-b bg-card">
+      <aside
+        className="md:w-[220px] md:h-[calc(100vh-1rem)] lg:h-screen lg:w-[280px] max-h-[90vhs] bg-card border-l fixed top-0 right-0 z-50 flex flex-col rounded-l-3xl overflow-hidden transition-all duration-300"
+      >
+        <div className="px-5 py-4 border-b bg-card flex justify-between items-center">
           <h2 className="text-lg font-semibold text-card-foreground">
             Current Order
           </h2>
         </div>
-
-        {/* Order Items List */}
         <div className="flex-1 overflow-y-auto px-2 py-3 space-y-3 bg-background">
           {items.map((item, idx) => {
             const basePrice = item.price * item.quantity;
@@ -216,6 +113,8 @@ const CartDrawer = () => {
               0
             );
             const totalPrice = basePrice + addOnsTotal + modifiersTotal;
+            
+            const isExpanded = expandedItems[item.name];
 
             return (
               <div
@@ -245,9 +144,7 @@ const CartDrawer = () => {
                     )}
                   </div>
                 </div>
-
-                {/* Expanded Controls */}
-                {expandedItems[item.name] && (
+                {isExpanded && (
                   <div className="mt-2 space-y-2 border-t pt-2">
                     {item.modifierGroups?.map((group, gi) => (
                       <div key={gi} className="mb-2 mt-1">
@@ -296,8 +193,6 @@ const CartDrawer = () => {
                     )}
                   </div>
                 )}
-
-                {/* Quantity Controls and Note / Options Buttons */}
                 <div className="flex justify-between items-center">
                   <div className="flex gap-2">
                     <button
@@ -333,7 +228,7 @@ const CartDrawer = () => {
                         <ChevronDown
                           size={14}
                           className={
-                            expandedItems[item.name] ? "rotate-180" : ""
+                            isExpanded ? "rotate-180" : ""
                           }
                         />
                         Options
@@ -345,8 +240,6 @@ const CartDrawer = () => {
             );
           })}
         </div>
-
-        {/* Footer */}
         <div className="px-5 py-4 border-t bg-card">
           <div className="flex justify-between text-sm font-semibold text-foreground mb-3">
             <span>Total</span>
@@ -354,22 +247,23 @@ const CartDrawer = () => {
           </div>
           <button
             onClick={handlePlaceOrder}
-            className={`w-full py-2.5 rounded-xl font-semibold bg-primary text-sm transition ${
+            disabled={loading}
+            className={`w-full py-2.5 rounded-xl font-semibold text-sm transition ${
               selectedTable
                 ? "bg-green-600 hover:bg-green-700 text-white"
-                : "bg-cardfotext-card-foreground hover:bg-cardfotext-card-foreground/90 text-white"
+                : "bg-primary hover:bg-cardfotext-card-foreground/90 text-white"
             }`}
           >
-            {isDelivery
+            {loading
+              ? "Placing Order..."
+              : isDelivery
               ? "Place Order"
               : selectedTable
-                ? `Submit Order for Table: ${selectedTable.name}`
-                : "Assign Table"}
+              ? `Submit Order for Table: ${selectedTable.name}`
+              : "Assign Table"}
           </button>
         </div>
       </aside>
-
-      {/* Note Modal */}
       {noteModalItem && (
         <Modal
           title={`Note for ${noteModalItem.name}`}

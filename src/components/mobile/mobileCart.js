@@ -11,34 +11,33 @@ import {
   StickyNote,
   ChevronDown,
 } from "lucide-react";
-
 import Modal from "../shared/Cart/Modal";
 import { useRouter, usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import axios from "axios";
 import AddonControl from "../shared/Cart/addOnControl";
 import ModifierOptionRadio from "../shared/Cart/modifiersRadio";
-import toast from "react-hot-toast";
 import { useSocket } from "@/hooks/use-socket";
 import { Button } from "../ui/button";
+
+// Import the custom hooks
+import useCartCalculations from "@/hooks/cart/useCartCalculation";
+import useOrderPlacement from "@/hooks/cart/useOrderPlacement";
 
 export default function MobileCart() {
   const [isExpanded, setIsExpanded] = useState(false);
   const [noteTargetItem, setNoteTargetItem] = useState(null);
   const [expandedItems, setExpandedItems] = useState({});
-  const [loading, setLoading] = useState();
   const {
     cart,
     addToCart,
     removeFromCart,
     DeleteFromCartCompletely,
     updateNote,
-    updateAddOnQuantity,
     selectModifierOption,
-    clearCart,
-    clearSelectedTable,
+    updateAddOnQuantity,
     selectedTable,
   } = useCartStore();
+  
   const router = useRouter();
   const pathname = usePathname();
   const isDelivery = pathname === "/waiter/delivery";
@@ -50,29 +49,21 @@ export default function MobileCart() {
   const cartItems = Object.values(cart);
 
 
+  const { total } = useCartCalculations(cartItems);
+  const { placeOrder, loading } = useOrderPlacement(
+    tenantId,
+    user,
+    selectedTable,
+    isDelivery,
+    socket,
+    isConnected
+  );
+
   useEffect(() => {
     if (socket) {
       useCartStore.getState().setSocket(socket, tenantId);
     }
   }, [socket, tenantId]);
-
-  const totalAmount = cartItems.reduce((sum, item) => {
-    const basePrice = item.price * item.quantity;
-    const addOnsTotal = (item.directAddOns || []).reduce(
-      (addonSum, a) => addonSum + a.price * (a.quantity || 0),
-      0
-    );
-    const modifiersTotal = (item.modifierGroups || []).reduce(
-      (groupSum, group) =>
-        groupSum +
-        (group.selectedOptions || []).reduce(
-          (optSum, opt) => optSum + opt.price * (opt.quantity || 0),
-          0
-        ),
-      0
-    );
-    return sum + basePrice + addOnsTotal + modifiersTotal;
-  }, 0);
 
   const toggleExpand = (itemName) => {
     setExpandedItems((prev) => ({
@@ -81,140 +72,30 @@ export default function MobileCart() {
     }));
   };
 
-  if (cartItems.length === 0) return null;
+  const validateRequiredModifiers = () => {
+    for (const item of cartItems) {
+      for (const group of item.modifierGroups || []) {
+        if (group.required && (!group.selectedOptions || group.selectedOptions.length === 0)) {
+          toast.error(`Please select a required modifier for "${item.name}".`);
+          return false;
+        }
+      }
+    }
+    return true;
+  };
 
-  const handlePlaceOrder = async () => {
+  const handlePlaceOrder = () => {
     if (!selectedTable && !isDelivery) {
       router.push("/waiter/tables");
       return;
     }
-
-    if (!user) {
-      toast.error("Please log in to place an order.");
-      router.push("/login");
+    if (!validateRequiredModifiers()) {
       return;
     }
-
-    if (cartItems.length === 0) {
-      toast.error("Cart is empty.");
-      return;
-    }
-
-    const orderItems = cartItems.map(
-      ({
-        dishId,
-        name,
-        quantity,
-        price,
-        note,
-        directAddOns,
-        modifierGroups,
-      }) => {
-        const basePrice = price * quantity;
-        const addOnsTotal = (directAddOns || []).reduce(
-          (acc, addon) => acc + addon.price * (addon.quantity || 0),
-          0
-        );
-        const modifiersTotal = (modifierGroups || []).reduce(
-          (groupSum, group) => {
-            const optionsTotal = (group.selectedOptions || []).reduce(
-              (optSum, opt) => optSum + opt.price * (opt.quantity || 0),
-              0
-            );
-            return groupSum + optionsTotal;
-          },
-          0
-        );
-        const totalPrice = basePrice + addOnsTotal + modifiersTotal;
-
-        return {
-          dishId,
-          name,
-          quantity,
-          basePrice,
-          addOnsTotal,
-          modifiersTotal,
-          totalPrice,
-          ...(isDelivery ? {} : { note: note || "" }),
-          addOns: (directAddOns || [])
-            .filter((a) => a.quantity > 0)
-            .map((addon) => ({
-              addOnId: addon.id,
-              name: addon.name,
-              quantity: addon.quantity,
-              price: addon.price,
-            })),
-          modifiers: (modifierGroups || []).map((group) => ({
-            groupId: group.id,
-            groupName: group.name,
-            options: (group.selectedOptions || [])
-              .filter((opt) => opt.quantity > 0)
-              .map((opt) => ({
-                modifierOptionId: opt.id,
-                name: opt.name,
-                quantity: opt.quantity,
-                price: opt.price,
-              })),
-          })),
-        };
-      }
-    );
-
-    const orderPayload = {
-      type: isDelivery ? "delivery" : "dine_in",
-      tableId: isDelivery ? null : selectedTable?.id,
-      tenantId: user.tenantId,
-      guests: 1,
-      userId: user.id,
-      total: totalAmount,
-      items: orderItems,
-    };
-
-    try {
-      setLoading(true);
-
-      if (navigator.onLine) {
-        // Online: send order immediately
-        const { data } = await axios.post("/api/order/create", orderPayload);
-
-        if (data.success) {
-          toast.success("Order placed successfully!");
-          if (isConnected) {
-            socket.emit("order-placed", {
-              order: data.order,
-              room: tenantId,
-            });
-          }
-
-          clearCart();
-          router.push("/waiter");
-        } else {
-          toast.error(data.error || "Failed to place order.");
-        }
-      } else {
-        // Offline: add to local queue
-        if (
-          user.role == "cashier" ||
-          user.role == "owner" ||
-          user.role == "manager"
-        ) {
-          useCartStore.getState().addOfflineOrder(orderPayload, user?.role);
-          toast.success("You are offline. Order queued and will sync later.");
-          clearCart();
-          router.push("/waiter");
-        } else {
-          toast.error(
-            "Only cashiers, owners, and managers can place offline orders."
-          );
-        }
-      }
-    } catch (error) {
-      toast.error("An error occurred while placing the order.");
-      console.error("Axios error:", error);
-    } finally {
-      setLoading(false);
-    }
+    placeOrder(cartItems, total);
   };
+
+  if (cartItems.length === 0) return null;
 
   return (
     <>
@@ -226,7 +107,7 @@ export default function MobileCart() {
         >
           <ShoppingCart className="w-5 h-5" />
           <span className="text-sm font-semibold">
-            {totalAmount.toFixed(2)} Br
+            {total.toFixed(2)} Br
           </span>
         </Button>
       )}
@@ -295,7 +176,6 @@ export default function MobileCart() {
                       <p className="font-semibold text-popover-foreground">
                         {totalPrice.toFixed(2)} Br
                       </p>
-
                       {item.note && (
                         <p className="text-[11px] text-muted-foreground italic mt-1">
                           📝 {item.note}
@@ -463,7 +343,7 @@ export default function MobileCart() {
           <div className="border-t px-4 py-4 bg-card shadow-inner">
             <div className="flex justify-between text-sm font-semibold mb-3">
               <span>Total</span>
-              <span>{totalAmount.toFixed(2)} Br</span>
+              <span>{total.toFixed(2)} Br</span>
             </div>
             <Button
               className={`w-full py-3 rounded-xl font-semibold text-sm transition ${
@@ -472,13 +352,15 @@ export default function MobileCart() {
                   : "bg-primary hover:bg-primary/90 text-white"
               }`}
               onClick={handlePlaceOrder}
-              disabled={false}
+              disabled={loading}
             >
-              {isDelivery
+              {loading
+                ? "Placing Order..."
+                : isDelivery
                 ? "Place Order"
                 : selectedTable
-                  ? `Submit Order for Table: ${selectedTable.name}`
-                  : "Assign Table"}
+                ? `Submit Order for Table: ${selectedTable.name}`
+                : "Assign Table"}
             </Button>
           </div>
         </div>
