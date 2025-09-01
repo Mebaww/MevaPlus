@@ -25,6 +25,7 @@ import ViewOrderDialog from "./ViewOrderDialog";
 import { useSession } from "next-auth/react";
 import { useSocket } from "@/hooks/use-socket";
 import toast from "react-hot-toast";
+import { Button } from "@/components/ui/button";
 
 export default function TableActionDialog({
   open,
@@ -225,14 +226,15 @@ const allOrders = [
               disabled={loading || !selectedOrder}
               className="bg-red-600 hover:bg-red-700"
             />
-            <button
+            <Button
+              variant={'outline'}
               onClick={() => setShowViewOrder(true)}
               disabled={!selectedOrder}
-              className="col-span-2 flex items-center bg-neutral-700 dark:bg-card text-white justify-center gap-2 mt-1 py-2.5 cursor-pointer border rounded-xl text-sm "
+              className="col-span-2 flex items-center  border justify-center gap-2 mt-1 py-2.5 cursor-pointer  rounded-xl text-sm "
             >
               <Eye size={16} />
               View Order
-            </button>
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
