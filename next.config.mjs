@@ -1,61 +1,49 @@
 import withPWA from "next-pwa";
 
 const nextConfig = {
- reactStrictMode: true,
+  reactStrictMode: true,
 };
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL || "";
 
 export default withPWA({
- dest: "public",
- register: true,
- // Prevents a new Service Worker from taking over immediately.
- // This avoids race conditions on iOS.
- skipWaiting: false,
+  dest: "public",
+  register: true,
+  skipWaiting: true,
 
- fallbacks: {
-  document: '/_offline',
- },
+  fallbacks: {
 
- runtimeCaching: [
-
-  {
-   urlPattern: /^\/(waiter|cashier|kitchen)\/?.*/,
-   handler: "StaleWhileRevalidate",
-   options: {
-    cacheName: "critical-pages-cache",
-    expiration: {
-     maxEntries: 100,
-     maxAgeSeconds: 7 * 24 * 60 * 60, // 7 days
-    },
-    cacheableResponse: {
-     statuses: [0, 200],
-    },
-   },
+    document: '/_offline',
   },
 
+  runtimeCaching: [
+    // Your existing rules...
 
-  // For the most important API endpoints, "NetworkOnly" strategy will be used.
-
-  {
-   urlPattern: /\/api\/(orders|products|items|tables)\/.*/,
-   handler: "NetworkOnly",
-   options: {
-    // Since NetworkOnly doesn't use the cache, we don't need these options.
-   },
-  },
- 
-  // Cache static assets aggressively.
-  {
-   urlPattern: /\.(?:js|css|woff|woff2|ttf|eot|png|jpg|jpeg|gif|svg|ico|webp|avif)$/,
-   handler: "CacheFirst",
-   options: {
-    cacheName: "static-assets",
-    expiration: {
-     maxEntries: 200,
-     maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
+    // Cache all /waiter pages
+    {
+      urlPattern: /^\/waiter\/?.*/,
+      handler: "NetworkFirst",
+      options: {
+        cacheName: "pages-cache",
+        expiration: {
+          maxEntries: 50,
+          maxAgeSeconds: 24 * 60 * 60,
+        },
+        networkTimeoutSeconds: 5,
+      },
     },
-   },
-  },
- ],
+
+    // Cache all other pages using a StaleWhileRevalidate strategy.
+    {
+      urlPattern: /^.*\/$/,
+      handler: "StaleWhileRevalidate",
+      options: {
+        cacheName: "all-pages",
+        expiration: {
+          maxEntries: 50,
+        },
+      },
+    },
+    // ... all your other rules
+  ],
 })(nextConfig);
