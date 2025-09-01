@@ -48,4 +48,4 @@ export default withPWA({
     },
     // ... all your other rules
   ],
-})(nextConfig);
+})(nextConfig); 
