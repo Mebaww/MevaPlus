@@ -20,6 +20,8 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { AlertDialogContent } from "@radix-ui/react-alert-dialog";
 
 
 const sortOrders = (orders) => {
@@ -256,24 +258,24 @@ export default function POSDashboard() {
       <OngoingOrders orders={data.ongoingOrders} onServe={serveOrder} />
       <Menu categories={data.categories} allDishes={data.allDishes} />
 
-      <Dialog open={showNotificationPrompt} onOpenChange={setShowNotificationPrompt}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Enable Notifications</DialogTitle>
-            <DialogDescription>
+      <AlertDialog open={showNotificationPrompt} onOpenChange={setShowNotificationPrompt}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Enable Notifications</AlertDialogTitle>
+            <AlertDialogDescription>
               To get real-time alerts when orders are ready, please enable browser notifications.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
             <Button variant="outline" onClick={() => setShowNotificationPrompt(false)}>
               No thanks
             </Button>
             <Button onClick={handleNotificationRequest}>
               Enable
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </ResponsiveLayout>
   );
 }

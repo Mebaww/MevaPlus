@@ -1,4 +1,3 @@
-// components/ui/brand-tabs.tsx
 "use client";
 
 import * as React from "react";
@@ -37,7 +36,7 @@ function TabsTrigger({ className, ...props }) {
       data-slot="tabs-trigger"
       className={cn(
         "text-sm font-medium px-4 py-2 w-full rounded-lg transition-colors",
-        "text-foreground hover:bg-secondary cursor-pointer",
+        "text-foreground hover:bg-sidebar-accent cursor-pointer",
         "data-[state=active]:bg-primary data-[state=active]:text-white",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
         className

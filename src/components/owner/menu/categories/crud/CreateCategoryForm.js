@@ -52,7 +52,7 @@ export default function CreateCategoryForm({ onClose }) {
       </div>
 
       <div className="flex justify-end">
-        <Button type="submit">Create</Button>
+        <Button variant={'secondary'} type="submit">Create</Button>
       </div>
     </form>
   );

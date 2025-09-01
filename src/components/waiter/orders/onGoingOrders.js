@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogFooter,
   DialogTitle,
+  DialogClose,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
@@ -227,9 +228,8 @@ export default function OngoingOrders({ orders, onServe }) {
             </div>
           )}
           <DialogFooter className="mt-4">
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>
-              Close
-            </Button>
+            
+           
             {selectedOrder?.status === "ready" && (
               <Button
                 onClick={() => {

@@ -11,12 +11,13 @@ export async function POST(req) {
   const body = await req.json();
   const { newPin, oldPin } = body;
   const role = session?.user?.role;
-  if (!waiterId || (role !== "waiter" && role !== "kitchen")) {
-    return NextResponse.json(
-      { error: "This action is only for waiter and kitchen" },
-      { status: 403 }
-    );
-  }
+    const allowedUsers = ["waiter", "cashier", "kitchen", "manager"];
+    if (!allowedUsers.includes(role)) {
+      return NextResponse.json(
+        { error: "You are not authorized to change the PIN" },
+        { status: 403 }
+      );
+    }
   try {
     const waiter = await prisma.user.findUnique({
       where: { id: waiterId },

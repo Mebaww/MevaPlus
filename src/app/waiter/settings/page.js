@@ -30,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { signOut } from "next-auth/react";
 
 export default function ProfilePage() {
   const [user, setUser] = useState(null);
@@ -44,7 +45,7 @@ export default function ProfilePage() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const res = await axios.get("/api/waiter/settings/userProfile");
+        const res = await axios.get("/api/user/info");
         setSettings(res.data);
         setUser(res.data.user);
       } catch (err) {
@@ -86,7 +87,7 @@ export default function ProfilePage() {
     }
     setChangingPassword(true);
     try {
-      await axios.post("/api/waiter/settings/userProfile", data);
+      await axios.post("/api/user/changePassword", data);
       toast.success("Password updated successfully!");
       closeDialog();
     } catch (err) {
@@ -104,7 +105,7 @@ export default function ProfilePage() {
 
     setChangingPin(true);
     try {
-      await axios.post("/api/waiter/settings/changePin", data);
+      await axios.post("/api/user/changePin", data);
       toast.success("PIN updated successfully!");
       closeDialog();
     } catch (err) {
@@ -152,6 +153,11 @@ export default function ProfilePage() {
                 />
               </div>
             </CardContent>
+            <CardFooter className={'flex justify-end'}>
+              <Button variant="ghost" onClick={()=>signOut()} className={'text-destructive'}>
+                Logout
+              </Button>
+            </CardFooter>
           </Card>
 
           {/* Preferences Card */}

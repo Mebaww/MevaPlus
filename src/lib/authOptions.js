@@ -1,26 +1,24 @@
 import Credentials from "next-auth/providers/credentials";
 import prisma from "./prisma";
 import bcrypt from "bcrypt";
-import fs from "fs";
-import path from "path";  
+
+
 export const authOptions = {
   providers: [
     Credentials({
       name: "credentials",
       credentials: {
-        email: {},
-        password: {},
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
+        if (!credentials?.email || !credentials?.password) {
+          throw new Error("Email and password are required");
+        }
+
         const user = await prisma.user.findUnique({
           where: { email: credentials.email },
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            password: true,
-            role: true,
-            tenantId: true,
+          include: {
             tenant: {
               select: {
                 tenant_name: true,
@@ -31,42 +29,57 @@ export const authOptions = {
         });
 
         if (!user) {
-          throw new Error("No user found with this email.");
+          // Use generic error message to prevent email enumeration
+          throw new Error("Invalid credentials");
+        }
+
+        if (!user.password) {
+          throw new Error("Account not set up with password login");
         }
 
         const valid = await bcrypt.compare(credentials.password, user.password);
         if (!valid) {
-          throw new Error("Incorrect password.");
+          throw new Error("Invalid credentials");
         }
 
-        // Return the minimal necessary user data for the JWT
+        // Return user data without password
         return {
           id: user.id,
           name: user.name,
           email: user.email,
           role: user.role,
           tenantId: user.tenantId,
-          tenantName: user.tenant?.tenant_name || null, // Handle cases where tenant might be null
+          tenantName: user.tenant?.tenant_name || null,
           logo: user.tenant?.logo || null,
         };
       },
     }),
   ],
+  
+  // Essential for mobile compatibility
+  secret: process.env.NEXTAUTH_SECRET,
+  
   pages: {
     signIn: "/",
-    error: "",
+    error: "/auth/error",
   },
+  
   session: {
     strategy: "jwt",
-    // You might want to increase this for better security,
-    // but balance it with user experience.
-    // If set too low, users will be logged out frequently.
+    maxAge: 30 * 24 * 60 * 60, // 30 days
+    // For mobile apps, consider using database sessions instead of JWT
+    // updateAge: 24 * 60 * 60, // Update session every 24 hours
+  },
+  
+  // For mobile app compatibility
+  jwt: {
+    // You might want to increase this for mobile apps
     maxAge: 30 * 24 * 60 * 60, // 30 days
   },
-
+  
   callbacks: {
     async jwt({ token, user, trigger, session }) {
-      // 'user' is only present on the first sign-in
+      // Initial sign in
       if (user) {
         token.id = user.id;
         token.name = user.name;
@@ -77,19 +90,12 @@ export const authOptions = {
         token.logo = user.logo;
       }
 
-      // Revalidate user data from the database on subsequent requests
-      // when the session is refreshed (e.g., on a page reload or certain API calls)
-      // This is crucial for detecting database resets or changes to user data.
-      if (trigger === "update" || !token.id) { // Also revalidate if token doesn't have an ID (e.g., initial load after a refresh)
+      // Refresh user data from database on update
+      if (trigger === "update" && token.id) {
         try {
           const dbUser = await prisma.user.findUnique({
             where: { id: token.id },
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              role: true,
-              tenantId: true,
+            include: {
               tenant: {
                 select: {
                   tenant_name: true,
@@ -108,32 +114,31 @@ export const authOptions = {
             token.tenantName = dbUser.tenant?.tenant_name || null;
             token.logo = dbUser.tenant?.logo || null;
           } else {
-            // If user not found in DB, invalidate the token.
-            // This effectively logs the user out.
-            return {}; // Return an empty object to clear the token
+            // User not found in database
+            return {};
           }
         } catch (error) {
-          console.error("Error revalidating user in JWT callback:", error);
-          // In case of a database error, consider invalidating the token for security
+          console.error("Error revalidating user:", error);
           return {};
         }
       }
 
       return token;
     },
+    
     async session({ session, token }) {
-      if (token.id) { // Only populate session if token has an ID (i.e., user is found)
-        session.user.id = token.id;
-        session.user.name = token.name;
-        session.user.email = token.email;
-        session.user.role = token.role;
-        session.user.tenantId = token.tenantId;
-        session.user.tenantName = token.tenantName;
-        session.user.logo = token.logo;
+      if (token.id) {
+        session.user = {
+          id: token.id,
+          name: token.name,
+          email: token.email,
+          role: token.role,
+          tenantId: token.tenantId,
+          tenantName: token.tenantName,
+          logo: token.logo,
+        };
       } else {
-        // If token doesn't have an ID, it means the user was not found in DB
-        // or there was an error during revalidation, so clear the session.
-        session.user = null; // Or return null for the entire session
+        session.user = null;
       }
       return session;
     },

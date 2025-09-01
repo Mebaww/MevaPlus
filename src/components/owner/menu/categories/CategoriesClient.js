@@ -13,7 +13,7 @@ const CategoriesClient = ({ getCategories }) => {
         <Button
           variant="outline"
           onClick={() => setCreateCategoryOpen(true)}
-          className={"bg-accent cursor-pointer hover:bg-accent/90"}
+          className={" cursor-pointer "}
         >
           + Create Category
         </Button>

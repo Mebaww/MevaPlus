@@ -18,7 +18,7 @@ import toast from "react-hot-toast";
 import CashierSkeleton from "@/components/cashier/cashierSkeleton";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { HandPlatter } from "lucide-react";
+import { HandPlatter, Settings, Settings2 } from "lucide-react";
 
 export default function CashierClient() {
   const { data: session, status } = useSession();
@@ -184,6 +184,13 @@ export default function CashierClient() {
               Waiter Panel
             </Button>
           </Link>
+          <Link href={"/cashier/settings"}>
+           <Button variant="outline" className="flex items-center gap-2">
+              <Settings className="h-4 w-4" />
+              Settings
+            </Button>
+          </Link>
+           
         </div>
       </div>
       <Tabs defaultValue="pending" className="w-full">
@@ -191,6 +198,7 @@ export default function CashierClient() {
           <TabsTrigger value="pending">Pending Orders</TabsTrigger>
           <TabsTrigger value="Management">Management</TabsTrigger>
           <TabsTrigger value="Inventory">Inventory</TabsTrigger>
+          
         </TabsList>
         <TabsContent value="pending">
           {pendingOrders.length === 0 ? (

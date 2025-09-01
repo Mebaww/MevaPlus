@@ -270,6 +270,7 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
 
         <div className="mt-6 flex justify-end">
           <Button
+          variant={'secondary'}
             onClick={handleUpdate}
             disabled={loading}
             className="px-6 py-2 text-base font-semibold rounded-md transition-colors duration-200 ease-in-out"

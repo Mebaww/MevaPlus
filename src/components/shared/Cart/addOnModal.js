@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
 import toast from "react-hot-toast";
+import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 export default function AddOnModal({ orderId, dish, onClose }) {
   const allAddOns =
@@ -60,11 +61,11 @@ export default function AddOnModal({ orderId, dish, onClose }) {
   };
 
   return (
-    <Dialog open={true} onOpenChange={onClose}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Add-ons for {dish.name}</DialogTitle>
-        </DialogHeader>
+    <AlertDialog open={true} onOpenChange={onClose}>
+      <AlertDialogContent className="max-w-sm">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Add-ons for {dish.name}</AlertDialogTitle>
+        </AlertDialogHeader>
 
         <div className="space-y-3 max-h-64 overflow-y-auto px-1">
           {addons.length > 0 ? (
@@ -106,15 +107,15 @@ export default function AddOnModal({ orderId, dish, onClose }) {
           )}
         </div>
 
-        <DialogFooter className="pt-4">
+        <AlertDialogFooter className="pt-4">
           <Button variant="outline" onClick={onClose} disabled={loading}>
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={loading}>
             {loading ? "Submitting..." : "Submit"}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

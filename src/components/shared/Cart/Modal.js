@@ -13,16 +13,19 @@ export default function Modal({ title, onClose, onSave, initialNote }) {
           onChange={(e) => setNote(e.target.value)}
           rows={4}
           placeholder="Enter note..."
-          className="w-full border border-gray-300 rounded-md p-2 text-sm"
+          className="w-full border rounded-md p-2 text-sm"
         />
         <div className="mt-4 flex justify-end gap-2">
           <Button
+          variant={'outline'}
             onClick={onClose}
-            className="px-4 py-2 text-sm bg-accent-foreground rounded-md"
+            className="px-4 py-2 text-sm rounded-md"
           >
             Cancel
           </Button>
           <Button
+          variant={'secondary'}
+            disabled={note.trim() === ""}
             onClick={() => onSave(note)}
             className="px-4 py-2 text-sm bg-primary text-white rounded-md"
           >

@@ -12,6 +12,17 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { CheckCircle, XCircle } from "lucide-react";
 import { toast } from "react-hot-toast";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "../ui/alert-dialog";
+import { AlertDialogTrigger } from "@radix-ui/react-alert-dialog";
 
 const CashierCard = ({ pendingOrders, onApprove, onCancel }) => {
   if (!pendingOrders || pendingOrders.length === 0) {
@@ -32,7 +43,6 @@ const CashierCard = ({ pendingOrders, onApprove, onCancel }) => {
 
   return (
     <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 auto-rows-max">
-     
       {pendingOrders.map((order) => (
         <Card
           key={order.id}
@@ -43,10 +53,7 @@ const CashierCard = ({ pendingOrders, onApprove, onCancel }) => {
               <span className="font-semibold text-card-foreground">
                 Order #{order.id}
               </span>
-              <Badge
-                variant="outline"
-                className="capitalize text-xs px-2 py-1"
-              >
+              <Badge variant="outline" className="capitalize text-xs px-2 py-1">
                 {order.type}
               </Badge>
             </CardTitle>
@@ -107,16 +114,33 @@ const CashierCard = ({ pendingOrders, onApprove, onCancel }) => {
               Total: {order.total} Birr
             </span>
             <div className="flex gap-2 w-full sm:w-auto">
-              <Button
-                variant="destructive"
-                onClick={() => handleCancelClick(order.id)}
-                className="flex-1 sm:flex-none"
-              >
-                <XCircle className="w-4 h-4 mr-1" /> Cancel
-              </Button>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="destructive" className="flex-1 sm:flex-none">
+                    <XCircle className="w-4 h-4 mr-1" /> Cancel
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Cancel Order</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Are you sure you want to cancel this order?
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                      className={' bg-destructive dark:bg-destructive'}
+                      onClick={() => handleCancelClick(order.id)}
+                    >
+                     Confirm
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
               <Button
                 onClick={() => handleApproveClick(order.id)}
-                className="bg-primary text-white hover:bg-primary/90 flex-1 sm:flex-none"
+                className="flex-1 sm:flex-none"
               >
                 <CheckCircle className="w-4 h-4 mr-1" /> Approve
               </Button>
@@ -127,5 +151,7 @@ const CashierCard = ({ pendingOrders, onApprove, onCancel }) => {
     </div>
   );
 };
+
+//
 
 export default CashierCard;

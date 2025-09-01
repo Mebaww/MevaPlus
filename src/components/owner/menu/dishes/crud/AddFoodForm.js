@@ -55,7 +55,7 @@ export default function AddFoodForm({ onClose, categories }) {
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
-      className="space-y-4 max-h-[70vh] overflow-y-auto pr-2"
+      className="space-y-4 max-h-[70vh] pr-2"
     >
       {/* Name + Price */}
       <div className="flex flex-col sm:flex-row gap-4">
@@ -114,7 +114,7 @@ export default function AddFoodForm({ onClose, categories }) {
       </div>
 
       {/* Choose Image Button */}
-      <div className="mt-2">
+      <div className="">
         <Button type="button" variant="outline" onClick={() => setIsModalOpen(true)}>
           Choose Image
         </Button>
@@ -156,8 +156,8 @@ export default function AddFoodForm({ onClose, categories }) {
       />
 
       {/* Submit */}
-      <div className="flex justify-end ">
-        <Button type="submit" className={'text-white'}>Add Food</Button>
+      <div className="flex justify-center ">
+        <Button variant={'secondary'} type="submit" className={'text-white'}>Add Food</Button>
       </div>
     </form>
   )

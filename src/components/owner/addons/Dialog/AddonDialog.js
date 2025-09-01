@@ -73,7 +73,7 @@ export function AddonDialog({ children, dishes = [], addon = null }) {
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="text-primary">
+          <DialogTitle className="text-popover-foreground">
             {addon ? "Edit Add-on" : "Add New Add-on"}
           </DialogTitle>
         </DialogHeader>
