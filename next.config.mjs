@@ -19,7 +19,7 @@ export default withPWA({
     // Cache all critical app pages (waiter, cashier, kitchen) with CacheFirst
     {
       urlPattern: /^\/(waiter|cashier|kitchen)\/?.*/,
-      handler: "CacheFirst",
+      handler: "NetworkFirst",
       options: {
         cacheName: "critical-pages-cache",
         expiration: {
