@@ -34,7 +34,7 @@ export default function Menu({ categories, allDishes }) {
         searchValue={search}
         onSearchChange={setSearch}
       />
-      <div className="max-w-7xl mx-auto">
+      <div className="max-w-7xl ">
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4 mt-4">
           {filteredDishes.map((item) => (
             <MenuCard

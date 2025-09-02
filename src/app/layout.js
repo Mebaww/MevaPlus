@@ -2,7 +2,6 @@ import { Poppins } from "next/font/google";
 import "./globals.css";
 import AuthProvider from "@/components/auth/authProvider";
 import { Toaster } from "react-hot-toast";
-import Head from "next/head";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import ThemeMetaUpdater from "@/components/Theme-Updater";
 const poppins = Poppins({

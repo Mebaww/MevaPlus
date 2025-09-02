@@ -20,7 +20,6 @@ export default function DesktopLayout({ children }) {
       <Sidebar visible={sidebarOpen} />
       {/* Main Area */}
       <div className="flex flex-col flex-1 overflow-hidden">
-      
         <div className="flex flex-1 overflow-hidden">
           {/* Main Page Content */}
           <div
@@ -30,7 +29,6 @@ export default function DesktopLayout({ children }) {
           >
             {children}
           </div>
-
           <div className="md:w-[240px] lg:w-[350px] h-screen">
             {hasItems ? <CartDrawer /> : <SmartBoard />}
           </div>

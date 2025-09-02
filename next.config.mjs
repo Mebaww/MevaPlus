@@ -1,76 +1,42 @@
-import withPWA from "next-pwa";
+// next.config.mjs
+import withSerwistInit from '@serwist/next';
 
+const withSerwist = withSerwistInit({
+  cacheOnNavigation: true,
+  swSrc: 'app/sw.js', // This path should point to your source service worker file
+  swDest: 'public/sw.js', // This is where the bundled service worker will be saved
+
+});
+
+/** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  compress: true,
+  poweredByHeader: false,
+  generateEtags: false,
+  experimental: {
+    optimizeCss: true,
+    esmExternals: true,
+  },
+  images: {
+    formats: ['image/webp', 'image/avif'],
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
+    imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
+    minimumCacheTTL: 60,
+  },
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'X-XSS-Protection', value: '1; mode=block' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        ],
+      },
+    ];
+  },
 };
 
-const appUrl = process.env.NEXT_PUBLIC_APP_URL || "";
-
-export default withPWA({
-  dest: "public",
-  register: true,
-  skipWaiting: true,
-
-  fallbacks: {
-    document: '/_offline',
-  },
-
-  runtimeCaching: [
-    // Cache all critical app pages (waiter, cashier, kitchen) with CacheFirst
-    {
-      urlPattern: /^\/(waiter|cashier|kitchen)\/?.*/,
-      handler: "CacheFirst",
-      options: {
-        cacheName: "critical-pages-cache",
-        expiration: {
-          maxEntries: 100,
-          maxAgeSeconds: 7 * 24 * 60 * 60, // 7 days
-        },
-        cacheableResponse: {
-          statuses: [0, 200],
-        },
-      },
-    },
-
-    // Cache static assets aggressively
-    {
-      urlPattern: /\.(?:js|css|woff|woff2|ttf|eot|png|jpg|jpeg|gif|svg|ico|webp|avif)$/,
-      handler: "CacheFirst",
-      options: {
-        cacheName: "static-assets",
-        expiration: {
-          maxEntries: 200,
-          maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
-        },
-      },
-    },
-
-    // Cache API responses for all critical functionalities
-    {
-      urlPattern: /\/api\/(waiter|cashier|kitchen)\/?.*/,
-      handler: "NetworkFirst",
-      options: {
-        cacheName: "critical-api-cache",
-        networkTimeoutSeconds: 3,
-        expiration: {
-          maxEntries: 50,
-          maxAgeSeconds: 24 * 60 * 60, // 24 hours
-        },
-      },
-    },
-
-    // Fallback for other pages
-    {
-      urlPattern: /^.*\/$/,
-      handler: "NetworkFirst",
-      options: {
-        cacheName: "all-pages",
-        networkTimeoutSeconds: 3,
-        expiration: {
-          maxEntries: 50,
-          maxAgeSeconds: 24 * 60 * 60,
-        },
-      },
-    },
-  ],
-})(nextConfig);
+export default withSerwist(nextConfig);
