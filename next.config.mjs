@@ -1,9 +1,8 @@
-// next.config.mjs
 import withSerwistInit from '@serwist/next';
 
 const withSerwist = withSerwistInit({
   cacheOnNavigation: true,
-  swSrc: '/src/app/sw.js', // This path should point to your source service worker file
+  swSrc: 'src/app/sw.js', // This path should point to your source service worker file
   swDest: 'public/sw.js', // This is where the bundled service worker will be saved
 
 });

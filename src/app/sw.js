@@ -1,8 +1,7 @@
-// app/sw.js
 import { defaultCache } from "@serwist/next/worker";
 import { Serwist } from "serwist";
-import { CacheFirst, NetworkFirst, NetworkOnly } from "serwist/strategies";
-import { ExpirationPlugin } from "serwist/plugins";
+import { CacheFirst, NetworkFirst, NetworkOnly } from "serwist";
+import { ExpirationPlugin } from "serwist";
 
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
