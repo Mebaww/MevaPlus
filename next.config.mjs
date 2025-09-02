@@ -12,40 +12,65 @@ export default withPWA({
   skipWaiting: true,
 
   fallbacks: {
-    // This defines a fallback for when a page cannot be found offline.
-    // It will render the /_offline page.
-    // Make sure you have a `app/offline/page.js` or `pages/offline.js` file.
     document: '/_offline',
   },
 
   runtimeCaching: [
-    // Your existing rules...
-
-    // Cache all /waiter pages
+    // Cache all critical app pages (waiter, cashier, kitchen) with CacheFirst
     {
-      urlPattern: /^\/waiter\/?.*/,
+      urlPattern: /^\/(waiter|cashier|kitchen)\/?.*/,
+      handler: "CacheFirst",
+      options: {
+        cacheName: "critical-pages-cache",
+        expiration: {
+          maxEntries: 100,
+          maxAgeSeconds: 7 * 24 * 60 * 60, // 7 days
+        },
+        cacheableResponse: {
+          statuses: [0, 200],
+        },
+      },
+    },
+
+    // Cache static assets aggressively
+    {
+      urlPattern: /\.(?:js|css|woff|woff2|ttf|eot|png|jpg|jpeg|gif|svg|ico|webp|avif)$/,
+      handler: "CacheFirst",
+      options: {
+        cacheName: "static-assets",
+        expiration: {
+          maxEntries: 200,
+          maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
+        },
+      },
+    },
+
+    // Cache API responses for all critical functionalities
+    {
+      urlPattern: /\/api\/(waiter|cashier|kitchen)\/?.*/,
       handler: "NetworkFirst",
       options: {
-        cacheName: "pages-cache",
+        cacheName: "critical-api-cache",
+        networkTimeoutSeconds: 3,
+        expiration: {
+          maxEntries: 50,
+          maxAgeSeconds: 24 * 60 * 60, // 24 hours
+        },
+      },
+    },
+
+    // Fallback for other pages
+    {
+      urlPattern: /^.*\/$/,
+      handler: "NetworkFirst",
+      options: {
+        cacheName: "all-pages",
+        networkTimeoutSeconds: 3,
         expiration: {
           maxEntries: 50,
           maxAgeSeconds: 24 * 60 * 60,
         },
-        networkTimeoutSeconds: 5,
       },
     },
-
-    // Cache all other pages using a StaleWhileRevalidate strategy.
-    {
-      urlPattern: /^.*\/$/,
-      handler: "StaleWhileRevalidate",
-      options: {
-        cacheName: "all-pages",
-        expiration: {
-          maxEntries: 50,
-        },
-      },
-    },
-    // ... all your other rules
   ],
-})(nextConfig); 
+})(nextConfig);
