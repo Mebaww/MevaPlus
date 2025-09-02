@@ -14,7 +14,7 @@ export default function TableGrid() {
     setLoading(true); 
 
     if (!navigator.onLine) {
-      //  Strictly offline. Load from cache only.
+      //  Load from cache only.
       const cached = await getCachedTables();
       setData(cached ?? { tables: [], visits: [] });
       setLoading(false);
@@ -27,11 +27,8 @@ export default function TableGrid() {
       setData(res.data);
       await cacheTables(res.data);
     } catch (err) {
-      // 🔴 Case 3: Online but fetch failed.
-      // Do NOT fall back to cache here to prevent stale data.
-      // The app will remain on a loading screen or show an error state.
       console.warn("Failed to fetch tables online. Displaying empty or old state.", err);
-      // You could set a specific error state here if desired
+ 
       setData({ tables: [], visits: [] });
     } finally {
       setLoading(false); 
