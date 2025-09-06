@@ -5,34 +5,59 @@ import Menu from "@/components/waiter/menu/Menu";
 import ResponsiveLayout from "@/components/layouts/ResponsiveLayouts";
 import axios from "axios";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cacheDeliveryMenu, getCachedDeliveryMenu } from "@/lib/cache/DeliveryCache";
+import { deliveryCache } from "@/components/indexeddb";
+import { useCacheUpdater } from "@/hooks/useCacheUpdater";
 
 export default function DeliveryPage() {
   const [categories, setCategories] = useState([]);
   const [allDishes, setAllDishes] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useCacheUpdater(); 
 
   useEffect(() => {
     async function fetchData() {
+      setLoading(true);
+      setError(null);
+
       // First try to load cached delivery menu
-      const cached = await getCachedDeliveryMenu();
-      if (cached) {
-        setCategories(cached.categories || []);
-        setAllDishes(cached.allDishes || []);
-        setLoading(false);
+      try {
+        const cached = await deliveryCache.get();
+        if (cached) {
+          setCategories(cached.categories || []);
+          setAllDishes(cached.allDishes || []);
+          console.log('📦 Using cached delivery data');
+        }
+      } catch (cacheError) {
+        console.warn('Cache read failed:', cacheError);
       }
 
-      try {
-        const response = await axios.get("/api/waiter/delivery");
-        const data = response.data;
-        setCategories(data.categories);
-        setAllDishes(data.allDishes);
-        await cacheDeliveryMenu(data); // Save latest to IndexedDB
-        setLoading(false);
-      } catch (error) {
-        console.warn("Offline: using cached delivery menu", error);
-        if (!cached) setLoading(false);
+      // Then try to fetch fresh data if online
+      if (navigator.onLine) {
+        try {
+          const response = await axios.get("/api/waiter/delivery");
+          const data = response.data;
+          setCategories(data.categories);
+          setAllDishes(data.allDishes);
+          await deliveryCache.set(data);
+          console.log('✅ Fresh delivery data loaded and cached');
+        } catch (error) {
+          console.error('❌ Online fetch failed:', error);
+          setError('Failed to fetch fresh data');
+          
+          // If no cached data was available, set empty state
+          if (categories.length === 0) {
+            setCategories([]);
+            setAllDishes([]);
+          }
+        }
+      } else {
+        console.log('📴 Offline mode - using cached data only');
+        setError('Offline - using cached data');
       }
+
+      setLoading(false);
     }
 
     fetchData();
@@ -63,6 +88,11 @@ export default function DeliveryPage() {
 
   return (
     <ResponsiveLayout>
+      {error && (
+        <div className="mx-4 mb-4 p-3 bg-amber-100 border border-amber-300 rounded-lg text-amber-800 text-sm">
+          ⚡ {error}
+        </div>
+      )}
       <Menu categories={categories} allDishes={allDishes} />
     </ResponsiveLayout>
   );

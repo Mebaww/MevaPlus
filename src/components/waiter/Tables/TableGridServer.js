@@ -4,50 +4,67 @@ import { useEffect, useState } from "react";
 import TableGridClient from "./TableGridClient";
 import axios from "axios";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cacheTables, getCachedTables } from "@/lib/cache/TableCache";
+import { tableCache } from "@/components/indexeddb";
+import { useCacheUpdater } from "@/hooks/useCacheUpdater";
 
 export default function TableGrid() {
   const [data, setData] = useState({ tables: [], visits: [] });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
+  useCacheUpdater()
   async function fetchTableData() {
     setLoading(true); 
+    setError(null);
 
-    if (!navigator.onLine) {
-      //  Load from cache only.
-      const cached = await getCachedTables();
-      setData(cached ?? { tables: [], visits: [] });
-      setLoading(false);
-      return;
-    }
-
-    //  Online. Attempt to fetch fresh data.
+    // Always try cache first for instant loading
     try {
-      const res = await axios.get("/api/waiter/tables");
-      setData(res.data);
-      await cacheTables(res.data);
-    } catch (err) {
-      console.warn("Failed to fetch tables online. Displaying empty or old state.", err);
- 
-      setData({ tables: [], visits: [] });
-    } finally {
-      setLoading(false); 
+      const cached = await tableCache.get();
+      if (cached) {
+        setData(cached);
+        console.log('📦 Using cached tables data');
+      }
+    } catch (cacheError) {
+      console.warn('Cache read failed:', cacheError);
     }
+
+    // If online, fetch fresh data
+    if (navigator.onLine) {
+      try {
+        const res = await axios.get("/api/waiter/tables");
+        const freshData = res.data;
+        
+        setData(freshData);
+        await tableCache.set(freshData);
+        console.log('✅ Fresh tables data loaded and cached');
+        
+      } catch (err) {
+        console.error('❌ Online fetch failed:', err);
+        setError('Failed to fetch fresh data');
+        
+        // If we don't have cached data, set empty state
+        if (!data.tables.length) {
+          setData({ tables: [], visits: [] });
+        }
+      }
+    } else {
+      console.log('📴 Offline mode - using cached data only');
+      setError('Offline - using cached data');
+    }
+
+    setLoading(false); 
   }
 
   useEffect(() => {
-    //  Initial data fetch on component mount
     fetchTableData();
 
-    function handleOnline() {
-      console.log("Network back online, re-fetching table data...");
-      fetchTableData(); // re-fetch on reconnect
-    }
-    window.addEventListener("online", handleOnline);
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
+    const handleOnline = () => {
+      console.log("🌐 Network back online, re-fetching table data...");
+      fetchTableData();
     };
+
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
   }, []);
 
   if (loading) {
@@ -69,5 +86,14 @@ export default function TableGrid() {
     );
   }
 
-  return <TableGridClient tables={data.tables} visits={data.visits} />;
+  return (
+    <div>
+      {error && (
+        <div className="mx-4 mb-4 p-3 bg-amber-100 border border-amber-300 rounded-lg text-amber-800 text-sm">
+          ⚡ {error}
+        </div>
+      )}
+      <TableGridClient tables={data.tables} visits={data.visits} />
+    </div>
+  );
 }
