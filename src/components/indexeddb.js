@@ -57,20 +57,13 @@ export const ongoingOrdersCache = {
   get: () => cache.get('ongoingOrders', ongoingStore)
 }
 
-export const ordersCache = {
-  set: (data) => cache.set('orders', data, ordersStore, 168),
-  get: () => cache.get('orders', ordersStore),
-};
 
 export const deliveryCache = {
   set: (data) => cache.set('delivery', data, deliveryStore, 24),
   get: () => cache.get('delivery', deliveryStore),
 };
 
-export const stateCache = {
-  set: (data) => cache.set('state', data, stateStore),
-  get: () => cache.get('state', stateStore),
-};
+
 // Add this initialization function
 export const initializeCache = async () => {
   try {
@@ -79,19 +72,15 @@ export const initializeCache = async () => {
     
     await Promise.allSettled([
       set('__init__', testData, tablesStore),
-      set('__init__', testData, ordersStore),
       set('__init__', testData, menuStore),
       set('__init__', testData, deliveryStore),
-      set('__init__', testData, stateStore)
     ]);
     
     // Clean up test data
     await Promise.allSettled([
       del('__init__', tablesStore),
-      del('__init__', ordersStore),
       del('__init__', menuStore),
       del('__init__', deliveryStore),
-      del('__init__', stateStore)
     ]);
     
     console.log('✅ IndexedDB databases initialized');

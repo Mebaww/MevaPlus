@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { useSocket } from "@/hooks/use-socket";
 import { useCartStore } from "@/lib/store/cart";
 import TableCard from "./TableCard";
+import { useOfflineCartStore } from "@/lib/store/offlineCart";
 
 export default function TableGridClient({ tables, visits }) {
   const [localTables, setLocalTables] = useState(tables);
@@ -13,9 +14,9 @@ export default function TableGridClient({ tables, visits }) {
   const selectedTable = useCartStore((s) => s.selectedTable);
   const setSelectedTable = useCartStore((s) => s.setSelectedTable);
 
-  const offlineOrders = useCartStore((s) => s.ordersQueue);
-  const cancelOfflineOrder = useCartStore((s) => s.cancelOfflineOrder);
-  const completeOfflineOrder = useCartStore((s) => s.completeOrder);
+  const offlineOrders = useOfflineCartStore((s) => s.ordersQueue);
+  const cancelOfflineOrder = useOfflineCartStore((s) => s.cancelOfflineOrder);
+  const completeOfflineOrder = useOfflineCartStore((s) => s.completeOrder);
 
   const { data: session } = useSession();
   const tenantId = session?.user?.tenantId;
@@ -23,7 +24,7 @@ export default function TableGridClient({ tables, visits }) {
 
   // Merge online visits and offline orders
   const mergedVisits = useMemo(() => {
-    const offlineMapped = offlineOrders.map((o) => ({
+    const offlineMapped =  (offlineOrders ?? []).map((o) => ({
       id: o.offlineId,
       tableId: o.tableId,
       orders: [{ ...o, offline: true }],

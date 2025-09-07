@@ -1,156 +1,159 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { useMediaQuery } from "@react-hook/media-query";
 import MobileLayout from "./MobileLayout";
 import DesktopLayout from "./DesktopLayout";
-import { useCartStore } from "@/lib/store/cart";
-import { CloudCheck, CloudOff } from "lucide-react";
+import { useOfflineCartStore } from "@/lib/store/offlineCart";
+import { CloudCheck, CloudOff, RefreshCw } from "lucide-react";
 import { MdOutlineCloudSync } from "react-icons/md";
+import toast from "react-hot-toast";
+
+// Format time since last sync
+function formatTimeSince(date) {
+  const seconds = Math.floor((new Date() - date) / 1000);
+
+  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+  return `${Math.floor(seconds / 86400)}d ago`;
+}
 
 export default function ResponsiveLayout({ children }) {
   const [mounted, setMounted] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [lastSyncTime, setLastSyncTime] = useState(null);
+  const [isManualSyncCooldown, setIsManualSyncCooldown] = useState(false);
+  const [clickFeedback, setClickFeedback] = useState(false);
   const isDesktopOrTablet = useMediaQuery("(min-width: 768px)");
 
-  const syncOrders = useCartStore((state) => state.syncOrders);
-  const ordersQueue = useCartStore((state) => state.ordersQueue);
-  const clearQueue = useCartStore((state) => state.clearQueue);
+  // Use the offline cart store for state and actions
+  const ordersQueue = useOfflineCartStore((state) => state.ordersQueue);
+  const initialize = useOfflineCartStore((state) => state.initialize);
+  const getSyncStats = useOfflineCartStore((state) => state.getSyncStats);
+  const syncAllPendingOrders = useOfflineCartStore((state) => state.syncAllPendingOrders);
+  const isSyncing = useOfflineCartStore((state) => state.isSyncing);
+  const lastSyncTime = useOfflineCartStore((state) => state.lastSyncTime);
 
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== "undefined" ? navigator.onLine : true
   );
 
-  // Debounced sync function
-  const debouncedSync = useCallback(
-    debounce(async () => {
-      if (!isOnline) return;
-      
-      setIsSyncing(true);
-      try {
-        await syncOrders();
-        setLastSyncTime(new Date());
-      } catch (error) {
-        console.error("Sync failed:", error);
-      } finally {
-        setIsSyncing(false);
-      }
-    }, 1000), // Wait 1 second after last call
-    [isOnline, syncOrders]
-  );
+  const syncIntervalRef = useRef();
 
-  // Enhanced sync function with retry logic
-  const syncWithRetry = useCallback(
-    async (retries = 3) => {
-      if (!isOnline) return;
-
-      for (let attempt = 1; attempt <= retries; attempt++) {
-        try {
-          setIsSyncing(true);
-          await syncOrders();
-          setLastSyncTime(new Date());
-          setIsSyncing(false);
-          return; // Success, exit the function
-        } catch (error) {
-          console.error(`Sync attempt ${attempt} failed:`, error);
-          if (attempt === retries) {
-            setIsSyncing(false);
-            throw error; // All retries failed
-          }
-          // Wait before retrying (exponential backoff)
-          await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
-        }
-      }
-    },
-    [isOnline, syncOrders]
-  );
+  // Use a callback to prevent recreating the handler on every render
+  const handleSyncAttempt = useCallback(() => {
+    if (ordersQueue.length > 0 && !isSyncing && isOnline) {
+      syncAllPendingOrders().catch(error => {
+        console.error("Auto-sync failed:", error);
+      });
+    }
+  }, [ordersQueue.length, isSyncing, isOnline, syncAllPendingOrders]);
 
   useEffect(() => {
     setMounted(true);
+    initialize();
 
     const handleOnline = () => {
       setIsOnline(true);
-      console.log("Back online, syncing orders...");
-      syncWithRetry();
+      console.log("🌐 Back online, syncing orders...");
+      setTimeout(() => handleSyncAttempt(), 2000);
     };
 
     const handleOffline = () => {
       setIsOnline(false);
-      setIsSyncing(false);
     };
+    
+    // Clear any existing intervals to prevent duplication
+    if (syncIntervalRef.current) {
+        clearInterval(syncIntervalRef.current);
+    }
 
-    // Periodic sync when online (every 30 seconds)
-    let syncInterval;
     if (isOnline) {
-      syncInterval = setInterval(() => {
-        if (ordersQueue.length > 0) {
-          debouncedSync();
-        }
-      }, 30000);
+      // Start a new interval only if online
+      syncIntervalRef.current = setInterval(() => handleSyncAttempt(), 30000);
     }
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
 
-    // Initial sync if online
-    if (navigator.onLine && ordersQueue.length > 0) {
-      syncWithRetry();
-    }
+    // Initial sync
+    const initialSyncTimeout = setTimeout(() => {
+        handleSyncAttempt();
+    }, 1000);
 
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
-      clearInterval(syncInterval);
-      debouncedSync.cancel(); // Clean up debounce
+      clearInterval(syncIntervalRef.current);
+      clearTimeout(initialSyncTimeout);
     };
-  }, [isOnline, ordersQueue.length, debouncedSync, syncWithRetry]);
+  }, [isOnline, ordersQueue.length, isSyncing, initialize, handleSyncAttempt]);
 
-  // Manual sync function
   const handleManualSync = async () => {
-    if (!isOnline) return;
-    await syncWithRetry();
+    if (!isOnline || isManualSyncCooldown) {
+      if (!isOnline) toast.error("You must be online to sync.");
+      return;
+    }
+
+    setClickFeedback(true);
+    setIsManualSyncCooldown(true);
+    
+    await syncAllPendingOrders();
+    
+    setTimeout(() => {
+      setIsManualSyncCooldown(false);
+      setClickFeedback(false);
+    }, 5000);
   };
 
   if (!mounted) return null;
 
+  const syncStats = getSyncStats();
+
   const StatusIndicator = () => (
-    <div className="fixed top-2 right-2 flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium z-50
-      transition-colors bg-card border shadow-sm cursor-pointer hover:bg-accent"
+    <div
+      className={`fixed top-2 right-2 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium z-50
+        transition-all bg-card/95 backdrop-blur-sm border shadow-sm cursor-pointer hover:bg-accent
+        hover:shadow-md active:scale-95 ${clickFeedback ? 'animate-pulse' : ''}`}
       onClick={handleManualSync}
       title={isOnline ? "Click to sync manually" : "Offline - cannot sync"}
     >
       {isSyncing ? (
         <>
           <MdOutlineCloudSync className="w-4 h-4 text-blue-500 animate-spin" />
-          <span className="text-blue-600">Syncing...</span>
+          <span className="text-blue-600 font-medium">Syncing...</span>
         </>
       ) : isOnline ? (
         <>
           <CloudCheck className="w-4 h-4 text-green-500" />
-          <span className="text-green-600">Online</span>
-          {ordersQueue.length > 0 && (
-            <span className="ml-1 text-yellow-600">
-              ({ordersQueue.length} pending)
-            </span>
-          )}
+          <span className="text-green-600 font-medium">Online</span>
         </>
       ) : (
         <>
           <CloudOff className="w-4 h-4 text-red-500" />
-          <span className="text-red-600">Offline</span>
-          {ordersQueue.length > 0 && (
-            <span className="ml-1 text-yellow-600">
-              ({ordersQueue.length} queued)
-            </span>
-          )}
+          <span className="text-red-600 font-medium">Offline</span>
         </>
       )}
       
+      {syncStats.pending > 0 && (
+        <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium text-[11px] border border-amber-200">
+          {syncStats.pending} pending
+        </span>
+      )}
+
+      {syncStats.failed > 0 && (
+        <span className="px-1.5 py-0.5 rounded-full bg-red-100 text-red-800 font-medium text-[11px] border border-red-200">
+          {syncStats.failed} failed
+        </span>
+      )}
+
       {lastSyncTime && (
-        <span className="text-muted-foreground text-xs ml-1">
+        <span className="text-muted-foreground text-[11px] ml-1 hidden sm:block">
           {formatTimeSince(lastSyncTime)}
         </span>
+      )}
+
+      {isOnline && !isSyncing && syncStats.pending > 0 && (
+        <RefreshCw className="w-3 h-3 text-muted-foreground" />
       )}
     </div>
   );
@@ -165,25 +168,4 @@ export default function ResponsiveLayout({ children }) {
       )}
     </>
   );
-}
-
-// Debounce utility function
-function debounce(func, wait) {
-  let timeout;
-  const debounced = function (...args) {
-    clearTimeout(timeout);
-    timeout = setTimeout(() => func.apply(this, args), wait);
-  };
-  
-  debounced.cancel = () => clearTimeout(timeout);
-  return debounced;
-}
-
-// Format time since last sync
-function formatTimeSince(date) {
-  const seconds = Math.floor((new Date() - date) / 1000);
-  
-  if (seconds < 60) return `${seconds}s ago`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  return `${Math.floor(seconds / 3600)}h ago`;
 }

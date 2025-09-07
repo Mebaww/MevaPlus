@@ -21,6 +21,7 @@ export async function POST(req) {
       tableId,
       tenantId,
       guests,
+      createdAt,
       items,
       userId,
     } = body;
@@ -107,6 +108,7 @@ export async function POST(req) {
           data: {
             type,
             status,
+            ...(createdAt && { createdAt: new Date(createdAt) }),
             guests,
             total,
             ...(tableId && { table: { connect: { id: tableId } } }),

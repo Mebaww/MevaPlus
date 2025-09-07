@@ -19,7 +19,7 @@ import ModifierOptionRadio from "../shared/Cart/modifiersRadio";
 import { useSocket } from "@/hooks/use-socket";
 import { Button } from "../ui/button";
 
-// Import the custom hooks
+
 import useCartCalculations from "@/hooks/cart/useCartCalculation";
 import useOrderPlacement from "@/hooks/cart/useOrderPlacement";
 
@@ -31,7 +31,7 @@ export default function MobileCart() {
     cart,
     addToCart,
     removeFromCart,
-    DeleteFromCartCompletely,
+    deleteFromCartCompletely,
     updateNote,
     selectModifierOption,
     updateAddOnQuantity,
@@ -204,7 +204,7 @@ export default function MobileCart() {
                       </Button>
                       <Button
                         variant={"destructive"}
-                        onClick={() => DeleteFromCartCompletely(item.name)}
+                        onClick={() => deleteFromCartCompletely(item.name)}
                         className="ml-2"
                         aria-label={`Remove all ${item.name}`}
                       >
