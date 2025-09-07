@@ -1,227 +1,221 @@
-"use client";
+  "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import { useSession } from "next-auth/react";
-import { useSocket } from "@/hooks/use-socket";
-import axios from "axios";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "../../components/ui/tabs";
-import { ModeToggle } from "../../components/mode-toggle";
-import { useCartStore } from "@/lib/store/cart";
-import CashierCard from "@/components/cashier/CashierCard";
-import ResponsiveLayout from "@/components/layouts/ResponsiveLayouts";
-import toast from "react-hot-toast";
-import CashierSkeleton from "@/components/cashier/cashierSkeleton";
-import { Button } from "@/components/ui/button";
-import Link from "next/link";
-import { HandPlatter, Settings, Settings2 } from "lucide-react";
+  import { useEffect, useState, useCallback } from "react";
+  import { useSession } from "next-auth/react";
+  import { useSocket } from "@/hooks/use-socket";
+  import axios from "axios";
+  import {
+    Tabs,
+    TabsContent,
+    TabsList,
+    TabsTrigger,
+  } from "../../components/ui/tabs";
+  import { ModeToggle } from "../../components/mode-toggle";
+  import { useCartStore } from "@/lib/store/cart";
+  import CashierCard from "@/components/cashier/CashierCard";
+  import ResponsiveLayout from "@/components/layouts/ResponsiveLayouts";
+  import toast from "react-hot-toast";
+  import CashierSkeleton from "@/components/cashier/cashierSkeleton";
+  import { Button } from "@/components/ui/button";
+  import Link from "next/link";
+  import { HandPlatter, Settings, Settings2 } from "lucide-react";
 
-export default function CashierClient() {
-  const { data: session, status } = useSession();
-  const tenantId = session?.user?.tenantId;
-  const { socket, isConnected } = useSocket(tenantId);
+  export default function CashierClient() {
+    const { data: session, status } = useSession();
+    const tenantId = session?.user?.tenantId;
+    const { socket, isConnected } = useSocket(tenantId);
+    const [pendingOrders, setPendingOrders ] = useState([]);
+    const [loading, setLoading] = useState(true);
 
-  const [loading, setLoading] = useState(true);
-  const [pendingOrders, setPendingOrders] = useState([]);
-  const offlineOrders = useCartStore((s) => s.ordersQueue);
-
-  const fetchAllOrders = useCallback(async () => {
-    if (status !== "authenticated" || !tenantId) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    try {
-      const response = await axios.get("/api/cashier/");
-      const serverOrders = response.data || [];
-      setPendingOrders([...serverOrders, ...offlineOrders]);
-    } catch (err) {
-      console.error(
-        "Failed to fetch pending orders from API. Displaying offline orders.",
-        err
-      );
-      setPendingOrders(offlineOrders);
-    } finally {
-      setLoading(false);
-    }
-  }, [status, tenantId, offlineOrders]);
-
-  const handleNewOrder = useCallback((newOrder) => {
-    console.log("New order received:", newOrder);
-    setPendingOrders((prev) => [...prev, newOrder.order]);
-  }, []);
-
-  const handleOrderUpdate = useCallback((updatedOrder) => {
-    console.log("Order update received:", updatedOrder);
-    setPendingOrders((prev) => {
-      // Check if the order is cancelled or completed
-      console.log("status :", updatedOrder.order.status);
-      if (
-        updatedOrder.order.status === "cancelled" ||
-        updatedOrder.order.status === "completed"
-      ) {
-        return prev.filter((order) => order.id !== updatedOrder.order.id);
-      } else {
-        // If not, just update the existing order in the list
-        return prev.map((order) =>
-          order.id === updatedOrder.order.id ? updatedOrder.order : order
+    const fetchAllOrders = useCallback(async () => {
+      if (status !== "authenticated" || !tenantId) {
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      try {
+        const response = await axios.get("/api/cashier/");
+        setPendingOrders(response.data);
+      } catch (err) {
+        console.error(
+          "Failed to fetch pending orders from API. Displaying offline orders.",
+          err
         );
+      } finally {
+        setLoading(false);
       }
-    });
-  }, []);
+    }, [status, tenantId]);
 
-  const handleOrderRemove = useCallback((orderId) => {
-    setPendingOrders((prev) => prev.filter((order) => order.id !== orderId));
-  }, []);
+    const handleNewOrder = useCallback((newOrder) => {
+      console.log("New order received:", newOrder);
+      setPendingOrders((prev) => [...prev, newOrder.order]);
+    }, []);
 
-  const handleApprove = useCallback(
-    async (orderId) => {
-      if (!isConnected) {
-        toast.error("You are offline. Cannot approve orders.");
-        return;
-      }
-      try {
-        const res = await axios.patch(`/api/order/approve/cashier/${orderId}`);
-        if (res.status === 200) {
-          const updatedOrder = res.data;
-          if (socket && isConnected) {
-            socket.emit("order-approved", {
-              order: updatedOrder,
-              room: tenantId,
-            });
-            toast.success("Sent order to kitchen");
+    const handleOrderUpdate = useCallback((updatedOrder) => {
+      console.log("Order update received:", updatedOrder);
+      setPendingOrders((prev) => {
+        // Check if the order is cancelled or completed
+        console.log("status :", updatedOrder.order.status);
+        if (
+          updatedOrder.order.status === "cancelled" ||
+          updatedOrder.order.status === "completed"
+        ) {
+          return prev.filter((order) => order.id !== updatedOrder.order.id);
+        } else {
+          // If not, just update the existing order in the list
+          return prev.map((order) =>
+            order.id === updatedOrder.order.id ? updatedOrder.order : order
+          );
+        }
+      });
+    }, []);
+
+    const handleOrderRemove = useCallback((orderId) => {
+      setPendingOrders((prev) => prev.filter((order) => order.id !== orderId));
+    }, []);
+
+    const handleApprove = useCallback(
+      async (orderId) => {
+        if (!isConnected) {
+          toast.error("You are offline. Cannot approve orders.");
+          return;
+        }
+        try {
+          const res = await axios.patch(`/api/order/approve/cashier/${orderId}`);
+          if (res.status === 200) {
+            const updatedOrder = res.data;
+            if (socket && isConnected) {
+              socket.emit("order-approved", {
+                order: updatedOrder,
+                room: tenantId,
+              });
+              toast.success("Sent order to kitchen");
+            }
+            // Local removal for a faster UI
+            handleOrderRemove(orderId);
           }
-          // Local removal for a faster UI
-          handleOrderRemove(orderId);
+        } catch (err) {
+          console.error("Error approving order:", err);
+          toast.error("Failed to approve order");
         }
-      } catch (err) {
-        console.error("Error approving order:", err);
-        toast.error("Failed to approve order");
-      }
-    },
-    [socket, isConnected, tenantId, handleOrderRemove]
-  );
+      },
+      [socket, isConnected, tenantId, handleOrderRemove]
+    );
 
-  const handleCancel = useCallback(
-    async (orderId) => {
-      if (!isConnected) {
-        toast.error("You are offline. Cannot cancel orders.");
-        return;
-      }
-      try {
-        const res = await axios.post("/api/order/cancel", { orderId });
-        if (res.status === 200) {
-          toast.success("Order cancelled successfully");
-          // Local removal for a faster UI
-          handleOrderRemove(orderId);
+    const handleCancel = useCallback(
+      async (orderId) => {
+        if (!isConnected) {
+          toast.error("You are offline. Cannot cancel orders.");
+          return;
         }
-      } catch (err) {
-        console.error("Failed to cancel order:", err);
-        toast.error("Failed to cancel order");
-      }
-    },
-    [isConnected, handleOrderRemove]
-  );
+        try {
+          const res = await axios.post("/api/order/cancel", { orderId });
+          if (res.status === 200) {
+            toast.success("Order cancelled successfully");
+            // Local removal for a faster UI
+            handleOrderRemove(orderId);
+          }
+        } catch (err) {
+          console.error("Failed to cancel order:", err);
+          toast.error("Failed to cancel order");
+        }
+      },
+      [isConnected, handleOrderRemove]
+    );
 
-  useEffect(() => {
-    if (status === "authenticated" && tenantId) {
-      fetchAllOrders();
-      const handleOnline = () => fetchAllOrders();
-      window.addEventListener("online", handleOnline);
-      return () => window.removeEventListener("online", handleOnline);
+    useEffect(() => {
+      if (status === "authenticated" && tenantId) {
+        fetchAllOrders();
+        const handleOnline = () => fetchAllOrders();
+        window.addEventListener("online", handleOnline);
+        return () => window.removeEventListener("online", handleOnline);
+      }
+    }, [status, tenantId, fetchAllOrders]);
+
+    // Updated useEffect to only use handleOrderUpdate for all status changes from the socket.
+    useEffect(() => {
+      if (!socket || !isConnected) return;
+      socket.on("order-placed", handleNewOrder);
+      socket.on("order-approved", handleOrderUpdate);
+      socket.on("order-status-update", handleOrderUpdate);
+      return () => {
+        socket.off("order-placed", handleNewOrder);
+        socket.off("order-approved", handleOrderUpdate);
+        socket.off("order-status-update", handleOrderUpdate);
+      };
+    }, [isConnected, socket, handleNewOrder, handleOrderUpdate]);
+
+    if (loading || status === "loading") {
+      return <CashierSkeleton />;
     }
-  }, [status, tenantId, fetchAllOrders]);
 
-  // Updated useEffect to only use handleOrderUpdate for all status changes from the socket.
-  useEffect(() => {
-    if (!socket || !isConnected) return;
-    socket.on("order-placed", handleNewOrder);
-    socket.on("order-approved", handleOrderUpdate);
-    socket.on("order-status-update", handleOrderUpdate);
-    return () => {
-      socket.off("order-placed", handleNewOrder);
-      socket.off("order-approved", handleOrderUpdate);
-      socket.off("order-status-update", handleOrderUpdate);
-    };
-  }, [isConnected, socket, handleNewOrder, handleOrderUpdate]);
-
-  if (loading || status === "loading") {
-    return <CashierSkeleton />;
-  }
-
-  return (
-    <div className="p-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-        {/* Title + Status */}
-        <div className="flex items-center gap-3">
-          <h1 className="text-3xl font-bold text-popover-foreground">
-            Cashier Panel
-          </h1>
-          <span
-            className={`flex items-center gap-1 text-sm font-medium ${
-              isConnected ? "text-green-600" : "text-red-600"
-            }`}
-            title={isConnected ? "Online" : "Offline"}
-          >
+    return (
+      <div className="p-6">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+          {/* Title + Status */}
+          <div className="flex items-center gap-3">
+            <h1 className="text-3xl font-bold text-popover-foreground">
+              Cashier Panel
+            </h1>
             <span
-              className={`w-2.5 h-2.5 rounded-full ${
-                isConnected ? "bg-green-500" : "bg-red-500"
+              className={`flex items-center gap-1 text-sm font-medium ${
+                isConnected ? "text-green-600" : "text-red-600"
               }`}
-            />
-            {isConnected ? "Online" : "Offline"}
-          </span>
+              title={isConnected ? "Online" : "Offline"}
+            >
+              <span
+                className={`w-2.5 h-2.5 rounded-full ${
+                  isConnected ? "bg-green-500" : "bg-red-500"
+                }`}
+              />
+              {isConnected ? "Online" : "Offline"}
+            </span>
+          </div>
+          {/* Actions */}
+          <div className="flex items-center gap-3 flex-wrap">
+            <ModeToggle />
+            <Link href="/waiter">
+              <Button variant="outline" className="flex items-center gap-2">
+                <HandPlatter className="h-4 w-4" />
+                Waiter Panel
+              </Button>
+            </Link>
+            <Link href={"/cashier/settings"}>
+              <Button variant="outline" className="flex items-center gap-2">
+                <Settings className="h-4 w-4" />
+                Settings
+              </Button>
+            </Link>
+          </div>
         </div>
-        {/* Actions */}
-        <div className="flex items-center gap-3 flex-wrap">
-          <ModeToggle />
-          <Link href="/waiter">
-            <Button variant="outline" className="flex items-center gap-2">
-              <HandPlatter className="h-4 w-4" />
-              Waiter Panel
-            </Button>
-          </Link>
-          <Link href={"/cashier/settings"}>
-           <Button variant="outline" className="flex items-center gap-2">
-              <Settings className="h-4 w-4" />
-              Settings
-            </Button>
-          </Link>
-           
-        </div>
+        <Tabs defaultValue="pending" className="w-full">
+          <TabsList className="mb-6">
+            <TabsTrigger value="pending">Pending Orders</TabsTrigger>
+            <TabsTrigger value="Management">Management</TabsTrigger>
+            <TabsTrigger value="Inventory">Inventory</TabsTrigger>
+          </TabsList>
+          <TabsContent value="pending">
+            {pendingOrders.length === 0 ? (
+              <p className="text-muted-foreground">No pending orders.</p>
+            ) : (
+              <CashierCard
+                pendingOrders={pendingOrders}
+                onApprove={handleApprove}
+                onCancel={handleCancel}
+              />
+            )}
+          </TabsContent>
+          <TabsContent value="Management">
+            <p className="text-muted-foreground">
+              Management features will be available soon.
+            </p>
+          </TabsContent>
+          <TabsContent value="Inventory">
+            <p className="text-muted-foreground">
+              Inventory features will be available soon.
+            </p>
+          </TabsContent>
+        </Tabs>
       </div>
-      <Tabs defaultValue="pending" className="w-full">
-        <TabsList className="mb-6">
-          <TabsTrigger value="pending">Pending Orders</TabsTrigger>
-          <TabsTrigger value="Management">Management</TabsTrigger>
-          <TabsTrigger value="Inventory">Inventory</TabsTrigger>
-          
-        </TabsList>
-        <TabsContent value="pending">
-          {pendingOrders.length === 0 ? (
-            <p className="text-muted-foreground">No pending orders.</p>
-          ) : (
-            <CashierCard
-              pendingOrders={pendingOrders}
-              onApprove={handleApprove}
-              onCancel={handleCancel}
-            />
-          )}
-        </TabsContent>
-        <TabsContent value="Management">
-          <p className="text-muted-foreground">
-            Management features will be available soon.
-          </p>
-        </TabsContent>
-        <TabsContent value="Inventory">
-          <p className="text-muted-foreground">
-            Inventory features will be available soon.
-          </p>
-        </TabsContent>
-      </Tabs>
-    </div>
-  );
-}
+    );
+  }

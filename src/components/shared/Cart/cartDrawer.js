@@ -14,6 +14,7 @@ import toast from "react-hot-toast";
 
 import useCartCalculations from "@/hooks/cart/useCartCalculation";
 import useOrderPlacement from "@/hooks/cart/useOrderPlacement";
+import { useOfflineCartStore } from "@/lib/store/offlineCart";
 
 const CartDrawer = () => {
   const cart = useCartStore((state) => state.cart);
@@ -49,6 +50,7 @@ const CartDrawer = () => {
   useEffect(() => {
     if (socket) {
       useCartStore.getState().setSocket(socket, tenantId);
+      useOfflineCartStore.getState().setSocket(socket, tenantId);
     }
   }, [socket, tenantId]);
 
@@ -62,7 +64,10 @@ const CartDrawer = () => {
   const validateRequiredModifiers = () => {
     for (const item of items) {
       for (const group of item.modifierGroups || []) {
-        if (group.required && (!group.selectedOptions || group.selectedOptions.length === 0)) {
+        if (
+          group.required &&
+          (!group.selectedOptions || group.selectedOptions.length === 0)
+        ) {
           toast.error(`Please select a required modifier for "${item.name}".`);
           return false;
         }
@@ -86,9 +91,7 @@ const CartDrawer = () => {
 
   return (
     <>
-      <aside
-        className="md:w-[220px] md:h-[calc(100vh-1rem)] lg:h-screen lg:w-[280px] max-h-[90vhs] bg-card border-l fixed top-0 right-0 z-50 flex flex-col rounded-l-3xl overflow-hidden transition-all duration-300"
-      >
+      <aside className="md:w-[220px] md:h-[calc(100vh-1rem)] lg:h-screen lg:w-[280px] max-h-[90vhs] bg-card border-l fixed top-0 right-0 z-50 flex flex-col rounded-l-3xl overflow-hidden transition-all duration-300">
         <div className="px-5 py-4 border-b bg-card flex justify-between items-center">
           <h2 className="text-lg font-semibold text-card-foreground">
             Current Order
@@ -113,7 +116,7 @@ const CartDrawer = () => {
               0
             );
             const totalPrice = basePrice + addOnsTotal + modifiersTotal;
-            
+
             const isExpanded = expandedItems[item.name];
 
             return (
@@ -227,9 +230,7 @@ const CartDrawer = () => {
                       >
                         <ChevronDown
                           size={14}
-                          className={
-                            isExpanded ? "rotate-180" : ""
-                          }
+                          className={isExpanded ? "rotate-180" : ""}
                         />
                         Options
                       </button>
@@ -257,10 +258,10 @@ const CartDrawer = () => {
             {loading
               ? "Placing Order..."
               : isDelivery
-              ? "Place Order"
-              : selectedTable
-              ? `Submit Order for Table: ${selectedTable.name}`
-              : "Assign Table"}
+                ? "Place Order"
+                : selectedTable
+                  ? `Submit Order for Table: ${selectedTable.name}`
+                  : "Assign Table"}
           </button>
         </div>
       </aside>

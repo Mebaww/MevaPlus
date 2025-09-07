@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useMediaQuery } from "@react-hook/media-query";
+import { useSession } from "next-auth/react";
+import { useSocket } from "@/hooks/use-socket"; // Import useSocket
 import MobileLayout from "./MobileLayout";
 import DesktopLayout from "./DesktopLayout";
 import { useOfflineCartStore } from "@/lib/store/offlineCart";
@@ -25,6 +27,11 @@ export default function ResponsiveLayout({ children }) {
   const [clickFeedback, setClickFeedback] = useState(false);
   const isDesktopOrTablet = useMediaQuery("(min-width: 768px)");
 
+  // Get session, tenantId, socket, and connection status
+  const { data: session } = useSession();
+  const tenantId = session?.user?.tenantId;
+  const { socket, isConnected } = useSocket(tenantId);
+
   // Use the offline cart store for state and actions
   const ordersQueue = useOfflineCartStore((state) => state.ordersQueue);
   const initialize = useOfflineCartStore((state) => state.initialize);
@@ -32,7 +39,7 @@ export default function ResponsiveLayout({ children }) {
   const syncAllPendingOrders = useOfflineCartStore((state) => state.syncAllPendingOrders);
   const isSyncing = useOfflineCartStore((state) => state.isSyncing);
   const lastSyncTime = useOfflineCartStore((state) => state.lastSyncTime);
-
+  
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== "undefined" ? navigator.onLine : true
   );
@@ -48,6 +55,7 @@ export default function ResponsiveLayout({ children }) {
     }
   }, [ordersQueue.length, isSyncing, isOnline, syncAllPendingOrders]);
 
+  // Initial and network-change related effects
   useEffect(() => {
     setMounted(true);
     initialize();
@@ -87,6 +95,13 @@ export default function ResponsiveLayout({ children }) {
       clearTimeout(initialSyncTimeout);
     };
   }, [isOnline, ordersQueue.length, isSyncing, initialize, handleSyncAttempt]);
+
+  // ⭐ THIS IS THE NEW EFFECT TO PASS THE SOCKET TO THE STORE ⭐
+  useEffect(() => {
+    if (socket && tenantId) {
+      useOfflineCartStore.getState().setSocket(socket, tenantId);
+    }
+  }, [socket, tenantId]);
 
   const handleManualSync = async () => {
     if (!isOnline || isManualSyncCooldown) {

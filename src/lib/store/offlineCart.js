@@ -185,7 +185,7 @@ export const useOfflineCartStore = create(
           }
 
           const response = await axios.post(endpoint, payload);
-          const realOrder = response.data;
+          const realOrder = response.data.order; // ✅ Updated to get the order object
 
           await offlineOrdersCache.removeOrder(offlineOrder.offlineId);
           set((state) => ({
@@ -194,11 +194,23 @@ export const useOfflineCartStore = create(
             ),
           }));
 
+          // ✅ The key change is here
           if (get().socket && get().isConnected) {
-            get().socket.emit(eventType, {
-              order: realOrder,
-              room: get().tenantId,
-            });
+            // Check if the action type is 'create' before emitting 'order-placed'
+            if (offlineOrder.actionType === 'create') {
+              get().socket.emit('order-placed', {
+                order: realOrder,
+                room: get().tenantId,
+              });
+              console.log("✅ Emitted order-placed event for synced order:", realOrder.id);
+            } else {
+              // For status updates, use the appropriate event type
+              get().socket.emit(eventType, {
+                order: realOrder,
+                room: get().tenantId,
+              });
+              console.log(`✅ Emitted ${eventType} event for synced order:`, realOrder.id);
+            }
           }
 
         } catch (error) {
