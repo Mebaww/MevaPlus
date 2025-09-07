@@ -11,6 +11,7 @@ import Image from "next/image"
 import axios from "axios"
 import { useRouter } from "next/navigation"
 import { ImagePickerModal } from "./ImagePicker"
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 export default function AddFoodForm({ onClose, categories }) {
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -55,17 +56,17 @@ export default function AddFoodForm({ onClose, categories }) {
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
-      className="space-y-4 max-h-[70vh] pr-2"
+      className="space-y-4  pr-2"
     >
       {/* Name + Price */}
       <div className="flex flex-col sm:flex-row gap-4">
-        <div className="flex-1">
-          <label className="block text-sm font-medium">Food Name</label>
+        <div className="flex-1 mt-1">
+          <label className="block text-sm font-medium my-1">Food Name</label>
           <Input {...register("name")} placeholder="e.g. Spaghetti" />
           {errors.name && <p className="text-sm text-red-500">{errors.name.message}</p>}
         </div>
-        <div className="w-full sm:w-40">
-          <label className="block text-sm font-medium">Price (Birr)</label>
+        <div className="w-full sm:w-40 ">
+          <label className="block text-sm font-medium my-1">Price (Birr)</label>
           <Input type="number" step="0.01" {...register("price")} />
           {errors.price && <p className="text-sm text-red-500">{errors.price.message}</p>}
         </div>
@@ -85,17 +86,27 @@ export default function AddFoodForm({ onClose, categories }) {
       {/* Category + Checkboxes */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-4">
         <div className="sm:flex-1">
-          <label className="block text-sm font-medium">Category</label>
-          <select
+          <label className="block text-sm font-medium my-1">Category</label>
+          <Select
             {...register("categoryId")}
             className="w-full p-2 border rounded-md mt-1"
             defaultValue=""
           >
-            <option value="" disabled>Select category</option>
-            {categories.map((cat) => (
-              <option key={cat.id} value={cat.id}>{cat.name}</option>
+           <SelectTrigger>
+            <SelectValue placeholder="Select Category" />
+           </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectLabel>
+                Categories
+              </SelectLabel>
+                {categories.map((cat) => (
+              <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
             ))}
-          </select>
+            </SelectGroup>
+          </SelectContent>
+          
+          </Select>
           {errors.categoryId && (
             <p className="text-sm text-red-500">{errors.categoryId.message}</p>
           )}
@@ -156,8 +167,8 @@ export default function AddFoodForm({ onClose, categories }) {
       />
 
       {/* Submit */}
-      <div className="flex justify-center ">
-        <Button variant={'secondary'} type="submit" className={'text-white'}>Add Food</Button>
+      <div className="flex">
+        <Button variant={'secondary'} type="submit" className={' w-full'}>Add Food</Button>
       </div>
     </form>
   )

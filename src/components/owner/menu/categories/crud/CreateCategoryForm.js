@@ -40,7 +40,7 @@ export default function CreateCategoryForm({ onClose }) {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
       <div>
-        <label className="block text-sm font-medium">Category Name</label>
+        <label className="block text-sm font-medium my-2">Category Name</label>
         <Input
           autoFocus
           placeholder="e.g. Appetizers"
@@ -51,8 +51,8 @@ export default function CreateCategoryForm({ onClose }) {
         )}
       </div>
 
-      <div className="flex justify-end">
-        <Button variant={'secondary'} type="submit">Create</Button>
+      <div className="flex">
+        <Button variant={'secondary'} type="submit" className={'w-full my-1'}>Create</Button>
       </div>
     </form>
   );
