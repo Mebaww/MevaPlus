@@ -287,7 +287,6 @@ export default function POSDashboard() {
   if (loading || status === "loading") {
     return <LoadingSkeleton />;
   }
-
   return (
     <ResponsiveLayout>
       <TopBar />
