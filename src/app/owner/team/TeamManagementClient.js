@@ -1,23 +1,59 @@
-"use client";
+"use client"
 
-import React, { useState } from "react";
+import React, { useState } from "react"
+import axios from "axios"
+import { toast } from "react-hot-toast"
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@/components/ui/accordion";
-import InviteMembersForm from "@/components/owner/invites/InviteMembersForm";
-import InvitationCard from "@/components/owner/invites/InvitaionCard";
-import EmployeesCard from "@/components/owner/invites/EmployeesCard";
+} from "@/components/ui/accordion"
+import InviteMembersForm from "@/components/owner/invites/InviteMembersForm"
+import InvitationCard from "@/components/owner/invites/InvitaionCard"
+import EmployeesCard from "@/components/owner/invites/EmployeesCard"
+import { useRouter } from "next/navigation"
+
 
 export default function TeamManagementClient({ invitations, employees }) {
-  const [expanded, setExpanded] = useState("");
+  const router = useRouter()
+  const [expanded, setExpanded] = useState("")
+
+  const handleEditEmployee = async (id, formData) => {
+    try {
+      await axios.patch(`/api/admin/team/edit/${id}`, formData)
+      toast.success("Employee updated")
+         router.refresh()
+    } catch (err) {
+      console.error(err)
+      toast.error("Failed to edit employee")
+    }
+  }
+
+  const handleRemoveEmployee = async (id) => {
+    try {
+      await axios.delete(`/api/admin/team/edit/${id}`)
+      toast.success("Employee removed")
+      router.refresh()
+    } catch (err) {
+      console.error(err)
+      toast.error("Failed to remove employee")
+         router.refresh()
+    }
+  }
+const   handleInvitationCancel = async(id) =>{
+    try{
+      await axios.delete(`/api/admin/invite/delete/${id}`)
+      toast.success("Invitation removed")
+      router.refresh()
+    }catch(error){
+      toast.error("Failed to delete invitation")
+    }
+  }
 
   return (
     <>
       <InviteMembersForm />
-
       <Accordion
         type="single"
         collapsible
@@ -32,12 +68,11 @@ export default function TeamManagementClient({ invitations, employees }) {
           <AccordionContent>
             <div className="space-y-4">
               {invitations.map((invite) => (
-                <InvitationCard key={invite.id} invite={invite} />
+                <InvitationCard key={invite.id} invite={invite} onCancel={handleInvitationCancel}/>
               ))}
             </div>
           </AccordionContent>
         </AccordionItem>
-
         <AccordionItem value="employees">
           <AccordionTrigger className="text-xl font-semibold text-popover-foreground">
             Team Members
@@ -45,12 +80,17 @@ export default function TeamManagementClient({ invitations, employees }) {
           <AccordionContent>
             <div className="space-y-4">
               {employees.map((employee) => (
-                <EmployeesCard key={employee.id} member={employee} />
+                <EmployeesCard
+                  key={employee.id}
+                  member={employee}
+                  handleEditEmployee={handleEditEmployee}
+                  handleRemoveEmployee={handleRemoveEmployee}
+                />
               ))}
             </div>
           </AccordionContent>
         </AccordionItem>
       </Accordion>
     </>
-  );
+  )
 }

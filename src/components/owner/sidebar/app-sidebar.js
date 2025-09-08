@@ -102,7 +102,6 @@ export function AppSidebar() {
 
   const { data: session } = useSession();
   const user = session?.user;
-  console.log("User session data:", user);
   return (
     <Sidebar className="w-[10rem]">
       <SidebarHeader className="mx-4 flex items-center justify-between text-xl font-bold">

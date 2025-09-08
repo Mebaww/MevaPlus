@@ -10,19 +10,18 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 
-export default function InvitationCard({ invite, onResend, onCancel }) {
+export default function InvitationCard({ invite, onCancel }) {
   const statusStyles = {
     accepted: 'bg-green-100 text-green-800',
     pending: 'bg-yellow-100 text-yellow-800',
   }
 
-  const expiresInDays = (date) => {
-    const now = new Date()
-    const expiry = new Date(date)
-    const diff = Math.ceil((expiry - now) / (1000 * 60 * 60 * 24))
-    return diff > 0 ? `${diff} day${diff > 1 ? 's' : ''}` : 'Expired'
-  }
-
+const expiresInDays = (date) => {
+  const now = new Date();
+  const expiry = new Date(date);
+  const diff = Math.ceil((expiry - now) / (1000 * 60 * 60 * 24));
+  return diff > 0 ? `${diff} day${diff > 1 ? "s" : ""}` : "Expired";
+};
   // Determine status key for styles
   const statusKey = invite.accepted ? 'accepted' : 'pending'
 
@@ -40,11 +39,14 @@ export default function InvitationCard({ invite, onResend, onCancel }) {
           {statusKey.charAt(0).toUpperCase() + statusKey.slice(1)}
         </span>
 
-        {invite.expiresAt && (
-          <Badge variant="outline" className="text-xs flex items-center gap-1">
-            <ClockIcon className="w-3 h-3" /> Expires in {expiresInDays(invite.expiresAt)}
-          </Badge>
-        )}
+       {invite.expiresAt && (
+  <Badge variant="outline" className="text-xs flex items-center gap-1">
+    <ClockIcon className="w-3 h-3" />{" "}
+    {expiresInDays(invite.expiresAt) === "Expired"
+      ? "Expired"
+      : `Expires in ${expiresInDays(invite.expiresAt)}`}
+  </Badge>
+)}
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -53,7 +55,7 @@ export default function InvitationCard({ invite, onResend, onCancel }) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => onResend?.(invite.id)}>Resend</DropdownMenuItem>
+           
             <DropdownMenuItem onClick={() => onCancel?.(invite.id)} className="text-red-500">
               Cancel
             </DropdownMenuItem>
