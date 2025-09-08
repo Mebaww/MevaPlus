@@ -84,12 +84,13 @@
           const res = await axios.patch(`/api/order/approve/cashier/${orderId}`);
           if (res.status === 200) {
             const updatedOrder = res.data;
-            if (socket && isConnected) {
+            if(socket && isConnected) {
               socket.emit("order-approved", {
                 order: updatedOrder,
                 room: tenantId,
               });
-              toast.success("Sent order to kitchen");
+            
+              toast.success("Sent order to kitchen", {duration: 2000});
             }
             // Local removal for a faster UI
             handleOrderRemove(orderId);
@@ -110,10 +111,18 @@
         }
         try {
           const res = await axios.post("/api/order/cancel", { orderId });
+          
           if (res.status === 200) {
-            toast.success("Order cancelled successfully");
-            // Local removal for a faster UI
+             const updatedOrder = res.data;
+            toast.success("Order cancelled successfully", {duration: 2000});
+          
+             if (socket && isConnected) {
+              socket.emit("order-status-update", {
+                order: updatedOrder,
+                room: tenantId,
+              });}
             handleOrderRemove(orderId);
+            
           }
         } catch (err) {
           console.error("Failed to cancel order:", err);

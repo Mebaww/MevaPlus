@@ -84,7 +84,7 @@ const useOrderPlacement = (tenantId, user, selectedTable, isDelivery, socket, is
     // Send the offlineId with the online request for idempotency
     const { data } = await axios.post("/api/order/create", { ...orderPayload, offlineId });
     if (data.success) {
-     toast.success("Order placed successfully!");
+     toast.success("Order placed successfully!", {duration: 2000});
      if (isConnected) {
       socket.emit("order-placed", { order: data.order, room: tenantId });
      }
@@ -96,7 +96,7 @@ const useOrderPlacement = (tenantId, user, selectedTable, isDelivery, socket, is
    } else {
     if (user.role === "cashier" || user.role === "owner" || user.role === "manager") {
           await addOfflineOrder({ ...orderPayload, offlineId }, user?.role);
-     toast.success("You are offline. Order queued and will sync later.");
+     toast.success("You are offline. Order queued and will sync later.", {duration: 2000});
      clearCart();
      router.push("/waiter");
     } else {

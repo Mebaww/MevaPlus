@@ -232,11 +232,12 @@ export default function OngoingOrders({ orders, onServe }) {
            
             {selectedOrder?.status === "ready" && (
               <Button
+              variant={'secondary'}
                 onClick={() => {
                   onServe(selectedOrder.id);
                   setDialogOpen(false);
                 }}
-                className={"text-white"}
+                className={"w-full"}
                 disabled={selectedOrder?.pendingSync}
               >
                 Serve

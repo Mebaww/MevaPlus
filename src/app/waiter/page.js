@@ -210,7 +210,13 @@ export default function POSDashboard() {
     try {
       await axios.patch(`/api/order/serve/${orderId}`);
       toast.success(`Order #${orderId} served!`);
-      
+      if(socket && isConnected){
+        socket.emit("order-served", {
+          order: {...orderToServe, status: 'on_dine'},
+          room: tenantId
+        })
+        console.log("Socket emitted", orderToServe)
+      }
       // Update cache
       updateCacheWithOrder({ ...orderToServe, status: 'on_dine' });
     } catch (error) {
