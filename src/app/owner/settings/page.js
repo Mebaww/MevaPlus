@@ -33,10 +33,10 @@ export default function TenantSettingsPage() {
   useEffect(() => {
     const fetchSettings = async () => {
       try {
-        const response = await axios.get("/api/admin/tenantSettings");
+        const response = await axios.get("/api/admin/restaurantSettings");
         setSettings(response.data);
       } catch (err) {
-        console.error("Failed to fetch tenant settings:", err);
+        console.error("Failed to fetch settings:", err);
         setError("Failed to load settings. Please try again later.");
       } finally {
         setLoading(false);
@@ -52,10 +52,10 @@ export default function TenantSettingsPage() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      await axios.patch("/api/admin/tenantSettings", changedFields);
+      await axios.patch("/api/admin/restaurantSettings", changedFields);
       toast.success("Settings updated successfully!");
     } catch (err) {
-      console.error("Failed to update tenant settings:", err);
+      console.error("Failed to update restaurant settings:", err);
       setError("Failed to save settings. Please try again.");
     } finally {
       setSaving(false);

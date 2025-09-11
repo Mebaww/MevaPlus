@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import Sidebar from "../shared/sidebar";
-import TopBar from "../shared/topbar";
+
 import CartDrawer from "../shared/Cart/cartDrawer";
 import { useCartStore } from "@/lib/store/cart";
 import SmartBoard from "../waiter/Smart Board/SmartBoard";

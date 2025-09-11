@@ -27,19 +27,19 @@ const CartDrawer = () => {
   const selectedTable = useCartStore((state) => state.selectedTable);
   const { data: session } = useSession();
   const user = session?.user;
-  const tenantId = session?.user?.tenantId;
+  const restaurantId = session?.user?.restaurantId;
   const items = Object.values(cart);
   const pathname = usePathname();
   const isDelivery = pathname === "/waiter/delivery";
 
   const router = useRouter();
-  const { socket, isConnected } = useSocket(tenantId);
+  const { socket, isConnected } = useSocket(restaurantId);
   const [noteModalItem, setNoteModalItem] = useState(null);
   const [expandedItems, setExpandedItems] = useState({});
 
   const { total } = useCartCalculations(items);
   const { placeOrder, loading } = useOrderPlacement(
-    tenantId,
+    restaurantId,
     user,
     selectedTable,
     isDelivery,
@@ -49,10 +49,10 @@ const CartDrawer = () => {
 
   useEffect(() => {
     if (socket) {
-      useCartStore.getState().setSocket(socket, tenantId);
-      useOfflineCartStore.getState().setSocket(socket, tenantId);
+      useCartStore.getState().setSocket(socket, restaurantId);
+      useOfflineCartStore.getState().setSocket(socket, restaurantId);
     }
-  }, [socket, tenantId]);
+  }, [socket, restaurantId]);
 
   const toggleExpand = (itemName) => {
     setExpandedItems((prev) => ({

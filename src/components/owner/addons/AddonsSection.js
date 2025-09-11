@@ -7,14 +7,16 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { PlusIcon } from "lucide-react";
 import { AddonCard } from "./card/AddOnCard";
 import { AddonDialog } from "./Dialog/AddonDialog";
+import { useRouter } from "next/navigation";
 
 export function AddonSection({ addons, dishes }) {
   const [search, setSearch] = useState("");
+  const router = useRouter()
 
   const groupedAddons = useMemo(() => {
     const groups = {};
     for (const addon of addons) {
-      const dishName = addon.dish?.name || "for all dishes";
+      const dishName = addon.dish?.name || "For All Dishes";
       if (!groups[dishName]) groups[dishName] = [];
       groups[dishName].push(addon);
     }
@@ -75,7 +77,7 @@ export function AddonSection({ addons, dishes }) {
               <AccordionContent>
                 <div className="grid gap-4 grid-cols-1 sm:grid-cols-3 xl:grid-cols-3">
                   {group.map((addon) => (
-                    <AddonCard key={addon.id} addon={addon} dishName={dishName} dishes={dishes} />
+                    <AddonCard key={addon.id} addon={addon} dishName={dishName} dishes={dishes} onDelete={()=> router.refresh()} onUpdate={()=>router.refresh()} />
                   ))}
                 </div>
               </AccordionContent>

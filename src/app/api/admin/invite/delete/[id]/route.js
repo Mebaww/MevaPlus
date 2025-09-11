@@ -31,7 +31,7 @@ export async function DELETE(req, { params }) {
     }
 
     // Ensure invite belongs to the same tenant
-    if (invite.tenantId !== session.user.tenantId) {
+    if (invite.restaurantId !== session.user.restaurantId) {
       return NextResponse.json({ error: "Unauthorized to delete this invite" }, { status: 403 });
     }
 

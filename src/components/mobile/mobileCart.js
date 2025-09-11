@@ -44,14 +44,14 @@ export default function MobileCart() {
 
   const { data: session } = useSession();
   const user = session?.user;
-  const tenantId = session?.user.tenantId;
-  const { socket, isConnected } = useSocket(tenantId);
+  const restaurantId = session?.user.restaurantId;
+  const { socket, isConnected } = useSocket(restaurantId);
   const cartItems = Object.values(cart);
 
 
   const { total } = useCartCalculations(cartItems);
   const { placeOrder, loading } = useOrderPlacement(
-    tenantId,
+    restaurantId,
     user,
     selectedTable,
     isDelivery,
@@ -61,9 +61,9 @@ export default function MobileCart() {
 
   useEffect(() => {
     if (socket) {
-      useCartStore.getState().setSocket(socket, tenantId);
+      useCartStore.getState().setSocket(socket, restaurantId);
     }
-  }, [socket, tenantId]);
+  }, [socket, restaurantId]);
 
   const toggleExpand = (itemName) => {
     setExpandedItems((prev) => ({

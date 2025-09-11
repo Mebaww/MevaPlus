@@ -10,260 +10,275 @@ import { ModeToggle } from "@/components/mode-toggle";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import toast from "react-hot-toast";
 
 const RegisterForm = () => {
+  const [currentStep, setCurrentStep] = useState(1);
   const [serverError, setServerError] = useState("");
-  const [isSubmitting, setSubmitting] = useState(false);
-const router = useRouter()
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const router = useRouter();
+
   const {
     register,
     handleSubmit,
     formState: { errors },
+    watch,
+    trigger,
   } = useForm({
     resolver: zodResolver(registrationSchema),
-    mode: "onSubmit",
+    mode: "onChange",
     defaultValues: {
       name: "",
       email: "",
       password: "",
       confirmPassword: "",
-      phone: "",
-      tenant_name: "",
-      phone1: "",
-      phone2: "",
+      personalPhone: "",
+      restaurantName: "",
+      primaryPhone: "",
+      secondaryPhone: "",
     },
   });
 
-  const onSubmit = async (data) => {
-    setServerError("");
-    setSubmitting(true);
+  const watchedValues = watch();
 
-    try {
-      const { confirmPassword, ...dataToSend } = data;
+  const steps = [
+    {
+      title: "Create Your Account",
+      description: "Start with your basic information",
+      fields: ["name", "email", "password", "confirmPassword"]
+    },
+    {
+      title: "Restaurant Details",
+      description: "Tell us about your business",
+      fields: ["personalPhone", "restaurantName", "primaryPhone", "secondaryPhone"]
+    }
+  ];
 
-      const res = await axios.post("/api/register", dataToSend);
-
-      if (res.data?.message) {
-        // Registration success, auto login
-        const signInResult = await signIn("credentials", {
-          email: data.email,
-          password: data.password,
-          redirect: false,
-        });
-
-        if (signInResult?.error) {
-          setServerError(
-            "Login failed after registration. Please try logging in manually."
-          );
-        } else {
-          router.push("/")
-        }
-      }
-    } catch (error) {
-      if (error.response) {
-        const { data } = error.response;
-        if (data?.message === "Validation failed" && data.errors) {
+  const handleNext = async () => {
+    const currentFields = steps[currentStep - 1].fields;
+    const isValid = await trigger(currentFields);
     
-          Object.values(data.errors).forEach((fieldErrors) => {
-            console.error(fieldErrors);
-          });
-          setServerError("Please check the highlighted fields.");
-        } else if (data?.message) {
-          setServerError(data.message);
-        } else {
-          setServerError("Something went wrong during registration.");
-        }
-      } else if (error.request) {
-        setServerError("No response from server. Please check your network.");
-      } else {
-        setServerError(error.message || "Registration failed.");
-      }
-    } finally {
-      setSubmitting(false);
+    if (isValid) {
+      setCurrentStep(prev => prev + 1);
+      setServerError("");
     }
   };
 
+  const handleBack = () => {
+    setCurrentStep(prev => prev - 1);
+    setServerError("");
+  };
+
+  const handleRegistration = async (formData) => {
+    setServerError("");
+    setIsSubmitting(true);
+
+    try {
+      const { confirmPassword, ...registrationData } = formData;
+      const response = await axios.post("/api/register", registrationData);
+      toast.success("Registration Complete")
+      if (response.data?.message) {
+        await handleAutoLogin(formData.email, formData.password);
+      }
+    } catch (error) {
+      handleRegistrationError(error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleAutoLogin = async (email, password) => {
+    const signInResult = await signIn("credentials", {
+      email,
+      password,
+      redirect: false,
+    });
+
+    if (signInResult?.error) {
+      setServerError("Registration successful! Please log in manually.");
+    } else {
+      router.push("/");
+    }
+  };
+
+  const handleRegistrationError = (error) => {
+    if (error.response?.data?.message) {
+      setServerError(error.response.data.message);
+    } else {
+      setServerError("Registration failed. Please try again.");
+    }
+  };
+
+  const formFields = {
+    name: {
+      label: "Full Name",
+      type: "text",
+      placeholder: "Your full name",
+    },
+    email: {
+      label: "Email Address",
+      type: "email",
+      placeholder: "john@example.com",
+    },
+    password: {
+      label: "Password",
+      type: "password",
+      placeholder: "••••••••",
+    },
+    confirmPassword: {
+      label: "Confirm Password",
+      type: "password",
+      placeholder: "••••••••",
+    },
+    personalPhone: {
+      label: "Personal Phone",
+      type: "tel",
+      placeholder: "+251912345678",
+    },
+    restaurantName: {
+      label: "Restaurant Name",
+      type: "text",
+      placeholder: "Your restaurant name",
+    },
+    primaryPhone: {
+      label: "Primary Phone",
+      type: "tel",
+      placeholder: "0912345678",
+    },
+    secondaryPhone: {
+      label: "Secondary Phone (Optional)",
+      type: "tel",
+      placeholder: "0912345679",
+    }
+  };
+
+  const progressPercentage = (currentStep / steps.length) * 100;
+
   return (
-    <div className=" bg-background flex items-center justify-center px-4">
-      <div className="bg-card rounded-2xl shadow-sm py-4 px-6 space-y-4 my-5 w-full max-w-md">
-        <ModeToggle />
-        <div className="text-center">
-          <h2 className="text-2xl font-bold text-popover-foreground">
-            Create Your Account
-          </h2>
-          <p className="text-muted-foreground">Please fill in the details below</p>
-          {serverError && (
-            <p className="text-red-500 mt-2 text-sm">{serverError}</p>
-          )}
+    <div className="bg-background flex items-center justify-center px-4 min-h-screen">
+      <div className="bg-card rounded-2xl shadow-sm my-6 py-6 px-8 space-y-6  w-full max-w-md">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-sm font-medium">
+              {currentStep}
+            </div>
+            <span className="text-sm text-muted-foreground">
+              Step {currentStep} of {steps.length}
+            </span>
+          </div>
+          <ModeToggle />
         </div>
 
-        <form
-          className="grid grid-cols-1 md:grid-cols-2 gap-6 overflow-y-auto"
-          onSubmit={handleSubmit(onSubmit)}
-        >
-          {/* Full Name */}
-          <div className="flex flex-col">
-            <label className="text-sm font-medium text-muted-foreground mb-1">
-              Full Name
-            </label>
-            <Input
-              {...register("name")}
-              className={`px-4 py-1.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
-                errors.name ? "border-red-500" : "border"
-              }`}
-              placeholder="John Doe"
-            />
-            {errors.name && (
-              <p className="text-red-500 text-sm mt-1">{errors.name.message}</p>
-            )}
+        {/* Progress Bar */}
+        <div className="w-full bg-muted rounded-full h-2">
+          <div 
+            className="bg-secondary h-2 rounded-full transition-all duration-300"
+            style={{ width: `${progressPercentage}%` }}
+          />
+        </div>
+
+        {/* Step Content */}
+        <div className="space-y-2">
+          <h2 className="text-2xl font-bold text-popover-foreground">
+            {steps[currentStep - 1].title}
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            {steps[currentStep - 1].description}
+          </p>
+        </div>
+
+        {/* Server Error */}
+        {serverError && (
+          <div className="bg-destructive/15 text-destructive text-sm p-3 rounded-lg">
+            {serverError}
+          </div>
+        )}
+
+        {/* Form */}
+        <form onSubmit={handleSubmit(handleRegistration)} className="space-y-2">
+          <div className="grid grid-cols-1 gap-4">
+            {steps[currentStep - 1].fields.map((fieldName) => (
+              <div key={fieldName} className="flex flex-col">
+                <label className="text-sm font-medium text-muted-foreground mb-2">
+                  {formFields[fieldName].label}
+                </label>
+                <Input
+                  {...register(fieldName)}
+                  type={formFields[fieldName].type}
+                  className={`px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary transition-colors ${
+                    errors[fieldName] ? "border-destructive" : "border-input"
+                  }`}
+                  placeholder={formFields[fieldName].placeholder}
+                  disabled={isSubmitting}
+                />
+                {errors[fieldName] && (
+                  <p className="text-destructive text-xs mt-1">
+                    {errors[fieldName].message}
+                  </p>
+                )}
+              </div>
+            ))}
           </div>
 
-          {/* Email */}
-          <div className="flex flex-col">
-            <label className="text-sm font-medium text-muted-foreground mb-1">
-              Email Address
-            </label>
-            <Input
-              {...register("email")}
-              type="email"
-              className={`px-4 py-1.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
-                errors.email ? "border-red-500" : "border"
-              }`}
-              placeholder="john@example.com"
-            />
-            {errors.email && (
-              <p className="text-red-500 text-sm mt-1">{errors.email.message}</p>
+          {/* Navigation Buttons */}
+          <div className="flex gap-3 pt-4">
+            {currentStep > 1 && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleBack}
+                disabled={isSubmitting}
+                className="flex-1 gap-2"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                Back
+              </Button>
+            )}
+            
+            {currentStep < steps.length ? (
+              <Button
+                type="button"
+                onClick={handleNext}
+                disabled={isSubmitting}
+                className="flex-1 gap-2"
+              >
+                Next
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            ) : (
+              <Button
+              
+                type="submit"
+                disabled={isSubmitting}
+                className="flex-1"
+              >
+                {isSubmitting ? (
+                  <span className="flex items-center gap-2">
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current"></div>
+                    Creating Account...
+                  </span>
+                ) : (
+                  "Create Account"
+                )}
+              </Button>
             )}
           </div>
-
-          {/* Password */}
-          <div className="flex flex-col">
-            <label className="text-sm font-medium text-muted-foreground mb-1">
-              Password
-            </label>
-            <Input
-              {...register("password")}
-              type="password"
-              className={`px-4 py-1 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
-                errors.password ? "border-red-500" : "border"
-              }`}
-              placeholder="••••••••"
-            />
-            {errors.password && (
-              <p className="text-red-500 text-sm mt-1">{errors.password.message}</p>
-            )}
-          </div>
-
-          {/* Confirm Password */}
-          <div className="flex flex-col">
-            <label className="text-sm font-medium text-muted-foreground mb-1">
-              Confirm Password
-            </label>
-            <Input
-              {...register("confirmPassword")}
-              type="password"
-              className={`px-4 py-1 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
-                errors.confirmPassword ? "border-red-500" : "border"
-              }`}
-              placeholder="••••••••"
-            />
-            {errors.confirmPassword && (
-              <p className="text-red-500 text-sm mt-1">
-                {errors.confirmPassword.message}
-              </p>
-            )}
-          </div>
-
-          {/* Phone */}
-          <div className="flex flex-col">
-            <label className="text-sm font-medium text-muted-foreground mb-1">
-              Phone Number
-            </label>
-            <Input
-              {...register("phone")}
-              type="tel"
-              className={`px-4 py-1 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
-                errors.phone ? "border-red-500" : "border"
-              }`}
-              placeholder="+251912345678"
-            />
-            {errors.phone && (
-              <p className="text-red-500 text-sm mt-1">{errors.phone.message}</p>
-            )}
-          </div>
-
-          {/* tenant Name */}
-          <div className="flex flex-col">
-            <label className="text-sm font-medium text-muted-foreground mb-1">
-              tenant Name
-            </label>
-            <Input
-              {...register("tenant_name")}
-              className={`px-4 py-1 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
-                errors.tenant_name ? "border-red-500" : "border"
-              }`}
-              placeholder="MevaPlus Ltd."
-            />
-            {errors.tenant_name && (
-              <p className="text-red-500 text-sm mt-1">
-                {errors.tenant_name.message}
-              </p>
-            )}
-          </div>
-
-          {/* Phone 1 */}
-          <div className="flex flex-col">
-            <label className="text-sm font-medium text-muted-foreground mb-1">
-              tenant Phone 1
-            </label>
-            <Input
-              {...register("phone1")}
-              type="tel"
-              className={`px-4 py-1 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
-                errors.phone1 ? "border-red-500" : "border"
-              }`}
-              placeholder="09xxxxxxx"
-            />
-            {errors.phone1 && (
-              <p className="text-red-500 text-sm mt-1">{errors.phone1.message}</p>
-            )}
-          </div>
-
-          {/* Phone 2 */}
-          <div className="flex flex-col">
-            <label className="text-sm font-medium text-muted-foreground mb-1">
-              tenant Phone 2
-            </label>
-            <Input
-              {...register("phone2")}
-              type="tel"
-              className={`px-4 py-1 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
-                errors.phone2 ? "border-red-500" : "border"
-              }`}
-              placeholder="09xxxxxxx"
-            />
-            {errors.phone2 && (
-              <p className="text-red-500 text-sm mt-1">{errors.phone2.message}</p>
-            )}
-          </div>
-
-          {/* Submit Button */}
-          <Button
-            variant="secondary"
-            type="submit"
-            className="w-full col-span-1 md:col-span-2 font-semibold py-3 rounded-lg transition mt-4"
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? "Loading ..." : "Register"}
-          </Button>
         </form>
 
-        <p className="text-sm text-center text-muted-foreground mt-2 cursor-pointer">
-          Already have an account?{" "}
-          <a href="/login" className="text-secondary font-medium">
-            Login
-          </a>
-        </p>
+        {/* Login Link */}
+        <div className="text-center pt-4 border-t border-border">
+          <p className="text-sm text-muted-foreground">
+            Already have an account?{" "}
+            <a
+              href="/login"
+              className="text-secondary font-medium hover:underline transition-colors"
+            >
+              Sign In
+            </a>
+          </p>
+        </div>
       </div>
     </div>
   );

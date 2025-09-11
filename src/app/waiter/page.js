@@ -45,8 +45,8 @@ export default function POSDashboard() {
   });
   const [showNotificationPrompt, setShowNotificationPrompt] = useState(false);
 
-  const tenantId = session?.user?.tenantId;
-  const { socket, isConnected } = useSocket(tenantId);
+  const restaurantId = session?.user?.restaurantId;
+  const { socket, isConnected } = useSocket(restaurantId);
 
   useCacheUpdater()
 
@@ -213,7 +213,7 @@ export default function POSDashboard() {
       if(socket && isConnected){
         socket.emit("order-served", {
           order: {...orderToServe, status: 'on_dine'},
-          room: tenantId
+          room: restaurantId
         })
         console.log("Socket emitted", orderToServe)
       }
@@ -249,7 +249,7 @@ export default function POSDashboard() {
 
   // Effects
   useEffect(() => {
-    if (status === "authenticated" && tenantId) {
+    if (status === "authenticated" && restaurantId) {
       fetchData();
       
       const handleOnline = () => {
@@ -260,7 +260,7 @@ export default function POSDashboard() {
       window.addEventListener("online", handleOnline);
       return () => window.removeEventListener("online", handleOnline);
     }
-  }, [status, tenantId, fetchData]);
+  }, [status, restaurantId, fetchData]);
 
   useEffect(() => {
     if (socket && isConnected) {

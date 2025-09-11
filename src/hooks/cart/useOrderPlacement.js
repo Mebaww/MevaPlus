@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useOfflineCartStore } from '@/lib/store/offlineCart';
 import { v4 as uuidv4 } from 'uuid';
 
-const useOrderPlacement = (tenantId, user, selectedTable, isDelivery, socket, isConnected) => {
+const useOrderPlacement = (restaurantId, user, selectedTable, isDelivery, socket, isConnected) => {
  const [loading, setIsLoading] = useState(false);
  const clearCart = useCartStore((state) => state.clearCart);
  const router = useRouter();
@@ -72,7 +72,7 @@ const useOrderPlacement = (tenantId, user, selectedTable, isDelivery, socket, is
   const orderPayload = {
    type: isDelivery ? "delivery" : "dine_in",
    tableId: isDelivery ? null : selectedTable?.id,
-   tenantId,
+   restaurantId,
    guests: 1,
    userId: user.id,
    total,
@@ -86,7 +86,7 @@ const useOrderPlacement = (tenantId, user, selectedTable, isDelivery, socket, is
     if (data.success) {
      toast.success("Order placed successfully!", {duration: 2000});
      if (isConnected) {
-      socket.emit("order-placed", { order: data.order, room: tenantId });
+      socket.emit("order-placed", { order: data.order, room: restaurantId });
      }
      clearCart();
      router.push("/waiter");

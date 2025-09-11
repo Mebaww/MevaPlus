@@ -7,9 +7,11 @@ import { Input } from "@/components/ui/input";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { AddModifierGroupDialog } from "./Dialog/AddModifierDialog";
 import { ModifierGroupCard } from "./card/ModifierGroupCard";
+import { useRouter } from "next/navigation";
 
 export function ModifierSection({ modifierGroups, dishes }) {
   const [search, setSearch] = useState("");
+  const router = useRouter()
 
   const groupedModifiers = useMemo(() => {
     const groups = {};
@@ -76,7 +78,7 @@ export function ModifierSection({ modifierGroups, dishes }) {
               <AccordionContent>
                 <div className="grid gap-4 grid-cols-2 sm:grid-cols-2 xl:grid-cols-3">
                   {group.map((group) => (
-                    <ModifierGroupCard key={group.id} group={group} dishes={dishes} />
+                    <ModifierGroupCard key={group.id} group={group} dishes={dishes} onUpdated={()=>router.refresh}  onDeleted={()=>router.refresh()}/>
                   ))}
                 </div>
               </AccordionContent>

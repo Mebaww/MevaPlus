@@ -14,16 +14,16 @@ import Link from "next/link";
 
 export default function KitchenClientPage() {
   const { data: session, status } = useSession();
-  const tenantId = session?.user.tenantId;
+  const restaurantId = session?.user.restaurantId;
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const { socket, isConnected } = useSocket(tenantId);
+  const { socket, isConnected } = useSocket(restaurantId);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Fetch orders
   const fetchOrders = useCallback(async () => {
-    if (status !== "authenticated" || !tenantId) return;
+    if (status !== "authenticated" || !restaurantId) return;
 
     setLoading(true);
     try {
@@ -35,7 +35,7 @@ export default function KitchenClientPage() {
     } finally {
       setLoading(false);
     }
-  }, [status, tenantId]);
+  }, [status, restaurantId]);
 
   // Update order state
   const handleOrderUpdate = useCallback((payload) => {
@@ -64,10 +64,10 @@ export default function KitchenClientPage() {
 
   // Initial fetch
   useEffect(() => {
-    if (status === "authenticated" && tenantId) {
+    if (status === "authenticated" && restaurantId) {
       fetchOrders();
     }
-  }, [status, tenantId, fetchOrders]);
+  }, [status, restaurantId, fetchOrders]);
 
   // Socket listeners
   useEffect(() => {

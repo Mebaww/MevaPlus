@@ -13,7 +13,7 @@ export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
   const [order, setOrder] = useState(initialOrder);
   const [loading, setLoading] = useState(false);
   const { data: session } = useSession();
-  const tenantId = session?.user.tenantId;
+  const restaurantId = session?.user.restaurantId;
 
   // Sync initial order prop with local state when it changes from outside
   useState(() => {
@@ -56,7 +56,7 @@ export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
         // The socket event will now correctly update all other clients, including the main KitchenClientPage.
         socket.emit("order-status-update", {
           order: updatedOrder,
-          room: tenantId,
+          room: restaurantId,
         });
         console.log("Order Status updated: ", updatedOrder);
       } else {

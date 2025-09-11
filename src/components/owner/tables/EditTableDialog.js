@@ -15,14 +15,15 @@ export function EditTableDialog({ table, onUpdate }) {
   const handleUpdate = async () => {
     setLoading(true);
     try {
-      await axios.put(`/api/admin/menu/tables/${table.id}`, {
+      await axios.put(`/api/admin/setup/tables/${table.id}`, {
         name,
         seats: Number(seats),
         shape,
       });
       toast.success("Table updated!");
       setOpen(false);
-      onUpdate?.(router.refresh());
+      onUpdate();
+      router.refresh()
     } catch (err) {
       toast.error(err?.response?.data?.error || "Update failed");
     } finally {

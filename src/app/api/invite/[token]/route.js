@@ -13,7 +13,7 @@ export async function GET(request, { params }) {
 
   const invite = await prisma.invite.findUnique({
     where: { id: Number(token) },
-    include: { tenant: true },
+    include: { restaurant: true },
   });
 
   const isExpired = !invite || invite.accepted || new Date() > invite.expiresAt;
@@ -29,8 +29,8 @@ export async function GET(request, { params }) {
     JSON.stringify({
       email: invite.email,
       role: invite.role,
-      restaurantName: invite.tenant?.tenant_name,
-      restaurantLogo: invite.tenant?.logo,
+      restaurantName: invite.restaurant?.name,
+      restaurantLogo: invite.restaurant?.logo,
     }),
     { status: 200, headers: { "Content-Type": "application/json" } }
   );

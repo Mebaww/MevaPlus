@@ -22,8 +22,14 @@ import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import toast from "react-hot-toast";
 import axios from "axios";
+import { useRouter } from "next/navigation";
 
-export function AddModifierGroupDialog({ children, dishes = [], existingGroup = null }) {
+export function AddModifierGroupDialog({
+  children,
+  dishes = [],
+  existingGroup = null,
+}) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -35,7 +41,7 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
   });
 
   const { data: session } = useSession();
-  const tenantId = session?.user?.tenantId;
+  const restaurantId = session?.user?.restaurantId;
 
   useEffect(() => {
     if (open && existingGroup) {
@@ -72,18 +78,46 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
   };
 
   const addOption = () => {
-    setFormData({ ...formData, options: [...formData.options, { name: "", price: "" }] });
+    setFormData({
+      ...formData,
+      options: [...formData.options, { name: "", price: "" }],
+    });
   };
 
   const handleSubmit = async () => {
-    const url = existingGroup ? `/api/admin/menu/modifiers/${existingGroup.id}` : `/api/admin/menu/modifiers/[id]`;
+    if (!formData.name.trim()) {
+      toast.error("Group name is required.");
+      return;
+    }
+
+    // 2. Validate at least one option name
+    const hasValidOptions = formData.options.some((opt) => opt.name.trim());
+    if (!hasValidOptions) {
+      toast.error("Please add at least one option with a name.");
+      return;
+    }
+
+    // 3. Validate min/max select values
+    const min = Number(formData.minSelect);
+    const max = Number(formData.maxSelect);
+    if (min > max) {
+      toast.error("Min select cannot be greater than max select.");
+      return;
+    }
+
+    const url = existingGroup
+      ? `/api/admin/setup/modifiers/${existingGroup.id}`
+      : `/api/admin/setup/modifiers/[id]`;
     const method = existingGroup ? axios.patch : axios.post;
 
     try {
       const payload = {
         id: existingGroup?.id,
         name: formData.name.trim(),
-        dishId: formData.selectedDishId === "global" ? null : parseInt(formData.selectedDishId),
+        dishId:
+          formData.selectedDishId === "global"
+            ? null
+            : parseInt(formData.selectedDishId),
         required: formData.required,
         minSelect: Number(formData.minSelect),
         maxSelect: Number(formData.maxSelect),
@@ -97,8 +131,11 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
       };
 
       await method(url, payload);
-      toast.success(existingGroup ? "Modifier group updated" : "Modifier group created");
+      toast.success(
+        existingGroup ? "Modifier group updated" : "Modifier group created"
+      );
       setOpen(false);
+      router.refresh();
     } catch (err) {
       console.error(err);
       toast.error("Failed to save modifier group");
@@ -110,11 +147,11 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="bg-card">
         <DialogHeader>
-          <DialogTitle className="text-primary">
+          <DialogTitle className="text-popover-foreground">
             {existingGroup ? "Edit Modifier Group" : "Add Modifier Group"}
           </DialogTitle>
         </DialogHeader>
-        <div className="space-y-3">
+        <div className="space-y-5">
           <Input
             className="bg-card"
             placeholder="Group Name"
@@ -124,7 +161,9 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
 
           <Select
             value={formData.selectedDishId}
-            onValueChange={(value) => setFormData({ ...formData, selectedDishId: value })}
+            onValueChange={(value) =>
+              setFormData({ ...formData, selectedDishId: value })
+            }
           >
             <SelectTrigger className="bg-card">
               <SelectValue placeholder="Attach to dish (optional)" />
@@ -143,7 +182,9 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
             <Checkbox
               className="bg-card"
               checked={formData.required}
-              onCheckedChange={(checked) => setFormData({ ...formData, required: checked })}
+              onCheckedChange={(checked) =>
+                setFormData({ ...formData, required: checked })
+              }
             />
             <span className="text-sm">Required</span>
           </div>
@@ -155,7 +196,9 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
               placeholder="Min Select"
               min={0}
               value={formData.minSelect}
-              onChange={(e) => setFormData({ ...formData, minSelect: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, minSelect: e.target.value })
+              }
             />
             <Input
               type="number"
@@ -163,7 +206,9 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
               placeholder="Max Select"
               min={1}
               value={formData.maxSelect}
-              onChange={(e) => setFormData({ ...formData, maxSelect: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, maxSelect: e.target.value })
+              }
             />
           </div>
 

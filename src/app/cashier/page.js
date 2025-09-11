@@ -22,13 +22,13 @@
 
   export default function CashierClient() {
     const { data: session, status } = useSession();
-    const tenantId = session?.user?.tenantId;
-    const { socket, isConnected } = useSocket(tenantId);
+    const restaurantId = session?.user?.restaurantId;
+    const { socket, isConnected } = useSocket(restaurantId);
     const [pendingOrders, setPendingOrders ] = useState([]);
     const [loading, setLoading] = useState(true);
 
     const fetchAllOrders = useCallback(async () => {
-      if (status !== "authenticated" || !tenantId) {
+      if (status !== "authenticated" || !restaurantId) {
         setLoading(false);
         return;
       }
@@ -44,7 +44,7 @@
       } finally {
         setLoading(false);
       }
-    }, [status, tenantId]);
+    }, [status, restaurantId]);
 
     const handleNewOrder = useCallback((newOrder) => {
       console.log("New order received:", newOrder);
@@ -87,7 +87,7 @@
             if(socket && isConnected) {
               socket.emit("order-approved", {
                 order: updatedOrder,
-                room: tenantId,
+                room: restaurantId,
               });
             
               toast.success("Sent order to kitchen", {duration: 2000});
@@ -100,7 +100,7 @@
           toast.error("Failed to approve order");
         }
       },
-      [socket, isConnected, tenantId, handleOrderRemove]
+      [socket, isConnected, restaurantId, handleOrderRemove]
     );
 
     const handleCancel = useCallback(
@@ -119,7 +119,7 @@
              if (socket && isConnected) {
               socket.emit("order-status-update", {
                 order: updatedOrder,
-                room: tenantId,
+                room: restaurantId,
               });}
             handleOrderRemove(orderId);
             
@@ -133,13 +133,13 @@
     );
 
     useEffect(() => {
-      if (status === "authenticated" && tenantId) {
+      if (status === "authenticated" && restaurantId) {
         fetchAllOrders();
         const handleOnline = () => fetchAllOrders();
         window.addEventListener("online", handleOnline);
         return () => window.removeEventListener("online", handleOnline);
       }
-    }, [status, tenantId, fetchAllOrders]);
+    }, [status, restaurantId, fetchAllOrders]);
 
     // Updated useEffect to only use handleOrderUpdate for all status changes from the socket.
     useEffect(() => {

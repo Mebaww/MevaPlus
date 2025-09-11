@@ -24,7 +24,7 @@ function getApiUrl() {
 
 export default async function OverviewDashboard({ searchParams }) {
   const session = await getServerSession(authOptions);
-  const tenantId = session?.user?.tenantId;
+  const restaurantId = session?.user?.restaurantId;
   const timeRange = searchParams?.timeRange || "7d";
   const baseUrl = getApiUrl();
 
@@ -35,19 +35,32 @@ export default async function OverviewDashboard({ searchParams }) {
   const requestHeaders = headers();
   const fetchHeaders = new Headers(requestHeaders);
 
-  if (!tenantId) {
-    return <div>Error: Business ID not found. Please log in again.</div>;
+  if (!restaurantId) {
+    return <div>Error: Restaurant Id not found. Please log in again.</div>;
   }
 
   try {
-    const [revenueResponse, topDishesResponse, orderByTypeResponse] = await Promise.all([
-      fetch(`${baseUrl}/api/admin/analytics/revenue?timeRange=${timeRange}`, { headers: fetchHeaders }),
-      fetch(`${baseUrl}/api/admin/analytics/top-dishes?timeRange=${timeRange}`, { headers: fetchHeaders }),
-      fetch(`${baseUrl}/api/admin/analytics/orders-by-type?timeRange=${timeRange}`, { headers: fetchHeaders }),
-    ]);
+    const [revenueResponse, topDishesResponse, orderByTypeResponse] =
+      await Promise.all([
+        fetch(`${baseUrl}/api/admin/analytics/revenue?timeRange=${timeRange}`, {
+          headers: fetchHeaders,
+        }),
+        fetch(
+          `${baseUrl}/api/admin/analytics/top-dishes?timeRange=${timeRange}`,
+          { headers: fetchHeaders }
+        ),
+        fetch(
+          `${baseUrl}/api/admin/analytics/orders-by-type?timeRange=${timeRange}`,
+          { headers: fetchHeaders }
+        ),
+      ]);
 
     // Check if all responses are okay before trying to parse JSON
-    if (!revenueResponse.ok || !topDishesResponse.ok || !orderByTypeResponse.ok) {
+    if (
+      !revenueResponse.ok ||
+      !topDishesResponse.ok ||
+      !orderByTypeResponse.ok
+    ) {
       throw new Error("Failed to fetch data from one or more endpoints.");
     }
 
@@ -57,7 +70,12 @@ export default async function OverviewDashboard({ searchParams }) {
     const orderByTypeData = await orderByTypeResponse.json();
 
     // Now, destructure the properties you need from the data objects
-    const { data: chartData, growth, totalRevenue, peakOrderingHour } = revenueData;
+    const {
+      data: chartData,
+      growth,
+      totalRevenue,
+      peakOrderingHour,
+    } = revenueData;
     const topDishes = topDishesData || [];
     const orderByType = orderByTypeData || [];
 
@@ -68,16 +86,15 @@ export default async function OverviewDashboard({ searchParams }) {
     const growthText = !isGrowthAvailable
       ? "N/A"
       : !isFinite(growth)
-      ? "∞"
-      : `${growth > 0 ? "+" : ""}${growth.toFixed(1)}%`;
+        ? "∞"
+        : `${growth > 0 ? "+" : ""}${growth.toFixed(1)}%`;
     const growthColorClass = !isGrowthAvailable
       ? "text-foreground"
       : isPositive
-      ? "text-emerald-600 dark:text-emerald-600"
-      : isNegative
-      ? "text-rose-600 dark:text-rose-400"
-      : "text-muted-foreground";
-
+        ? "text-emerald-600 dark:text-emerald-600"
+        : isNegative
+          ? "text-rose-600 dark:text-rose-400"
+          : "text-muted-foreground";
     return (
       <div className="bg-background">
         <main className="flex-1 px-4 md:px-3 lg:px-5">
@@ -99,7 +116,7 @@ export default async function OverviewDashboard({ searchParams }) {
                 </CardTitle>
                 <DollarSign className="h-5 w-5 text-emerald-600" />
               </CardHeader>
-              <CardContent>
+              <CardContent className="flex flex-col items-start">
                 <div className="text-2xl font-bold text-emerald-600">
                   ETB {totalRevenue?.toLocaleString() ?? 0}
                 </div>
@@ -111,44 +128,39 @@ export default async function OverviewDashboard({ searchParams }) {
 
             <Card className="bg-card shadow-sm">
               <CardHeader className="flex items-center justify-between pb-2">
-                <CardTitle className="text-sm font-semibold ">
+                <CardTitle className="text-sm font-semibold text-card-foreground">
                   Revenue Growth
                 </CardTitle>
                 {isPositive && (
-                  <span className="inline-flex items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 h-7 w-7">
-                    <ArrowUpRight className="h-4 w-4" />
-                  </span>
+                  <ArrowUpRight className="h-5 w-5 text-emerald-600" />
                 )}
                 {isNegative && (
-                  <span className="inline-flex items-center justify-center rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 h-7 w-7">
-                    <ArrowDownRight className="h-4 w-4" />
-                  </span>
+                  <ArrowDownRight className="h-5 w-5 text-rose-600" />
                 )}
               </CardHeader>
-              <CardContent>
-                <div className="flex items-center gap-2">
-                  <div className={`text-2xl font-bold ${growthColorClass}`}>
-                    {growthText}
-                  </div>
+              <CardContent className="flex flex-col items-start">
+                <div className={`text-2xl font-bold ${growthColorClass}`}>
+                  {growthText}
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {!isGrowthAvailable
                     ? "Not enough data"
                     : timeRange === "lastMonth"
-                    ? "Compared to previous month"
-                    : "Compared to previous period"}
+                      ? "Compared to previous month"
+                      : "Compared to previous period"}
                 </p>
               </CardContent>
             </Card>
-            <Card className="bg-card border shadow-sm">
+
+            <Card className="bg-card shadow-sm">
               <CardHeader className="flex items-center justify-between pb-2">
                 <CardTitle className="text-sm font-semibold text-card-foreground">
                   Peak Ordering Hour
                 </CardTitle>
                 <Clock className="h-5 w-5 text-card-foreground" />
               </CardHeader>
-              <CardContent>
-                <div className="text-xl font-medium text-foreground">
+              <CardContent className="flex flex-col items-start">
+                <div className="text-2xl font-bold text-emerald-600">
                   {peakOrderingHour}
                 </div>
                 <p className="text-xs text-muted-foreground">
@@ -156,15 +168,16 @@ export default async function OverviewDashboard({ searchParams }) {
                 </p>
               </CardContent>
             </Card>
-            <Card className="bg-card border shadow-sm">
+
+            <Card className="bg-card shadow-sm">
               <CardHeader className="flex items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-card-foreground">
+                <CardTitle className="text-sm font-semibold text-card-foreground">
                   Most Ordered Dish
                 </CardTitle>
                 <Utensils className="h-5 w-5 text-card-foreground" />
               </CardHeader>
-              <CardContent>
-                <div className="text-xl font-medium text-accent-foreground">
+              <CardContent className="flex flex-col items-start">
+                <div className="text-2xl font-bold text-emerald-600">
                   {topDish?.label ?? "N/A"}
                 </div>
                 <p className="text-xs text-muted-foreground">

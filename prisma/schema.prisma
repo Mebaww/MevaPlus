@@ -8,7 +8,6 @@ generator client {
 }
 
 // ----- New Models and Enums for Management -----
-
 enum PaymentType {
   cash
   card
@@ -24,9 +23,9 @@ model Shift {
   closingBalance  Float?
   expectedBalance Float
   userId          Int
-  tenantId        Int
+  restaurantId    Int
   user            User            @relation(fields: [userId], references: [id])
-  tenant          Tenant        @relation(fields: [tenantId], references: [id])
+  restaurant      Restaurant      @relation(fields: [restaurantId], references: [id])
   transactions    Transaction[]
   drawerLogs      CashDrawerLog[]
 }
@@ -41,14 +40,14 @@ model CashDrawerLog {
 }
 
 model Transaction {
-  id              Int          @id @default(autoincrement())
-  amount          Float
-  paymentType     PaymentType
-  orderId         Int
-  order           Order        @relation(fields: [orderId], references: [id])
-  shiftId         Int
-  shift           Shift        @relation(fields: [shiftId], references: [id])
-  createdAt       DateTime     @default(now())
+  id          Int         @id @default(autoincrement())
+  amount      Float
+  paymentType PaymentType
+  orderId     Int
+  order       Order       @relation(fields: [orderId], references: [id])
+  shiftId     Int
+  shift       Shift       @relation(fields: [shiftId], references: [id])
+  createdAt   DateTime    @default(now())
 }
 
 // ----- End of New Models and Enums -----
@@ -83,104 +82,109 @@ enum TableStatus {
 }
 
 model User {
-  id          Int       @id @default(autoincrement())
-  name        String
-  email       String    @unique
-  password    String
-  phone       String
-  role        Role
-  tenantId    Int?
-  pinCode     String?
-  tenant      Tenant? @relation("Employees", fields: [tenantId], references: [id])
-  ownedTenant Tenant? @relation("Owner")
-  orders      Order[]
-  shifts      Shift[] // New relation
-  userSettings UserSettings? // One-to-one relationship for personal preferences
+  id              Int           @id @default(autoincrement())
+  name            String
+  email           String        @unique
+  password        String
+  personalPhone   String
+  role            Role
+  restaurantId    Int?
+  pinCode         String?
+  isDeleted       Boolean       @default(false)
+  deletedAt       DateTime?
+  restaurant      Restaurant?   @relation("Employees", fields: [restaurantId], references: [id])
+  ownedRestaurant Restaurant?   @relation("Owner")
+  orders          Order[]
+  shifts          Shift[]
+  userSettings    UserSettings?
+
+  @@unique([pinCode, restaurantId])
 }
 
-model Tenant {
-  id                  Int              @id @default(autoincrement())
-  tenant_name         String
-  phone1              String
-  phone2              String?
-  logo                String?
-  address             String?
-  ownerId             Int              @unique
-  owner               User             @relation("Owner", fields: [ownerId], references: [id])
-  users               User[]           @relation("Employees")
-  tables              Table[]
-  orders              Order[]
-  invites             Invite[]
-  dishes              Dish[]
-  categories          Category[]
-  addOns              AddOn[]
-  modifierGroups      ModifierGroup[]
-  visits              Visit[]
-  shifts              Shift[] // New relation
-  tenantSettings      TenantSettings? // One-to-one relationship for business settings
+model Restaurant {
+  id                 Int                 @id @default(autoincrement())
+  name               String
+  primaryPhone       String // Main restaurant contact number
+  secondaryPhone     String? // Optional additional restaurant phone
+  logo               String?
+  address            String?
+  ownerId            Int                 @unique
+  owner              User                @relation("Owner", fields: [ownerId], references: [id])
+  users              User[]              @relation("Employees")
+  tables             Table[]
+  orders             Order[]
+  invites            Invite[]
+  dishes             Dish[]
+  categories         Category[]
+  addOns             AddOn[]
+  modifierGroups     ModifierGroup[]
+  visits             Visit[]
+  shifts             Shift[]
+  restaurantSettings RestaurantSettings?
 }
 
-model TenantSettings {
-  id                      Int @id @default(autoincrement())
-  tenantId                Int @unique
-  tenant                  Tenant @relation(fields: [tenantId], references: [id])
-  upfrontPaymentRequired  Boolean @default(true)
-  taxRate                 Float @default(0)
-  currencyCode            String @default("ETB")
-  lowStockNotificationsEnabled Boolean @default(true)
+model RestaurantSettings {
+  id                           Int        @id @default(autoincrement())
+  restaurantId                 Int        @unique
+  restaurant                   Restaurant @relation(fields: [restaurantId], references: [id])
+  upfrontPaymentRequired       Boolean    @default(true)
+  taxRate                      Float      @default(0)
+  currencyCode                 String     @default("ETB")
+  lowStockNotificationsEnabled Boolean    @default(true)
 }
 
 model UserSettings {
-  id                Int    @id @default(autoincrement())
-  userId            Int    @unique
-  user              User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  theme             String @default("system")
-  preferredLanguage String @default("english")
+  id                   Int     @id @default(autoincrement())
+  userId               Int     @unique
+  user                 User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  theme                String  @default("system")
+  preferredLanguage    String  @default("english")
   notificationsEnabled Boolean @default(true)
 }
 
-
 model Invite {
-  id        Int      @id @default(autoincrement())
-  name      String?
-  email     String   @unique
-  role      Role
-  tenantId  Int
-  createdAt DateTime @default(now())
-  accepted  Boolean  @default(false)
-  expiresAt DateTime
-  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  id           Int        @id @default(autoincrement())
+  name         String?
+  email        String     @unique
+  role         Role
+  restaurantId Int
+  createdAt    DateTime   @default(now())
+  accepted     Boolean    @default(false)
+  expiresAt    DateTime
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
 }
 
 model Table {
-  id         Int         @id @default(autoincrement())
-  name       String
-  seats      Int
-  shape      String?
-  status     TableStatus @default(available)
-  orderId    Int?
-  tenantId   Int
-  tenant     Tenant    @relation(fields: [tenantId], references: [id])
-  orders     Order[]
-  visits     Visit[]
+  id           Int         @id @default(autoincrement())
+  name         String
+  seats        Int
+  shape        String?
+  status       TableStatus @default(available)
+  orderId      Int?
+  restaurantId Int
+  isDeleted    Boolean     @default(false)
+  deletedAt    DateTime?
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id])
+  orders       Order[]
+  visits       Visit[]
 }
 
 model Order {
-  id         Int         @id @default(autoincrement())
-  createdAt  DateTime    @default(now())
-  status     OrderStatus @default(pending)
-  type       OrderType
-  guests     Int
-  userId     Int
-  user       User        @relation(fields: [userId], references: [id])
-  tableId    Int?
-  table      Table?      @relation(fields: [tableId], references: [id])
-  tenantId   Int
-  tenant     Tenant    @relation(fields: [tenantId], references: [id])
-  total      Float
-  items      OrderItem[]
-  visitId    Int?
-  visit      Visit?      @relation(fields: [visitId], references: [id])
+  id           Int           @id @default(autoincrement())
+  createdAt    DateTime      @default(now())
+  status       OrderStatus   @default(pending)
+  type         OrderType
+  guests       Int
+  userId       Int
+  user         User          @relation(fields: [userId], references: [id])
+  tableId      Int?
+  table        Table?        @relation(fields: [tableId], references: [id])
+  restaurantId Int
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id])
+  total        Float
+  items        OrderItem[]
+  visitId      Int?
+  visit        Visit?        @relation(fields: [visitId], references: [id])
   transactions Transaction[]
 }
 
@@ -192,24 +196,28 @@ model Dish {
   price          Float
   isFasting      Boolean         @default(false)
   available      Boolean         @default(true)
+  isDeleted      Boolean         @default(false)
+  deletedAt      DateTime?
   categoryId     Int?
   category       Category?       @relation(fields: [categoryId], references: [id])
-  tenantId       Int
-  tenant         Tenant        @relation(fields: [tenantId], references: [id])
+  restaurantId   Int
+  restaurant     Restaurant      @relation(fields: [restaurantId], references: [id])
   modifierGroups ModifierGroup[] @relation("DishModifierGroups")
   orderItems     OrderItem[]
   directAddOns   AddOn[]         @relation("DishAddOns")
-  ModifierGroup ModifierGroup[]
+  ModifierGroup  ModifierGroup[]
 }
 
 model Category {
-  id         Int      @id @default(autoincrement())
-  name       String
-  tenantId   Int
-  tenant     Tenant @relation(fields: [tenantId], references: [id])
-  dishes     Dish[]
+  id           Int        @id @default(autoincrement())
+  name         String
+  restaurantId Int
+  isDeleted    Boolean    @default(false)
+  deletedAt    DateTime?
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  dishes       Dish[]
 
-  @@unique([name, tenantId])
+  @@unique([name, restaurantId])
 }
 
 model OrderItem {
@@ -218,11 +226,11 @@ model OrderItem {
   order              Order                     @relation(fields: [orderId], references: [id])
   dishId             Int
   dish               Dish                      @relation(fields: [dishId], references: [id])
-  name               String // snapshot of dish name
+  name               String
   quantity           Int
-  basePrice          Float // dish price × quantity
-  addOnsTotal        Float // total of all addons
-  totalPrice         Float // basePrice + addOnsTotal
+  basePrice          Float
+  addOnsTotal        Float
+  totalPrice         Float
   note               String?
   isVoided           Boolean                   @default(false)
   createdAt          DateTime                  @default(now())
@@ -231,15 +239,15 @@ model OrderItem {
 }
 
 model OrderItemAddOn {
-  id          Int      @id @default(autoincrement())
+  id          Int       @id @default(autoincrement())
   orderItemId Int
   orderItem   OrderItem @relation(fields: [orderItemId], references: [id])
   addOnId     Int
-  addOn       AddOn    @relation(fields: [addOnId], references: [id])
-  quantity    Int      @default(1)
+  addOn       AddOn     @relation(fields: [addOnId], references: [id])
+  quantity    Int       @default(1)
   name        String
   price       Float
-  createdAt   DateTime @default(now())
+  createdAt   DateTime  @default(now())
 }
 
 model OrderItemModifierOption {
@@ -254,55 +262,60 @@ model OrderItemModifierOption {
   createdAt        DateTime       @default(now())
 }
 
-
 model Visit {
-  id         Int       @id @default(autoincrement())
-  startedAt  DateTime  @default(now())
-  endedAt    DateTime?
-  tableId    Int
-  table      Table     @relation(fields: [tableId], references: [id])
-  tenantId   Int
-  tenant     Tenant  @relation(fields: [tenantId], references: [id])
-  orders     Order[]
+  id           Int        @id @default(autoincrement())
+  startedAt    DateTime   @default(now())
+  endedAt      DateTime?
+  tableId      Int
+  table        Table      @relation(fields: [tableId], references: [id])
+  restaurantId Int
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  orders       Order[]
 }
 
 model ModifierGroup {
-  id            Int                       @id @default(autoincrement())
-  tenantId      Int
-  dishId        Int? // nullable = global modifier group if null
-  name          String // e.g., "Size", "Crust"
-  required      Boolean                   @default(false)
-  minSelect     Int                       @default(0)
-  maxSelect     Int                       @default(1)
-  tenant        Tenant                  @relation(fields: [tenantId], references: [id])
-  dish          Dish?                     @relation(fields: [dishId], references: [id])
-  options       ModifierOption[]
-  dishes        Dish[]                    @relation("DishModifierGroups")
+  id                       Int                       @id @default(autoincrement())
+  restaurantId             Int
+  dishId                   Int?
+  name                     String
+  required                 Boolean                   @default(false)
+  minSelect                Int                       @default(0)
+  maxSelect                Int                       @default(1)
+  isDeleted                Boolean                   @default(false)
+  deletedAt                DateTime?
+  restaurant               Restaurant                @relation(fields: [restaurantId], references: [id])
+  dish                     Dish?                     @relation(fields: [dishId], references: [id])
+  options                  ModifierOption[]
+  dishes                   Dish[]                    @relation("DishModifierGroups")
   orderItemModifierOptions OrderItemModifierOption[]
 
-  @@unique([name, tenantId, dishId])
+  @@unique([name, restaurantId, dishId])
 }
 
 model ModifierOption {
   id                  Int                       @id @default(autoincrement())
   modifierGroupId     Int
-  name                String // e.g., "Small", "Medium", "Large"
+  name                String
   price               Float                     @default(0)
   modifierGroup       ModifierGroup             @relation(fields: [modifierGroupId], references: [id])
   orderItemSelections OrderItemModifierOption[]
+  isDeleted           Boolean                   @default(false)
+  deletedAt           DateTime?
 
   @@unique([name, modifierGroupId])
 }
 
 model AddOn {
-  id         Int            @id @default(autoincrement())
-  name       String
-  price      Float
-  dishId     Int? // Optional direct dish relation
-  dish       Dish?          @relation("DishAddOns", fields: [dishId], references: [id])
-  tenantId   Int
-  tenant     Tenant       @relation(fields: [tenantId], references: [id])
-  usedIn     OrderItemAddOn[]
+  id           Int              @id @default(autoincrement())
+  name         String
+  price        Float
+  dishId       Int?
+  dish         Dish?            @relation("DishAddOns", fields: [dishId], references: [id])
+  isDeleted    Boolean          @default(false)
+  deletedAt    DateTime?
+  restaurantId Int
+  restaurant   Restaurant       @relation(fields: [restaurantId], references: [id])
+  usedIn       OrderItemAddOn[]
 
   @@unique([name, dishId])
 }

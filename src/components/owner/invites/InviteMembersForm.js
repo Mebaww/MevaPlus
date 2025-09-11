@@ -39,11 +39,10 @@ export default function InviteMembersForm() {
       setRole("");
     } catch (err) {
       if (err.response?.data?.error) {
-  toast.error(err.response.data.error);
-} else {
-  toast.error(err.message || "Something went wrong");
-}
-
+        toast.error(err.response.data.error);
+      } else {
+        toast.error(err.message || "Something went wrong");
+      }
     } finally {
       setLoading(false);
     }

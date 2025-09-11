@@ -68,7 +68,7 @@ export default function EmployeesCard({
   const [formData, setFormData] = useState({
     name: member.name || "",
     email: member.email || "",
-    phone: member.phone || "",
+    phone: member.personalPhone || "",
     role: member.role || "waiter",
   });
 
@@ -114,7 +114,7 @@ export default function EmployeesCard({
           <span className="block font-medium text-muted-foreground mb-1">
             Role
           </span>
-          <Badge variant="secondary" className="uppercase">
+          <Badge className="uppercase">
             {formData.role || "—"}
           </Badge>
         </div>
@@ -137,7 +137,7 @@ export default function EmployeesCard({
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setOpenDelete(true)}
-                className="text-red-600"
+                variant="destructive"
               >
                 Remove
               </DropdownMenuItem>
@@ -200,10 +200,7 @@ export default function EmployeesCard({
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpenEdit(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleSave}>Save</Button>
+            <Button onClick={handleSave} className={'flex w-full'}>Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -222,7 +219,7 @@ export default function EmployeesCard({
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmDelete}
-              className="bg-red-600 text-white hover:bg-red-700"
+             variant={'destructive'}
             >
               Remove
             </AlertDialogAction>

@@ -2,28 +2,25 @@ import prisma from "@/lib/prisma";
 import bcrypt from "bcrypt";
 import { backendRegistrationSchema } from "@/lib/schema/auth";
 import { NextResponse } from "next/server";
-import { connect } from "socket.io-client";
 
 export async function POST(req) {
   try {
     const body = await req.json();
-    // Use the backend-specific schema which does NOT include confirmPassword
     const validationResult = backendRegistrationSchema.safeParse(body);
 
     if (!validationResult.success) {
-      // If validation fails, return a 400 Bad Request with detailed errors
       return NextResponse.json(
         {
           message: "Validation failed",
-          errors: validationResult.error.flatten().fieldErrors, // Provides errors per field
+          errors: validationResult.error.flatten().fieldErrors,
         },
         {
           status: 400,
         }
       );
     }
-    // Destructure validated data (confirmPassword is not in validationResult.data)
-    const { name, email, password, phone, tenant_name, phone1, phone2 } =
+
+    const { name, email, password, personalPhone, restaurantName, primaryPhone, secondaryPhone } =
       validationResult.data;
 
     const existingUser = await prisma.user.findUnique({
@@ -39,27 +36,30 @@ export async function POST(req) {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
+    // Increased timeout to 30 seconds for the transaction
     const result = await prisma.$transaction(async (tx) => {
+     
       const newUser = await tx.user.create({
         data: {
           name,
           email,
           password: hashedPassword,
-          phone,
+          personalPhone,
           role: "owner",
         },
       });
 
-      const tenant = await tx.tenant.create({
+      const restaurant = await tx.restaurant.create({
         data: {
-          tenant_name,
-          phone1,
-          phone2,
+          name: restaurantName,
+          primaryPhone,
+          secondaryPhone,
           owner: {
             connect: { id: newUser.id },
           },
         },
       });
+
       const userSettings = await tx.userSettings.create({
         data: {
           user: {
@@ -67,20 +67,26 @@ export async function POST(req) {
           },
         },
       });
-      const tenantSettings = await tx.tenantSettings.create({
+
+      const restaurantSettings = await tx.restaurantSettings.create({
         data: {
-          tenant: {
-            connect: { id: tenant.id },
+          restaurant: {
+            connect: { id: restaurant.id }, // Fixed: changed 'tenant.id' to 'restaurant.id'
           },
         },
       });
+
       const updatedUser = await tx.user.update({
         where: { id: newUser.id },
         data: {
-          tenantId: tenant.id,
+          restaurantId: restaurant.id,
         },
       });
-      return { user: updatedUser, tenant };
+
+      return { user: updatedUser, restaurant };
+    }, {
+      timeout: 30000, // 30 seconds timeout
+      maxWait: 20000, // 20 seconds max wait to start
     });
 
     return NextResponse.json(
@@ -90,11 +96,11 @@ export async function POST(req) {
           id: result.user.id,
           name: result.user.name,
           email: result.user.email,
-          phone: result.user.phone,
+          personalPhone: result.user.personalPhone, // Fixed: changed 'phone' to 'personalPhone'
           role: result.user.role,
-          tenantId: result.tenant.id,
+          restaurantId: result.restaurant.id,
         },
-        tenant: result.tenant,
+        restaurant: result.restaurant,
       },
       {
         status: 201,
@@ -102,6 +108,15 @@ export async function POST(req) {
     );
   } catch (err) {
     console.error("Registration error:", err);
+    
+    // Handle transaction timeout specifically
+    if (err.code === 'P2028' || err.message?.includes('timeout')) {
+      return NextResponse.json(
+        { message: "Registration timed out. Please try again." },
+        { status: 408 } // 408 Request Timeout
+      );
+    }
+    
     return NextResponse.json({ message: "Server Error" }, { status: 500 });
   }
 }

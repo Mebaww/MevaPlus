@@ -12,11 +12,11 @@ export const useCartStore = create(
       // Socket for real-time updates (online only)
       socket: null,
       isConnected: false,
-      tenantId: null,
+      restaurantId: null,
 
       // ========== SOCKET ACTIONS ==========
-      setSocket: (socket, tenantId) =>
-        set({ socket, isConnected: !!socket, tenantId }),
+      setSocket: (socket, restaurantId) =>
+        set({ socket, isConnected: !!socket, restaurantId }),
 
       // ========== CART ACTIONS ==========
       addToCart: (item) =>

@@ -19,9 +19,9 @@ export const authOptions = {
         const user = await prisma.user.findUnique({
           where: { email: credentials.email },
           include: {
-            tenant: {
+            restaurant: {
               select: {
-                tenant_name: true,
+                name: true,
                 logo: true,
               },
             },
@@ -29,7 +29,7 @@ export const authOptions = {
         });
 
         if (!user) {
-          // Use generic error message to prevent email enumeration
+        
           throw new Error("Invalid credentials");
         }
 
@@ -48,9 +48,9 @@ export const authOptions = {
           name: user.name,
           email: user.email,
           role: user.role,
-          tenantId: user.tenantId,
-          tenantName: user.tenant?.tenant_name || null,
-          logo: user.tenant?.logo || null,
+          restaurantId: user.restaurantId,
+          restaurantName: user.restaurant?.name || null,
+          logo: user.restaurant?.logo || null,
         };
       },
     }),
@@ -85,8 +85,8 @@ export const authOptions = {
         token.name = user.name;
         token.email = user.email;
         token.role = user.role;
-        token.tenantId = user.tenantId;
-        token.tenantName = user.tenantName;
+        token.restaurantId = user.restaurantId;
+        token.restaurantName = user.restaurantName;
         token.logo = user.logo;
       }
 
@@ -96,9 +96,9 @@ export const authOptions = {
           const dbUser = await prisma.user.findUnique({
             where: { id: token.id },
             include: {
-              tenant: {
+              restaurant: {
                 select: {
-                  tenant_name: true,
+                  name: true,
                   logo: true,
                 },
               },
@@ -110,9 +110,9 @@ export const authOptions = {
             token.name = dbUser.name;
             token.email = dbUser.email;
             token.role = dbUser.role;
-            token.tenantId = dbUser.tenantId;
-            token.tenantName = dbUser.tenant?.tenant_name || null;
-            token.logo = dbUser.tenant?.logo || null;
+            token.restaurantId = dbUser.restaurantId;
+            token.restaurantName = dbUser.restaurant?.name || null;
+            token.logo = dbUser.restaurant?.logo || null;
           } else {
             // User not found in database
             return {};
@@ -133,8 +133,8 @@ export const authOptions = {
           name: token.name,
           email: token.email,
           role: token.role,
-          tenantId: token.tenantId,
-          tenantName: token.tenantName,
+          restaurantId: token.restaurantId,
+          restaurantName: token.restaurantName,
           logo: token.logo,
         };
       } else {

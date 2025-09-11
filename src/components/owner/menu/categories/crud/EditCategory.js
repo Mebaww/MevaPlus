@@ -21,7 +21,7 @@ export function EditCategoryDialog({ category, onUpdate }) {
   const handleUpdate = async () => {
     setLoading(true);
     try {
-      await axios.put(`/api/admin/menu/categories/${category.id}`, { name });
+      await axios.put(`/api/admin/setup/categories/${category.id}`, { name });
       toast.success("Category updated!");
       setOpen(false); 
       router.refresh()

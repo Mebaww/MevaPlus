@@ -70,7 +70,7 @@ function formatKey(date: Date, range: "d" | "w" | "m"): string {
   return date.toISOString().split("T")[0];
 }
 export async function getRevenueData(
-  tenantId: number,
+  restaurantId: number,
   range: TimeRange = "30d"
 ): Promise<RevenueData[]> {
   const now = new Date();
@@ -99,7 +99,7 @@ export async function getRevenueData(
 
   const orders = await prisma.order.findMany({
     where: {
-      tenantId,
+      restaurantId,
       status: "completed",
       createdAt: { gte: start, lte: end },
     },
@@ -146,7 +146,7 @@ export async function getRevenueData(
 
   return result;
 }
-export async function getPeakOrderingHour(tenantId: number, range: TimeRange = "7d"): Promise<string> {
+export async function getPeakOrderingHour(restaurantId: number, range: TimeRange = "7d"): Promise<string> {
   const now = new Date();
   let start: Date, end: Date;
   if (range === "lastMonth") {
@@ -171,7 +171,7 @@ export async function getPeakOrderingHour(tenantId: number, range: TimeRange = "
   }
   const orders = await prisma.order.findMany({
     where: {
-      tenantId,
+      restaurantId,
       status: "completed",
       createdAt: { gte: start, lte: end },
     },

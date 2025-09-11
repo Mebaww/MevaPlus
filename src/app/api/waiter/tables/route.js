@@ -1,10 +1,11 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
+import { fa } from "zod/v4/locales";
 
 export async function GET(req) {
   const session = await getServerSession(authOptions);
-  const tenantId = session?.user?.tenantId;
+  const restaurantId = session?.user?.restaurantId;
  const allowedRoles = ["cashier", "owner", "manager", "waiter"];
  
   if (!session) {
@@ -13,13 +14,13 @@ export async function GET(req) {
 if (!allowedRoles.includes(session?.user?.role)) {
   return new Response("Unauthorized", { status: 403 });
 }
-  if (!tenantId) {
+  if (!restaurantId) {
     return Response.json({ tables: [], visits: [] }, { status: 401 });
   }
 
   try {
     const tables = await prisma.table.findMany({
-      where: { tenantId },
+      where: { restaurantId, isDeleted: false },
       orderBy: { id: "asc" },
       select: {
         id: true,
@@ -32,7 +33,7 @@ if (!allowedRoles.includes(session?.user?.role)) {
 
     const visits = await prisma.visit.findMany({
       where: {
-        tenantId,
+        restaurantId,
         endedAt: null,
       },
       orderBy: { startedAt: "desc" },
@@ -66,6 +67,7 @@ if (!allowedRoles.includes(session?.user?.role)) {
                   include: {
                     directAddOns: true,
                     ModifierGroup: {
+                      where: {isDeleted: false},
                       include: { options: true },
                     },
                   },

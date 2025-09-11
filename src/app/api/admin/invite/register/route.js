@@ -30,11 +30,11 @@ export async function POST(req) {
         data: {
           name,
           email,
-          phone,
+          personalPhone: phone,
           pinCode: hashedPin,
           password: hashedPassword,
           role: invite.role,
-          tenantId: invite.tenantId,
+          restaurantId: invite.restaurantId,
         },
       });
 

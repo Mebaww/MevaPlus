@@ -37,13 +37,13 @@ export const registrationSchema = z.object({
   email,
   password,
   confirmPassword: z.string().min(1, "Confirm Password is required."),
-  phone,
-  tenant_name: z.string()
+  personalPhone: phone,
+  restaurantName: z.string()
     .min(2, "Business name must be at least 2 characters.")
     .max(50, "Business name cannot exceed 50 characters.")
     .trim(),
-  phone1: phone, // Reusing the 'phone' validator
-  phone2: phoneOptional,
+  primaryPhone: phone, // Reusing the 'phone' validator
+  secondaryPhone: phoneOptional,
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords do not match.",
   path: ["confirmPassword"],
@@ -55,13 +55,13 @@ export const backendRegistrationSchema = z.object({
   name,
   email,
   password,
-  phone,
-  tenant_name: z.string()
+  personalPhone: phone,
+  restaurantName: z.string()
     .min(2, "Business name must be at least 2 characters.")
     .max(50, "Business name cannot exceed 50 characters.")
     .trim(),
-  phone1: phone, // Reusing the 'phone' validator
-  phone2: phoneOptional,
+  primaryPhone: phone, // Reusing the 'phone' validator
+  primaryPhone: phoneOptional,
 });
 
 /**  Login Schema */

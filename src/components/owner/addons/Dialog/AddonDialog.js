@@ -22,13 +22,13 @@ import { useSession } from "next-auth/react";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
 
-export function AddonDialog({ children, dishes = [], addon = null }) {
+export function AddonDialog({ children, dishes = [], addon = null,  }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [selectedDishId, setSelectedDishId] = useState("");
   const { data: session } = useSession();
-  const tenantId = session?.user?.tenantId;
+  const restaurantId = session?.user?.restaurantId;
   const router = useRouter();
 
   useEffect(() => {
@@ -44,29 +44,41 @@ export function AddonDialog({ children, dishes = [], addon = null }) {
   }, [addon, open]);
 
   const handleSubmit = async () => {
-    const payload = {
-      name,
-      price: parseFloat(price) || 0,
-      tenantId,
-      dishId: selectedDishId === "none" ? null : selectedDishId,
-    };
 
-    try {
-      const response = addon
-        ? await axios.patch(`/api/admin/menu/addons/${addon.id}`, payload)
-        : await axios.post("/api/admin/menu/addons/[id]", payload);
+  if (!name.trim()) {
+    toast.error("Please enter a name for the add-on.");
+    return;
+  }
 
-      if (response.data.success) {
-        toast.success(addon ? "Addon Updated" : "Addon Created");
-        setOpen(false);
-        router.refresh();
-      } else {
-        toast.error(response.data.error || "Something went wrong.");
-      }
-    } catch (err) {
-      toast.error(err.message || "Request failed.");
-    }
+  const parsedPrice = parseFloat(price);
+  if (isNaN(parsedPrice) || parsedPrice < 0) {
+    toast.error("Please enter a valid price.");
+    return;
+  }
+
+  const payload = {
+    name,
+    price: parsedPrice,
+    restaurantId,
+    dishId: selectedDishId === "none" ? null : selectedDishId,
   };
+
+  try {
+    const response = addon
+      ? await axios.patch(`/api/admin/setup/addons/${addon.id}`, payload)
+      : await axios.post("/api/admin/setup/addons/[id]", payload);
+
+    if (response.data.success) {
+      toast.success(addon ? "Addon Updated" : "Addon Created");
+      setOpen(false);
+      router.refresh();
+    } else {
+      toast.error(response.data.error || "Something went wrong.");
+    }
+  } catch (err) {
+    toast.error(err.message || "Request failed.");
+  }
+};
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

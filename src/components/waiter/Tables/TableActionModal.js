@@ -42,8 +42,8 @@ export default function TableActionDialog({
  const updateOrderStatus = useOfflineCartStore((s) => s.updateOrderStatus);
 
  const { data: session } = useSession();
- const tenantId = session?.user?.tenantId;
- const { socket, isConnected } = useSocket(tenantId);
+ const restaurantId = session?.user?.restaurantId;
+ const { socket, isConnected } = useSocket(restaurantId);
 
  const [selectedOrder, setSelectedOrder] = useState(null);
  const [showAddOnModal, setShowAddOnModal] = useState(false);
@@ -129,7 +129,7 @@ export default function TableActionDialog({
     if (socket && isConnected) {
      socket.emit("order-status-update", {
       order: updatedOrder,
-      room: tenantId,
+      room: restaurantId,
      });
     }
    }

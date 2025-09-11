@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { EditTableDialog } from "./EditTableDialog";
 import DeleteTableDialog from "./DeleteTableDialog";
+import { routerServerGlobal } from "next/dist/server/lib/router-utils/router-server-context";
 
 
 export default function TableAdminCard({ table, onUpdate }) {
@@ -24,14 +25,14 @@ export default function TableAdminCard({ table, onUpdate }) {
 
   return (
     <>
-      <div className="relative p-2 rounded-xl shadow-sm max-w-[200px] hover:shadow-md transition cursor-pointer bg-card border">
+      <div className="relative p-2 rounded-xl shadow-sm max-w-[200px] hover:shadow-md transition  bg-card border">
         {/* Manage icon */}
         <button
           onClick={(e) => {
             e.stopPropagation();
             setShowOptions(true);
           }}
-          className="absolute top-2 right-2 text-gray-500 hover:text-gray-700"
+          className="absolute top-2 right-2 text-muted-foreground cursor-pointer hover:text-sidebar-ring"
         >
           <MoreVertical size={18} />
         </button>
@@ -69,19 +70,19 @@ export default function TableAdminCard({ table, onUpdate }) {
           <DialogHeader>
             <DialogTitle>Manage Table: {table.name}</DialogTitle>
           </DialogHeader>
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-4">
             <EditTableDialog
               table={table}
               onUpdate={() => {
                 setShowOptions(false);
-                onUpdate?.();
+  
               }}
             />
             <DeleteTableDialog
               tableId={table.id}
               onDelete={() => {
                 setShowOptions(false);
-                onUpdate?.();
+               
               }}
             />
           </div>

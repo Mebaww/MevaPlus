@@ -5,31 +5,37 @@ import { NextResponse } from "next/server";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
-  const tenantId = session?.user?.tenantId;
+  const restaurantId = session?.user?.restaurantId;
   const allowedRoles = ["cashier", "owner", "manager", "waiter"];
- 
+
   if (!session) {
-  return new Response("Unauthorized", { status: 403 });
-}
-if (!allowedRoles.includes(session?.user?.role)) {
-  return new Response("Unauthorized", { status: 403 });
-}
-  if (!tenantId) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!restaurantId) {
     return NextResponse.json({ categories: [], allDishes: [] });
   }
 
   const categories = await prisma.category.findMany({
-    where: { tenantId },
+    where: { restaurantId, isDeleted: false },
   });
 
   const allDishes = await prisma.dish.findMany({
-    where: { tenantId, available: true },
+    where: { restaurantId, available: true, isDeleted: false },
     include: {
-      category: true,
-      directAddOns: true,
+      directAddOns: {
+        where: { isDeleted: false, restaurantId },
+      },
       ModifierGroup: {
+        where: { isDeleted: false },
         include: {
-          options: true,
+          options: {
+            where: {
+              isDeleted: false,
+            },
+          },
         },
       },
     },

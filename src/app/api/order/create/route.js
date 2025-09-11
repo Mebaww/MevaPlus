@@ -19,7 +19,7 @@ export async function POST(req) {
       type,
       status = "pending",
       tableId,
-      tenantId,
+      restaurantId,
       guests,
       createdAt,
       items,
@@ -33,7 +33,7 @@ export async function POST(req) {
       );
     }
 
-    if (!tenantId) {
+    if (!restaurantId) {
       return NextResponse.json(
         { success: false, error: "Business ID is required" },
         { status: 400 }
@@ -80,7 +80,7 @@ export async function POST(req) {
           const existingVisit = await tx.visit.findFirst({
             where: {
               tableId,
-              tenantId,
+              restaurantId,
               endedAt: null,
             },
           });
@@ -91,7 +91,7 @@ export async function POST(req) {
             const newVisit = await tx.visit.create({
               data: {
                 tableId,
-                tenantId,
+                restaurantId,
                 startedAt: new Date(),
               },
             });
@@ -116,8 +116,8 @@ export async function POST(req) {
             user: {
               connect: { id: userId },
             },
-            tenant: {
-              connect: { id: tenantId },
+            restaurant: {
+              connect: { id: restaurantId },
             },
             items: {
               create: items.map((item) => ({
@@ -172,7 +172,7 @@ export async function POST(req) {
               select: {
                 id: true,
                 name: true,
-                phone: true,
+                personalPhone: true,
                 role: true
               }
             }

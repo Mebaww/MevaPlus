@@ -27,10 +27,10 @@ export default function ResponsiveLayout({ children }) {
   const [clickFeedback, setClickFeedback] = useState(false);
   const isDesktopOrTablet = useMediaQuery("(min-width: 768px)");
 
-  // Get session, tenantId, socket, and connection status
+  // Get session, restaurantId, socket, and connection status
   const { data: session } = useSession();
-  const tenantId = session?.user?.tenantId;
-  const { socket, isConnected } = useSocket(tenantId);
+  const restaurantId = session?.user?.restaurantId;
+  const { socket, isConnected } = useSocket(restaurantId);
 
   // Use the offline cart store for state and actions
   const ordersQueue = useOfflineCartStore((state) => state.ordersQueue);
@@ -98,10 +98,10 @@ export default function ResponsiveLayout({ children }) {
 
   // ⭐ THIS IS THE NEW EFFECT TO PASS THE SOCKET TO THE STORE ⭐
   useEffect(() => {
-    if (socket && tenantId) {
-      useOfflineCartStore.getState().setSocket(socket, tenantId);
+    if (socket && restaurantId) {
+      useOfflineCartStore.getState().setSocket(socket, restaurantId);
     }
-  }, [socket, tenantId]);
+  }, [socket, restaurantId]);
 
   const handleManualSync = async () => {
     if (!isOnline || isManualSyncCooldown) {

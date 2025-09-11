@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import {
   Box,
+  ChefHat,
   ChevronDown,
   HandPlatter,
   LayoutDashboard,
@@ -50,10 +51,10 @@ import { AvatarInitials } from "@/components/shared/avatar-initials";
 
 const ROUTES = {
   dashboard: "/owner/dashboard",
-  menu: "/owner/menu",
-  menuCategories: "/owner/menu/categories",
-  menuTables: "/owner/menu/tables",
-  addons: "/owner/menu/addons",
+  menu: "/owner/setup",
+  menuCategories: "/owner/setup/categories",
+  menuTables: "/owner/setup/tables",
+  addons: "/owner/setup/addons",
   teamMembers: "/owner/team/",
   teamPermissions: "/owner/team/permissions",
   inventory: "/owner/inventory",
@@ -64,7 +65,7 @@ const activeClass =
   "bg-primary text-primary-foreground dark:bg-primary/80 dark:text-foreground";
 const hoverClass = "hover:bg-accent";
 
-export function AppSidebar() {
+export function AppSidebar({user}) {
   const pathname = usePathname();
   const mounted = useMounted();
   const router = useRouter();
@@ -100,12 +101,11 @@ export function AppSidebar() {
     );
   };
 
-  const { data: session } = useSession();
-  const user = session?.user;
+ const firstname = user?.name?.split(" ")[0] || "Loading ...";
   return (
     <Sidebar className="w-[10rem]">
       <SidebarHeader className="mx-4 flex items-center justify-between text-xl font-bold">
-        <span>{user?.tenantName}</span>
+        <span>{user?.restaurantName}</span>
         <ModeToggle />
       </SidebarHeader>
 
@@ -148,8 +148,8 @@ export function AppSidebar() {
                       )}
                     >
                       <div className="flex items-center gap-2">
-                        <HandPlatter className="h-4 w-4" />
-                        <span>Menu</span>
+                        <ChefHat className="h-4 w-4" />
+                        <span>Setup</span>
                       </div>
                       <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
                     </SidebarMenuButton>
@@ -331,7 +331,7 @@ export function AppSidebar() {
                 </AvatarFallback>
               </Avatar>
               <div className="flex flex-col text-left text-sm leading-tight">
-                <span className="font-medium">{user?.name}</span>
+                <span className="font-medium">{firstname}</span>
                 <span className="text-xs text-muted-foreground">
                   {user?.role}
                 </span>
