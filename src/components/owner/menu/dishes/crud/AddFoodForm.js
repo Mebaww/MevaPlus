@@ -21,6 +21,7 @@ import {
 
 export default function AddFoodForm({ onClose, categories }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
 
   const [formData, setFormData] = useState({
@@ -71,6 +72,7 @@ export default function AddFoodForm({ onClose, categories }) {
     setFormErrors({});
 
     try {
+      setIsLoading(true);
       await axios.post("/api/admin/setup/dishes/[id]", formData);
       toast.success("Food added successfully");
       onClose?.();
@@ -82,6 +84,8 @@ export default function AddFoodForm({ onClose, categories }) {
           : "Failed to add food";
       toast.error(message);
       console.error("Add food error:", err);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -226,8 +230,13 @@ export default function AddFoodForm({ onClose, categories }) {
 
       {/* Submit */}
       <div className="flex">
-        <Button variant={"secondary"} type="submit" className={" w-full"}>
-          Add Food
+        <Button
+          variant={"secondary"}
+          type="submit"
+          className={" w-full"}
+          disabled={isLoading}
+        >
+          {isLoading ? "Adding..." : "Add Food"}
         </Button>
       </div>
     </form>

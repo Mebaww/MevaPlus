@@ -11,6 +11,7 @@ export function EditTableDialog({ table, onUpdate }) {
   const [seats, setSeats] = useState(table.seats || 4);
   const [shape, setShape] = useState(table.shape || "square");
   const [loading, setLoading] = useState(false);
+  
   const router = useRouter()
   const handleUpdate = async () => {
     setLoading(true);

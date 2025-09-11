@@ -27,6 +27,7 @@ export function AddonDialog({ children, dishes = [], addon = null,  }) {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [selectedDishId, setSelectedDishId] = useState("");
+  const [isLoading, setIsLoading] = useState(false)
   const { data: session } = useSession();
   const restaurantId = session?.user?.restaurantId;
   const router = useRouter();
@@ -64,6 +65,7 @@ export function AddonDialog({ children, dishes = [], addon = null,  }) {
   };
 
   try {
+    setIsLoading(true)
     const response = addon
       ? await axios.patch(`/api/admin/setup/addons/${addon.id}`, payload)
       : await axios.post("/api/admin/setup/addons/[id]", payload);
@@ -77,6 +79,8 @@ export function AddonDialog({ children, dishes = [], addon = null,  }) {
     }
   } catch (err) {
     toast.error(err.message || "Request failed.");
+  }finally{
+    setIsLoading(false)
   }
 };
 
@@ -120,6 +124,7 @@ export function AddonDialog({ children, dishes = [], addon = null,  }) {
           <Button
             className="bg-primary text-white w-full hover:bg-primary/90"
             onClick={handleSubmit}
+            disabled={isLoading}
           >
             {addon ? "Update" : "Create"}
           </Button>

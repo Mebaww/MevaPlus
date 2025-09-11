@@ -79,7 +79,7 @@ export default function InviteMembersForm() {
           className="bg-[#03513e] hover:bg-[#03513ecc] text-white"
         >
           <MailPlus className="w-4 h-4 mr-2" />
-          Invite
+          {loading ? "Sending an Invite..." : "Invite"}
         </Button>
       </div>
     </form>

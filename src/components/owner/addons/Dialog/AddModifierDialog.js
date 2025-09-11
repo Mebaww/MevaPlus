@@ -31,6 +31,7 @@ export function AddModifierGroupDialog({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false)
   const [formData, setFormData] = useState({
     name: "",
     selectedDishId: "global",
@@ -111,6 +112,7 @@ export function AddModifierGroupDialog({
     const method = existingGroup ? axios.patch : axios.post;
 
     try {
+      setIsLoading(true)
       const payload = {
         id: existingGroup?.id,
         name: formData.name.trim(),
@@ -139,6 +141,8 @@ export function AddModifierGroupDialog({
     } catch (err) {
       console.error(err);
       toast.error("Failed to save modifier group");
+    }finally{
+      setIsLoading(false)
     }
   };
 
@@ -243,6 +247,7 @@ export function AddModifierGroupDialog({
             <Button
               className="bg-primary text-white w-full hover:bg-primary/90"
               onClick={handleSubmit}
+              disabled={isLoading}
             >
               {existingGroup ? "Update" : "Create"} Modifier Group
             </Button>

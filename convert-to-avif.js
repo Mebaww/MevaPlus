@@ -2,8 +2,8 @@ const sharp = require("sharp");
 const fs = require("fs");
 const path = require("path");
 
-const inputDir = "./public/images/cultural";
-const outputDir = "./public/images-avif";
+const inputDir = "./public/images/";
+const outputDir = "./public/images/avif";
 
 fs.mkdirSync(outputDir, { recursive: true });
 
