@@ -55,8 +55,7 @@ export async function POST(req) {
 
       const addOnsTotal = (item.addOns || []).reduce((acc, addon) => {
         const addonPrice = typeof addon.price === "number" ? addon.price : 0;
-        const addonQty =
-          typeof addon.quantity === "number" ? addon.quantity : 0;
+        const addonQty = typeof addon.quantity === "number" ? addon.quantity : 0;
         return acc + addonPrice * addonQty;
       }, 0);
 
@@ -75,6 +74,7 @@ export async function POST(req) {
     const newOrder = await prisma.$transaction(
       async (tx) => {
         let visitId = null;
+        let createdOrder;
 
         if (type === "dine_in" && tableId) {
           const existingVisit = await tx.visit.findFirst({
@@ -96,97 +96,164 @@ export async function POST(req) {
               },
             });
             visitId = newVisit.id;
-            // When a new visit is created, update the table status.
             await tx.table.update({
               where: { id: tableId },
               data: { status: "on_dine" },
             });
           }
-        }
 
-        const createdOrder = await tx.order.create({
-          data: {
-            type,
-            status,
-            ...(createdAt && { createdAt: new Date(createdAt) }),
-            guests,
-            total,
-            ...(tableId && { table: { connect: { id: tableId } } }),
-            ...(visitId && { visit: { connect: { id: visitId } } }),
-            user: {
-              connect: { id: userId },
+          createdOrder = await tx.order.create({
+            data: {
+              type,
+              status,
+              ...(createdAt && { createdAt: new Date(createdAt) }),
+              guests,
+              total,
+              ...(tableId && { table: { connect: { id: tableId } } }),
+              ...(visitId && { visit: { connect: { id: visitId } } }),
+              user: {
+                connect: { id: userId },
+              },
+              restaurant: {
+                connect: { id: restaurantId },
+              },
+              items: {
+                create: items.map((item) => ({
+                  dishId: item.dishId,
+                  name: item.name,
+                  quantity: typeof item.quantity === "number" ? item.quantity : 0,
+                  basePrice: typeof item.basePrice === "number" ? item.basePrice : 0,
+                  addOnsTotal: typeof item.addOnsTotal === "number" ? item.addOnsTotal : 0,
+                  totalPrice: typeof item.totalPrice === "number" ? item.totalPrice : 0,
+                  note: item.note || null,
+                  addOns: {
+                    create: (item.addOns || []).map((addon) => ({
+                      addOnId: addon.addOnId ?? addon.id,
+                      quantity: addon.quantity ?? 1,
+                      name: addon.name,
+                      price: addon.price,
+                    })),
+                  },
+                  modifierSelections: {
+                    create: (item.modifiers || []).flatMap((group) =>
+                      (group.options || []).map((opt) => ({
+                        modifierOption: {
+                          connect: { id: opt.modifierOptionId ?? opt.id },
+                        },
+                        quantity: opt.quantity ?? 1,
+                        modifierGroup: {
+                          connect: { id: group.groupId },
+                        },
+                      }))
+                    ),
+                  },
+                })),
+              },
             },
-            restaurant: {
-              connect: { id: restaurantId },
-            },
-            items: {
-              create: items.map((item) => ({
-                dishId: item.dishId,
-                name: item.name,
-                quantity: typeof item.quantity === "number" ? item.quantity : 0,
-                basePrice:
-                  typeof item.basePrice === "number" ? item.basePrice : 0,
-                addOnsTotal:
-                  typeof item.addOnsTotal === "number" ? item.addOnsTotal : 0,
-                totalPrice:
-                  typeof item.totalPrice === "number" ? item.totalPrice : 0,
-                note: item.note || null,
-                addOns: {
-                  create: (item.addOns || []).map((addon) => ({
-                    addOnId: addon.addOnId ?? addon.id,
-                    quantity: addon.quantity ?? 1,
-                    name: addon.name,
-                    price: addon.price,
-                  })),
-                },
-                modifierSelections: {
-                  create: (item.modifiers || []).flatMap((group) =>
-                    (group.options || []).map((opt) => ({
-                      modifierOption: {
-                        connect: { id: opt.modifierOptionId ?? opt.id },
-                      },
-                      quantity: opt.quantity ?? 1,
-                      modifierGroup: {
-                        connect: { id: group.groupId },
-                      },
-                    }))
-                  ),
-                },
-              })),
-            },
-          },
-          include: {
-            items: {
-              include: {
-                addOns: true,
-                modifierSelections: {
-                  include: {
-                    modifierOption: true,
+            include: {
+              items: {
+                include: {
+                  addOns: true,
+                  modifierSelections: {
+                    include: {
+                      modifierOption: true,
+                    },
                   },
                 },
               },
-            },
-            visit: true,
-            table: true,
-            user: {
-              select: {
-                id: true,
-                name: true,
-                personalPhone: true,
-                role: true
+              visit: true,
+              table: true,
+              user: {
+                select: {
+                  id: true,
+                  name: true,
+                  personalPhone: true,
+                  role: true
+                }
               }
-            }
-          },
-        });
+            },
+          });
+          
+          await tx.table.update({
+            where: { id: tableId },
+            data: {
+              status: "on_dine",
+              orderId: createdOrder.id,
+            },
+          });
 
-        await tx.table.update({
-          where: { id: tableId },
-          data: {
-            status: "on_dine",
-            orderId: createdOrder.id,
-          },
-        });
-
+        } else {
+          // Handles "delivery" and other order types
+          createdOrder = await tx.order.create({
+            data: {
+              type,
+              status,
+              ...(createdAt && { createdAt: new Date(createdAt) }),
+              guests,
+              total,
+              user: {
+                connect: { id: userId },
+              },
+              restaurant: {
+                connect: { id: restaurantId },
+              },
+              items: {
+                create: items.map((item) => ({
+                  dishId: item.dishId,
+                  name: item.name,
+                  quantity: typeof item.quantity === "number" ? item.quantity : 0,
+                  basePrice: typeof item.basePrice === "number" ? item.basePrice : 0,
+                  addOnsTotal: typeof item.addOnsTotal === "number" ? item.addOnsTotal : 0,
+                  totalPrice: typeof item.totalPrice === "number" ? item.totalPrice : 0,
+                  note: item.note || null,
+                  addOns: {
+                    create: (item.addOns || []).map((addon) => ({
+                      addOnId: addon.addOnId ?? addon.id,
+                      quantity: addon.quantity ?? 1,
+                      name: addon.name,
+                      price: addon.price,
+                    })),
+                  },
+                  modifierSelections: {
+                    create: (item.modifiers || []).flatMap((group) =>
+                      (group.options || []).map((opt) => ({
+                        modifierOption: {
+                          connect: { id: opt.modifierOptionId ?? opt.id },
+                        },
+                        quantity: opt.quantity ?? 1,
+                        modifierGroup: {
+                          connect: { id: group.groupId },
+                        },
+                      }))
+                    ),
+                  },
+                })),
+              },
+            },
+            include: {
+              items: {
+                include: {
+                  addOns: true,
+                  modifierSelections: {
+                    include: {
+                      modifierOption: true,
+                    },
+                  },
+                },
+              },
+              // Don't include visit or table for non-dine_in orders
+              user: {
+                select: {
+                  id: true,
+                  name: true,
+                  personalPhone: true,
+                  role: true
+                }
+              }
+            },
+          });
+        }
+        
         return createdOrder;
       },
       { timeout: 50000 }

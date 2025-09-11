@@ -81,7 +81,7 @@ export async function POST(req) {
     const emailComponent = InviteEmployeeEmail({
       email,
       role,
-      restaurantName: session.user.tenantName || "Your Restaurant",
+      restaurantName: session.user.restaurantName || "Your Restaurant",
       inviteLink,
       logoUrl:
         session.user.logo ||

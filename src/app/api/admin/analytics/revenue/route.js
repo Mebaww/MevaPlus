@@ -1,6 +1,3 @@
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/authOptions";
 import {
   isWithinInterval,
   subMonths,
@@ -20,9 +17,14 @@ import {
   subDays,
   subWeeks,
 } from "date-fns";
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
+import { toZonedTime } from "date-fns-tz";
 
 function calculateGrowth(data, timeRange) {
+  const timeZone = "Africa/Addis_Ababa";
   if (timeRange === "lastMonth") {
     const now = new Date();
     const lastMonthStart = startOfMonth(subMonths(now, 1));
@@ -57,16 +59,17 @@ function calculateGrowth(data, timeRange) {
     }
     return ((lastMonthTotal - prevMonthTotal) / prevMonthTotal) * 100;
   } else {
-    const periodLength = parseInt(timeRange.replace("d", ""));
+    const periodLength = parseInt(timeRange.replace(/[d,w,m]/, ""));
     if (data.length < periodLength * 2) {
       return null;
     }
     const lastPeriodData = data.slice(-periodLength);
+    const previousPeriodData = data.slice(-periodLength * 2, -periodLength);
+
     const lastPeriodTotal = lastPeriodData.reduce(
       (sum, entry) => sum + entry.total,
       0
     );
-    const previousPeriodData = data.slice(-periodLength * 2, -periodLength);
     const previousPeriodTotal = previousPeriodData.reduce(
       (sum, entry) => sum + entry.total,
       0
@@ -126,7 +129,7 @@ function getFullTimeRange(timeRange, now) {
     return { start, end };
   } else if (timeRange.endsWith("d")) {
     const days = parseInt(timeRange.replace("d", ""));
-    const start = subDays(now, days * 2);
+    const start = subDays(now, days * 2 - 1);
     const end = endOfDay(now);
     return { start, end };
   } else if (timeRange.endsWith("w")) {
@@ -176,13 +179,15 @@ export async function GET(request) {
       orderBy: { createdAt: "asc" },
     });
 
+    const timeZone = "Africa/Addis_Ababa";
+
     let currentPeriodStart, currentPeriodEnd;
     if (timeRange === "lastMonth") {
       currentPeriodStart = startOfMonth(subMonths(now, 1));
       currentPeriodEnd = endOfMonth(subMonths(now, 1));
     } else if (timeRange.endsWith("d")) {
       const days = parseInt(timeRange.replace("d", ""));
-      currentPeriodStart = subDays(now, days);
+      currentPeriodStart = subDays(now, days - 1);
       currentPeriodEnd = endOfDay(now);
     } else {
       currentPeriodStart = subDays(now, 7);
@@ -196,16 +201,10 @@ export async function GET(request) {
       })
     );
 
-    // console.log(`Current period orders for time range: ${timeRange}`);
-    // console.log(`Period start: ${currentPeriodStart}, Period end: ${currentPeriodEnd}`);
-    // currentPeriodOrders.forEach(order => {
-    //     console.log(`- Order created at: ${order.createdAt}`);
-    // });
-    // console.log('--- End of timestamps ---');
-
     const hourCounts = {};
     currentPeriodOrders.forEach((o) => {
-      const hour = new Date(o.createdAt).getHours();
+      const localDate = toZonedTime(new Date(o.createdAt), timeZone);
+      const hour = localDate.getHours();
       hourCounts[hour] = (hourCounts[hour] || 0) + 1;
     });
 
@@ -225,7 +224,11 @@ export async function GET(request) {
       peakOrderingHour = `${startHour}${startMeridiem} - ${endHour}${endMeridiem}`;
     }
 
-    const groupBy = timeRange.endsWith("d") ? "d" : "w";
+    const groupBy = timeRange.endsWith("d")
+      ? "d"
+      : timeRange.endsWith("w")
+      ? "w"
+      : "m";
     const revenueByKey = {};
     for (const order of orders) {
       const key = formatKey(new Date(order.createdAt), groupBy);
@@ -256,6 +259,8 @@ export async function GET(request) {
         cursor = addDays(cursor, 1);
       } else if (groupBy === "w") {
         cursor = addWeeks(cursor, 1);
+      } else if (groupBy === "m") {
+        cursor = addMonths(cursor, 1);
       } else {
         break;
       }
@@ -264,14 +269,16 @@ export async function GET(request) {
     const periodLength = timeRange.endsWith("d")
       ? parseInt(timeRange.replace("d", ""))
       : timeRange.endsWith("w")
-        ? parseInt(timeRange.replace("w", ""))
-        : timeRange === "lastMonth"
-          ? 1
-          : 1;
+      ? parseInt(timeRange.replace("w", ""))
+      : timeRange.endsWith("m")
+      ? parseInt(timeRange.replace("m", ""))
+      : 7;
 
     const chartData = fullResult.slice(-periodLength);
     const totalRevenue = chartData.reduce((sum, entry) => sum + entry.total, 0);
-    const growth = calculateGrowth(fullResult, timeRange);
+
+    const growthData = fullResult.slice(-periodLength * 2);
+    const growth = calculateGrowth(growthData, timeRange);
 
     return NextResponse.json({
       data: chartData,
