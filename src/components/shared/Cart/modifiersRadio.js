@@ -1,17 +1,19 @@
 "use client";
 
 import React from 'react';
+import toast from 'react-hot-toast';
 
-export default function ModifierOptionRadio({ itemName, groupName, option, isSelected, onSelect }) {
- const handleRadioChange = () => {
+export default function ModifierOptionRadio({ itemName, groupName, option, isSelected, onSelect, required }) {
+  const handleRadioChange = () => {
     onSelect(itemName, groupName, option.id); 
-};
+  };
+
   return (
     <div className="flex items-center text-xs text-muted-foreground cursor-pointer py-1">
       <input
         type="radio"
         id={`${itemName}-${groupName}-${option.id}`}
-        name={`${itemName}-${groupName}`} // Group radio buttons by item and modifier group
+        name={`${itemName}-${groupName}`}
         checked={isSelected}
         onChange={handleRadioChange}
         className="mr-2"

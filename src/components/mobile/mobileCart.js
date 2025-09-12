@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useCartStore } from "@/lib/store/cart";
 import {
   X,
@@ -10,6 +10,7 @@ import {
   Trash,
   StickyNote,
   ChevronDown,
+  AlertCircle,
 } from "lucide-react";
 import Modal from "../shared/Cart/Modal";
 import { useRouter, usePathname } from "next/navigation";
@@ -18,7 +19,7 @@ import AddonControl from "../shared/Cart/addOnControl";
 import ModifierOptionRadio from "../shared/Cart/modifiersRadio";
 import { useSocket } from "@/hooks/use-socket";
 import { Button } from "../ui/button";
-
+import toast from "react-hot-toast";
 
 import useCartCalculations from "@/hooks/cart/useCartCalculation";
 import useOrderPlacement from "@/hooks/cart/useOrderPlacement";
@@ -27,6 +28,9 @@ export default function MobileCart() {
   const [isExpanded, setIsExpanded] = useState(false);
   const [noteTargetItem, setNoteTargetItem] = useState(null);
   const [expandedItems, setExpandedItems] = useState({});
+  const [showWarning, setShowWarning] = useState(false);
+  const prevCartItemsCount = useRef(0);
+
   const {
     cart,
     addToCart,
@@ -37,7 +41,7 @@ export default function MobileCart() {
     updateAddOnQuantity,
     selectedTable,
   } = useCartStore();
-  
+
   const router = useRouter();
   const pathname = usePathname();
   const isDelivery = pathname === "/waiter/delivery";
@@ -47,7 +51,6 @@ export default function MobileCart() {
   const restaurantId = session?.user.restaurantId;
   const { socket, isConnected } = useSocket(restaurantId);
   const cartItems = Object.values(cart);
-
 
   const { total } = useCartCalculations(cartItems);
   const { placeOrder, loading } = useOrderPlacement(
@@ -65,6 +68,32 @@ export default function MobileCart() {
     }
   }, [socket, restaurantId]);
 
+
+  useEffect(() => {
+    const newExpandedItems = { ...expandedItems };
+    let hasNewRequiredItems = false;
+
+    for (const item of cartItems) {
+      const hasRequiredModifiers = item.modifierGroups?.some(
+        (group) => group.required
+      );
+
+      if (hasRequiredModifiers && !expandedItems[item.name]) {
+        newExpandedItems[item.name] = true;
+        hasNewRequiredItems = true;
+      }
+    }
+
+    if (hasNewRequiredItems) {
+      setExpandedItems(newExpandedItems);
+      setShowWarning(true);
+
+      // Auto-hide warning after 5 seconds
+      const timer = setTimeout(() => setShowWarning(false), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [cartItems, expandedItems]);
+
   const toggleExpand = (itemName) => {
     setExpandedItems((prev) => ({
       ...prev,
@@ -73,15 +102,44 @@ export default function MobileCart() {
   };
 
   const validateRequiredModifiers = () => {
+    let isValid = true;
+    const itemsWithMissingModifiers = [];
+
     for (const item of cartItems) {
       for (const group of item.modifierGroups || []) {
-        if (group.required && (!group.selectedOptions || group.selectedOptions.length === 0)) {
-          toast.error(`Please select a required modifier for "${item.name}".`);
-          return false;
+        if (
+          group.required &&
+          (!group.selectedOptions || group.selectedOptions.length === 0)
+        ) {
+          itemsWithMissingModifiers.push({
+            itemName: item.name,
+            groupName: group.name,
+          });
+          isValid = false;
+
+          // Ensure this item is expanded to show the required modifier
+          setExpandedItems((prev) => ({
+            ...prev,
+            [item.name]: true,
+          }));
         }
       }
     }
-    return true;
+
+    if (itemsWithMissingModifiers.length > 0) {
+      if (itemsWithMissingModifiers.length === 1) {
+        toast.error(
+          `Please select a required modifier for "${itemsWithMissingModifiers[0].itemName}" - ${itemsWithMissingModifiers[0].groupName}.`
+        );
+      } else {
+        toast.error(
+          `Please select required modifiers for ${itemsWithMissingModifiers.length} items. Expand each item to see options.`
+        );
+      }
+      setShowWarning(true);
+    }
+
+    return isValid;
   };
 
   const handlePlaceOrder = () => {
@@ -106,9 +164,7 @@ export default function MobileCart() {
           aria-label="Open cart"
         >
           <ShoppingCart className="w-5 h-5" />
-          <span className="text-sm font-semibold">
-            {total.toFixed(2)} Br
-          </span>
+          <span className="text-sm font-semibold">{total.toFixed(2)} Br</span>
         </Button>
       )}
 
@@ -124,6 +180,27 @@ export default function MobileCart() {
               <X className="w-6 h-6 text-popover-foreground" />
             </Button>
           </div>
+
+          {/* Attention-Grabbing Warning Banner */}
+          {showWarning && (
+            <div className="bg-amber-50 border border-amber-200 px-3 py-2 mx-2 my-2 rounded-lg">
+              <div className="flex items-center justify-between text-amber-700">
+                <div className="flex items-center gap-1.5">
+                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                  <p className="text-xs font-medium">
+                    Required options need selection
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowWarning(false)}
+                  className="text-amber-600 hover:text-amber-800 hover:bg-amber-100 rounded-full p-0.5 transition-colors"
+                  aria-label="Dismiss warning"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+          )}
           {noteTargetItem && (
             <Modal
               title={`Note for ${noteTargetItem.name}`}
@@ -158,15 +235,26 @@ export default function MobileCart() {
               );
               const totalPrice = basePriceTotal + addOnsTotal + modifiersTotal;
 
+              // Check if this item has required modifiers that aren't selected
+              const hasUnselectedRequiredModifiers = item.modifierGroups?.some(
+                (group) =>
+                  group.required &&
+                  (!group.selectedOptions || group.selectedOptions.length === 0)
+              );
+
               return (
                 <div
                   key={item.name}
-                  className="bg-card rounded-xl p-3 shadow-sm space-y-2"
+                  className={`bg-card rounded-xl p-3 shadow-sm space-y-2 ${
+                    hasUnselectedRequiredModifiers
+                      ? "border-2 border-amber-400"
+                      : "border"
+                  }`}
                   role="region"
                   aria-label={`Cart item: ${item.name}`}
                 >
                   <div className="flex justify-between items-center">
-                    <div>
+                    <div className="flex-1">
                       <p className="font-medium text-card-foreground">
                         {item.name}
                       </p>
@@ -180,6 +268,12 @@ export default function MobileCart() {
                         <p className="text-[11px] text-muted-foreground italic mt-1">
                           📝 {item.note}
                         </p>
+                      )}
+                      {hasUnselectedRequiredModifiers && (
+                        <div className="flex items-center gap-1 mt-1 text-amber-600 text-xs font-semibold bg-amber-50 px-2 py-1 rounded">
+                          <AlertCircle size={12} />
+                          <span>REQUIRED: Please select options below</span>
+                        </div>
                       )}
                     </div>
                     <div className="flex items-center gap-2">
@@ -291,6 +385,11 @@ export default function MobileCart() {
                             <div key={group.id} className="mb-2">
                               <p className="font-normal text-sm text-muted-foreground">
                                 {group.name}
+                                {group.required && (
+                                  <span className="text-red-500 ml-1">
+                                    * REQUIRED
+                                  </span>
+                                )}
                               </p>
                               {(group.options || []).map((opt) => {
                                 const isSelected = (
@@ -303,6 +402,7 @@ export default function MobileCart() {
                                     groupName={group.name}
                                     option={opt}
                                     isSelected={isSelected}
+                                    required={group.required}
                                     onSelect={() =>
                                       selectModifierOption(
                                         item.name,
@@ -357,10 +457,10 @@ export default function MobileCart() {
               {loading
                 ? "Placing Order..."
                 : isDelivery
-                ? "Place Order"
-                : selectedTable
-                ? `Submit Order for Table: ${selectedTable.name}`
-                : "Assign Table"}
+                  ? "Place Order"
+                  : selectedTable
+                    ? `Submit Order for Table: ${selectedTable.name}`
+                    : "Assign Table"}
             </Button>
           </div>
         </div>

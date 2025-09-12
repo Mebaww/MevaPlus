@@ -12,7 +12,11 @@ export default function Menu({ categories, allDishes }) {
     let dishes = allDishes;
 
     if (activeCategory !== "All") {
-      dishes = dishes.filter((dish) => dish.category?.name === activeCategory);
+      dishes = dishes.filter((dish) =>
+        activeCategory === "Uncategorized"
+          ? !dish.category
+          : dish.category?.name === activeCategory
+      );
     }
 
     if (search.trim()) {

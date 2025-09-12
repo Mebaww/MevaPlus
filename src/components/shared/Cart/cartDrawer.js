@@ -1,9 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useCartStore } from "@/lib/store/cart";
 import { useRouter } from "next/navigation";
-import { Minus, Plus, StickyNote, ChevronDown } from "lucide-react";
+import {
+  Minus,
+  Plus,
+  StickyNote,
+  ChevronDown,
+  AlertCircle,
+  X,
+} from "lucide-react";
 import { useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import Modal from "./Modal";
@@ -36,6 +43,8 @@ const CartDrawer = () => {
   const { socket, isConnected } = useSocket(restaurantId);
   const [noteModalItem, setNoteModalItem] = useState(null);
   const [expandedItems, setExpandedItems] = useState({});
+  const [showWarning, setShowWarning] = useState(false);
+  const initialRender = useRef(true);
 
   const { total } = useCartCalculations(items);
   const { placeOrder, loading } = useOrderPlacement(
@@ -54,6 +63,33 @@ const CartDrawer = () => {
     }
   }, [socket, restaurantId]);
 
+  // Fixed useEffect to handle default expansion for required modifiers
+  useEffect(() => {
+    // Check if new items with required modifiers were added
+    const newExpandedItems = { ...expandedItems };
+    let hasNewRequiredItems = false;
+
+    for (const item of items) {
+      const hasRequiredModifiers = item.modifierGroups?.some(
+        (group) => group.required
+      );
+
+      if (hasRequiredModifiers && !expandedItems[item.name]) {
+        newExpandedItems[item.name] = true;
+        hasNewRequiredItems = true;
+      }
+    }
+
+    if (hasNewRequiredItems) {
+      setExpandedItems(newExpandedItems);
+      setShowWarning(true);
+
+      // Auto-hide warning after 5 seconds
+      const timer = setTimeout(() => setShowWarning(false), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [items, expandedItems]);
+
   const toggleExpand = (itemName) => {
     setExpandedItems((prev) => ({
       ...prev,
@@ -62,18 +98,44 @@ const CartDrawer = () => {
   };
 
   const validateRequiredModifiers = () => {
+    let isValid = true;
+    const itemsWithMissingModifiers = [];
+
     for (const item of items) {
       for (const group of item.modifierGroups || []) {
         if (
           group.required &&
           (!group.selectedOptions || group.selectedOptions.length === 0)
         ) {
-          toast.error(`Please select a required modifier for "${item.name}".`);
-          return false;
+          itemsWithMissingModifiers.push({
+            itemName: item.name,
+            groupName: group.name,
+          });
+          isValid = false;
+
+          // Ensure this item is expanded to show the required modifier
+          setExpandedItems((prev) => ({
+            ...prev,
+            [item.name]: true,
+          }));
         }
       }
     }
-    return true;
+
+    if (itemsWithMissingModifiers.length > 0) {
+      if (itemsWithMissingModifiers.length === 1) {
+        toast.error(
+          `Please select a required modifier for "${itemsWithMissingModifiers[0].itemName}" - ${itemsWithMissingModifiers[0].groupName}.`
+        );
+      } else {
+        toast.error(
+          `Please select required modifiers for ${itemsWithMissingModifiers.length} items. Expand each item to see options.`
+        );
+      }
+      setShowWarning(true);
+    }
+
+    return isValid;
   };
 
   const handlePlaceOrder = () => {
@@ -97,7 +159,29 @@ const CartDrawer = () => {
             Current Order
           </h2>
         </div>
-        <div className="flex-1 overflow-y-auto px-2 py-3 space-y-3 bg-background">
+
+        {/* Attention-Grabbing Warning Banner */}
+        {showWarning && (
+          <div className="bg-amber-50 border border-amber-200 px-3 py-2 mx-2 my-2 rounded-lg">
+            <div className="flex items-center justify-between text-amber-700">
+              <div className="flex items-center gap-1.5">
+                <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                <p className="text-xs font-medium">
+                  Required options need selection
+                </p>
+              </div>
+              <button
+                onClick={() => setShowWarning(false)}
+                className="text-amber-600 hover:text-amber-800 hover:bg-amber-100 rounded-full p-0.5 transition-colors"
+                aria-label="Dismiss warning"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="flex-1 overflow-y-auto px-2 py-1.5 space-y-3 bg-background">
           {items.map((item, idx) => {
             const basePrice = item.price * item.quantity;
             const selectedAddons = (item.directAddOns || []).filter(
@@ -117,12 +201,23 @@ const CartDrawer = () => {
             );
             const totalPrice = basePrice + addOnsTotal + modifiersTotal;
 
+            // Check if this item has required modifiers that aren't selected
+            const hasUnselectedRequiredModifiers = item.modifierGroups?.some(
+              (group) =>
+                group.required &&
+                (!group.selectedOptions || group.selectedOptions.length === 0)
+            );
+
             const isExpanded = expandedItems[item.name];
 
             return (
               <div
                 key={idx}
-                className="bg-card border p-3 rounded-xl shadow-md space-y-2 relative"
+                className={`bg-card border p-3 rounded-xl shadow-md space-y-2 relative ${
+                  hasUnselectedRequiredModifiers
+                    ? "border-2 border-amber-400"
+                    : "border"
+                }`}
               >
                 <div className="flex justify-between items-start gap-4">
                   <div className="flex-1">
@@ -136,6 +231,12 @@ const CartDrawer = () => {
                       <p className="text-[11px] text-card-foreground italic mt-1">
                         📝 {item.note}
                       </p>
+                    )}
+                    {hasUnselectedRequiredModifiers && (
+                      <div className="flex items-center gap-1 mt-1 text-amber-600 text-xs font-semibold bg-amber-50 px-2 py-1 rounded">
+                        <AlertCircle size={12} />
+                        <span>REQUIRED: Please select options below</span>
+                      </div>
                     )}
                   </div>
                   <div className="text-right text-sm font-semibold text-popover-foreground whitespace-nowrap">
@@ -152,7 +253,10 @@ const CartDrawer = () => {
                     {item.modifierGroups?.map((group, gi) => (
                       <div key={gi} className="mb-2 mt-1">
                         <p className="font-semibold text-sm text-muted-foreground">
-                          {group.name}
+                          {group.name}{" "}
+                          {group.required && (
+                            <span className="text-red-500">* REQUIRED</span>
+                          )}
                         </p>
                         {(group.options || []).map((opt, oi) => {
                           const isSelected = (group.selectedOptions || []).some(
@@ -165,6 +269,7 @@ const CartDrawer = () => {
                               groupName={group.name}
                               option={opt}
                               isSelected={isSelected}
+                              required={group.required}
                               onSelect={(itemName, groupName, optionId) =>
                                 useCartStore
                                   .getState()

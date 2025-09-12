@@ -21,6 +21,8 @@ export default function DeliveryPage() {
       setLoading(true);
       setError(null);
 
+      let fetchedData = null;
+
       // First try to load cached delivery menu
       try {
         const cached = await deliveryCache.get();
@@ -28,26 +30,46 @@ export default function DeliveryPage() {
           setCategories(cached.categories || []);
           setAllDishes(cached.allDishes || []);
           console.log('📦 Using cached delivery data');
+          // Use cached data for immediate render, but still try to fetch fresh data
+          fetchedData = cached;
         }
       } catch (cacheError) {
         console.warn('Cache read failed:', cacheError);
       }
 
-      // Then try to fetch fresh data if online
+     
       if (navigator.onLine) {
         try {
           const response = await axios.get("/api/waiter/delivery");
           const data = response.data;
+
+          // Create a map to quickly look up categories by ID
+          const categoryMap = new Map();
+          data.categories.forEach(cat => {
+            categoryMap.set(cat.id, cat);
+          });
+          
+          // Combine dishes with their full category objects
+          const dishesWithCategories = data.allDishes.map(dish => ({
+            ...dish,
+            category: categoryMap.get(dish.categoryId) || null // Assign the full category object or null
+          }));
+
           setCategories(data.categories);
-          setAllDishes(data.allDishes);
-          await deliveryCache.set(data);
+          setAllDishes(dishesWithCategories);
+          
+          await deliveryCache.set({
+            categories: data.categories,
+            allDishes: dishesWithCategories
+          });
+          
           console.log('✅ Fresh delivery data loaded and cached');
         } catch (error) {
           console.error('❌ Online fetch failed:', error);
           setError('Failed to fetch fresh data');
           
           // If no cached data was available, set empty state
-          if (categories.length === 0) {
+          if (!fetchedData) {
             setCategories([]);
             setAllDishes([]);
           }

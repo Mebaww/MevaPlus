@@ -18,22 +18,99 @@ export async function GET() {
     return NextResponse.json({ categories: [], allDishes: [] });
   }
 
+  // Fetch categories, including their dishes
   const categories = await prisma.category.findMany({
     where: { restaurantId, isDeleted: false },
+    select: {
+      id: true,
+      name: true,
+      dishes: {
+        where: {
+          isDeleted: false,
+        },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          image: true,
+          price: true,
+          isFasting: true,
+          available: true,
+          categoryId: true,
+          restaurantId: true,
+          // You must explicitly list all other fields you want to include
+          directAddOns: {
+            where: { isDeleted: false },
+            select: {
+              id: true,
+              name: true,
+              price: true,
+              dishId: true,
+              restaurantId: true,
+            },
+          },
+          ModifierGroup: {
+            where: { isDeleted: false },
+            select: {
+              id: true,
+              name: true,
+              required: true,
+              minSelect: true,
+              maxSelect: true,
+              options: {
+                where: { isDeleted: false },
+                select: {
+                  id: true,
+                  name: true,
+                  price: true,
+                  modifierGroupId: true,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
   });
 
+  // Fetch all dishes and select fields
   const allDishes = await prisma.dish.findMany({
     where: { restaurantId, available: true, isDeleted: false },
-    include: {
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      image: true,
+      price: true,
+      isFasting: true,
+      available: true,
+      categoryId: true,
+      restaurantId: true,
       directAddOns: {
-        where: { isDeleted: false, restaurantId },
+        where: { isDeleted: false },
+        select: {
+          id: true,
+          name: true,
+          price: true,
+          dishId: true,
+          restaurantId: true,
+        },
       },
       ModifierGroup: {
         where: { isDeleted: false },
-        include: {
+        select: {
+          id: true,
+          name: true,
+          required: true,
+          minSelect: true,
+          maxSelect: true,
           options: {
-            where: {
-              isDeleted: false,
+            where: { isDeleted: false },
+            select: {
+              id: true,
+              name: true,
+              price: true,
+              modifierGroupId: true,
             },
           },
         },
