@@ -31,8 +31,14 @@ export async function POST(req) {
 
 export async function PUT(req, { params }) {
   const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "owner") {
-    return new Response("Unauthorized", { status: 401 });
+  const allowedRoles = ["owner"];
+
+  // Check authentication
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
   }
 
   const { name, seats, shape } = await req.json();
@@ -51,11 +57,15 @@ export async function PUT(req, { params }) {
 export async function DELETE(req, { params }) {
   const session = await getServerSession(authOptions);
 
+  const allowedRoles = ["owner"];
 
-  if (!session || session.user.role !== "owner") {
-    return new Response("Unauthorized", { status: 401 });
+  // Check authentication
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
   }
-
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
   const id = parseInt(params.id);
 
   try {

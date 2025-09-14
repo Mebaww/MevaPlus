@@ -7,8 +7,14 @@ import { authOptions } from "@/lib/authOptions";
 export async function POST(req) {
   const session = await getServerSession(authOptions);
 
-  if (!session || session.user.role !== "owner") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const allowedRoles = ["owner"];
+
+  // Check authentication
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
   }
 
   const body = await req.json();

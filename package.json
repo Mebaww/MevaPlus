@@ -34,6 +34,7 @@
     "@react-hook/media-query": "^1.1.1",
     "@serwist/next": "^9.2.1",
     "@tanstack/react-table": "^8.21.3",
+    "@vercel/blob": "^1.1.1",
     "autoprefixer": "^10.4.21",
     "axios": "^1.10.0",
     "bcrypt": "^6.0.0",

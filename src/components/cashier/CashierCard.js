@@ -104,8 +104,8 @@ const CashierCard = ({ pendingOrders, onApprove, onCancel }) => {
             )}
             {order.user && (
               <p className="text-xs text-muted-foreground">
-                <span className="font-semibold">User:</span> {order.user.name} (
-                {order.user.personalPhone})
+                <span className="font-semibold">Taken by:</span> {order.user.name}
+               
               </p>
             )}
           </CardContent>

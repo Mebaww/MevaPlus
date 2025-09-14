@@ -9,7 +9,7 @@ export async function GET(req) {
   const session = await getServerSession(authOptions);
   const restaurantId = session?.user?.restaurantId;
 
- const allowedRoles = ["cashier", "owner", "manager", "waiter"];
+ const allowedRoles = ["cashier", "owner", "manager", "waiter", "kitchen"];
  
   if (!session) {
   return new Response("Unauthorized", { status: 403 });

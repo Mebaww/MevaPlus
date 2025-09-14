@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
+import { NextResponse } from "next/server";
 
 export async function GET(req) {
   const session = await getServerSession(authOptions);
@@ -13,151 +14,162 @@ export async function GET(req) {
     return new Response("Unauthorized", { status: 403 });
   }
 
-  // ✅ Safe access to restaurantId
   const restaurantId = session?.user?.restaurantId;
   if (!restaurantId) {
-    return new Response("Restaurant ID not found", { status: 400 });
+    return NextResponse.json({ categories: [], allDishes: [], orders: [] });
   }
 
   try {
-    const [allDishes, categories, orders] = await Promise.all([
+    const globalAddOns = await prisma.addOn.findMany({
+      where: {
+        restaurantId,
+        isDeleted: false,
+        dishId: null, // Fetch only global add-ons
+      },
+      select: {
+        id: true,
+        name: true,
+        price: true,
+      },
+    });
+
+    const [dishes, categories, orders] = await Promise.all([
+      // Fetch all dishes and their specific add-ons
       prisma.dish.findMany({
-        where: { 
-          restaurantId, 
-          available: true, 
-          isDeleted: false 
+        where: {
+          restaurantId,
+          available: true,
+          isDeleted: false,
         },
-        include: {
-          category: {
-            where: { isDeleted: false },
-          },
-          directAddOns: { 
-            where: { 
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          image: true,
+          price: true,
+          isFasting: true,
+          available: true,
+          categoryId: true,
+          restaurantId: true,
+          directAddOns: {
+            where: {
               isDeleted: false,
-              // ✅ Also filter add-ons by restaurant for security
-              restaurantId 
-            } 
+              restaurantId,
+            },
+            select: {
+              id: true,
+              name: true,
+              price: true,
+            },
           },
           ModifierGroup: {
-            where: { 
+            where: {
               isDeleted: false,
-              // ✅ Also filter modifier groups by restaurant
-              restaurantId 
+              restaurantId,
             },
-            include: {
+            select: {
+              id: true,
+              name: true,
+              required: true,
+              minSelect: true,
+              maxSelect: true,
               options: {
-                where: { 
-                  isDeleted: false,
-                  // ✅ Also ensure options belong to correct modifier group
-                  modifierGroup: {
-                    isDeleted: false,
-                    restaurantId
-                  }
-                },
+                where: { isDeleted: false },
+                select: { id: true, name: true, price: true },
               },
             },
           },
         },
       }),
-
+      // Fetch categories
       prisma.category.findMany({
-        where: { 
-          restaurantId, 
-          isDeleted: false 
-        },
+        where: { restaurantId, isDeleted: false },
+        select: { id: true, name: true },
       }),
-
+      // Fetch orders
       prisma.order.findMany({
         where: {
           restaurantId,
-          status: {
-            notIn: ["completed", "cancelled", "on_dine"],
-          },
-        
+          status: { notIn: ["completed", "cancelled", "on_dine"] },
           items: {
             some: {
               isVoided: false,
-              dish: {
-                isDeleted: false
-              }
-            }
-          }
-        },
-        include: {
-          items: {
-            where: {
-              isVoided: false, //  Filter out voided items
-              dish: {
-                isDeleted: false, //  Filter items with deleted dishes
-                available: true   //  Filter items with unavailable dishes
-              }
+              dish: { isDeleted: false },
             },
-            include: {
-              dish: true,
+          },
+        },
+        // Using select to omit 'isDeleted' and other unwanted fields
+        select: {
+          id: true,
+          total: true,
+
+          status: true,
+          type: true,
+          createdAt: true,
+
+          tableId: true,
+          userId: true,
+          items: {
+            where: { isVoided: false },
+            select: {
+              id: true,
+              totalPrice: true,
+              quantity: true,
+              note: true,
+              dish: {
+                select: { id: true, name: true, price: true },
+              },
               addOns: {
-                where: {
-                  addOn: {
-                    isDeleted: false,
-                    restaurantId // ✅ Security: ensure add-on belongs to this restaurant
-                  },
-                },
-                include: {
-                  addOn: true,
+                where: { addOn: { isDeleted: false } },
+                select: {
+                  id: true,
+                  addOn: { select: { id: true, name: true, price: true } },
                 },
               },
               modifierSelections: {
-              where: {
+                where: { modifierOption: { isDeleted: false } },
+                select: {
+                  id: true,
                   modifierOption: {
-                    isDeleted: false,
-                    modifierGroup: {
-                      isDeleted: false,
-                      restaurantId
-                    }
-                  }
+                    select: {
+                      id: true,
+                      name: true,
+                      price: true,
+                      modifierGroup: { select: { id: true, name: true } },
+                    },
+                  },
                 },
-                include: {
-                  modifierOption: {
-                    include: {
-                      modifierGroup: true
-                    }
-                  }
-                }
-              }
+              },
             },
           },
           table: {
-            where: { 
-              isDeleted: false,
-              restaurantId // ✅ Security: ensure table belongs to this restaurant
-            },
-            select: {
-              name: true,
-              status: true,
-            },
+            where: { isDeleted: false },
+            select: { name: true, status: true },
           },
           user: {
-            select: {
-              name: true,
-              role: true
-            }
-          }
+            select: { name: true, role: true },
+          },
         },
-        orderBy: {
-          createdAt: 'desc' // ✅ Better ordering for recent orders first
-        }
+        orderBy: { createdAt: "desc" },
       }),
     ]);
 
-    return Response.json({ allDishes, categories, orders });
+    // Combine dish-specific add-ons with global add-ons
+    const allDishes = dishes.map((dish) => ({
+      ...dish,
+      directAddOns: [...dish.directAddOns, ...globalAddOns],
+    }));
+
+    return NextResponse.json({ allDishes, categories, orders });
   } catch (error) {
-    console.error("Error fetching menu data:", error);
-    return Response.json(
-      { 
-        allDishes: [], 
-        categories: [], 
+    console.error("Error fetching data:", error);
+    return NextResponse.json(
+      {
+        allDishes: [],
+        categories: [],
         orders: [],
-        error: "Failed to fetch data" 
-      }, 
+        error: "Failed to fetch data",
+      },
       { status: 500 }
     );
   }

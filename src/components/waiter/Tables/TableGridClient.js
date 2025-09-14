@@ -7,7 +7,7 @@ import { useCartStore } from "@/lib/store/cart";
 import TableCard from "./TableCard";
 import { useOfflineCartStore } from "@/lib/store/offlineCart";
 
-export default function TableGridClient({ tables, visits }) {
+export default function TableGridClient({ tables, visits, globalAddons }) {
   const [localTables, setLocalTables] = useState(tables);
   const [localVisits, setLocalVisits] = useState(visits);
 
@@ -15,8 +15,7 @@ export default function TableGridClient({ tables, visits }) {
   const setSelectedTable = useCartStore((s) => s.setSelectedTable);
 
   const offlineOrders = useOfflineCartStore((s) => s.ordersQueue);
-  const cancelOfflineOrder = useOfflineCartStore((s) => s.cancelOfflineOrder);
-  const completeOfflineOrder = useOfflineCartStore((s) => s.completeOrder);
+
 
   const { data: session } = useSession();
   const restaurantId = session?.user?.restaurantId;
@@ -24,7 +23,7 @@ export default function TableGridClient({ tables, visits }) {
 
   // Merge online visits and offline orders
   const mergedVisits = useMemo(() => {
-    const offlineMapped =  (offlineOrders ?? []).map((o) => ({
+    const offlineMapped = (offlineOrders ?? []).map((o) => ({
       id: o.offlineId,
       tableId: o.tableId,
       orders: [{ ...o, offline: true }],
@@ -52,7 +51,9 @@ export default function TableGridClient({ tables, visits }) {
         const hasActiveOrders = mergedVisits.some(
           (v) =>
             v.tableId === table.id &&
-            v.orders.some((o) => o.status !== "completed" && o.status !== "cancelled")
+            v.orders.some(
+              (o) => o.status !== "completed" && o.status !== "cancelled"
+            )
         );
         return { ...table, status: hasActiveOrders ? "on_dine" : "available" };
       })
@@ -71,10 +72,19 @@ export default function TableGridClient({ tables, visits }) {
         const visitExists = prev.find((v) => v.id === newOrder.visitId);
         if (visitExists) {
           return prev.map((v) =>
-            v.id === newOrder.visitId ? { ...v, orders: [...v.orders, newOrder] } : v
+            v.id === newOrder.visitId
+              ? { ...v, orders: [...v.orders, newOrder] }
+              : v
           );
         } else {
-          return [...prev, { id: newOrder.visitId, tableId: newOrder.tableId, orders: [newOrder] }];
+          return [
+            ...prev,
+            {
+              id: newOrder.visitId,
+              tableId: newOrder.tableId,
+              orders: [newOrder],
+            },
+          ];
         }
       });
     };
@@ -140,13 +150,12 @@ export default function TableGridClient({ tables, visits }) {
             status={table.status}
             shape={table.shape}
             capacity={table.seats}
+            globalAddons={globalAddons}
             selected={selectedTable?.id === table.id}
             visits={tableVisits}
             activeVisit={activeVisit}
             activeOrders={activeOrders}
             onSelect={() => handleSelect(table)}
-            cancelOfflineOrder={cancelOfflineOrder}
-            completeOfflineOrder={completeOfflineOrder}
           />
         );
       })}

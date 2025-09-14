@@ -7,15 +7,22 @@ import { NextResponse } from "next/server";
 export async function GET(req) {
   try {
     const session = await getServerSession(authOptions);
-    if (!session) {
-      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-    }
+     const allowedRoles = ["owner"];
+
+  // Check authentication
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
 
     const restaurantId = session.user.restaurantId;
 
     const settings = await prisma.restaurantSettings.findUnique({
       where: { restaurantId },
     });
+
 
     return NextResponse.json(settings);
   } catch (error) {
@@ -35,7 +42,7 @@ export async function PATCH(req) {
 
     const updated = await prisma.restaurantSettings.update({
       where: { restaurantId },
-      data: body, // assuming body matches your schema
+      data: body, 
     });
 
     return NextResponse.json(updated);

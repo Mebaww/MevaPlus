@@ -4,9 +4,9 @@ import { getServerSession } from "next-auth";
 
 
 export async function PATCH(req, { params }) {
-  const id = await parseInt(params.id);
+  const id =  parseInt(params.id);
   const session = await getServerSession(authOptions);
-  const allowedRoles = ["cashier", "owner", "manager", "waiter"];
+  const allowedRoles = ["cashier", "owner", "manager"];
  
   if (!session) {
   return new Response("Unauthorized", { status: 403 });

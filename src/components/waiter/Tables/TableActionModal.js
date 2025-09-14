@@ -32,6 +32,7 @@ export default function TableActionDialog({
   open,
   onClose,
   tableId,
+  globalAddons,
   tableName,
   visits = [],
 }) {
@@ -51,12 +52,10 @@ export default function TableActionDialog({
   const [loading, setLoading] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null);
 
-  // Generate a unique key for each order
   const getOrderKey = useCallback((order) => {
     return order.id ? `online-${order.id}` : `offline-${order.offlineId}`;
   }, []);
 
-  // FIX: Combine and de-duplicate server and offline orders to prevent key errors
   const allOrders = [
     ...visits.flatMap((v) => v.orders || []),
     ...(ordersQueue ?? []).filter((o) => o.tableId === tableId),
@@ -151,9 +150,12 @@ export default function TableActionDialog({
   }, [navigator.onLine, ordersQueue, syncOrders]);
 
   // Check if the complete button should be disabled
+  const allowedRolesForOverride = ["owner", "manager", "cashier"];
+  const canOverrideStatus = allowedRolesForOverride.includes(session?.user?.role);
+  
   const isCompleteButtonDisabled = !selectedOrder ||
     loading ||
-    (selectedOrder && !["on_dine"].includes(selectedOrder.status));
+    (selectedOrder && !canOverrideStatus && selectedOrder.status !== "on_dine");
 
   return (
     <>
@@ -248,6 +250,7 @@ export default function TableActionDialog({
 
       {showAddOnModal && selectedOrder && (
         <AddOnModal
+          globalAddOns={globalAddons}
           orderId={selectedOrder.id || selectedOrder.offlineId}
           dish={selectedOrder.items?.[0]?.dish}
           onClose={() => setShowAddOnModal(false)}

@@ -1,7 +1,19 @@
+import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
+import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 
 export async function POST(req) {
+  const session = await getServerSession(authOptions);
+  const allowedRoles = ["cashier", "owner", "manager", "waiter"];
+
+  if (!session) {
+
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
   try {
     const body = await req.json();
     const { orderId, dishId, addOns } = body;
@@ -12,7 +24,6 @@ export async function POST(req) {
         { status: 400 }
       );
     }
-
     const order = await prisma.order.findUnique({
       where: { id: orderId },
       include: { items: true },
@@ -24,7 +35,6 @@ export async function POST(req) {
         { status: 404 }
       );
     }
-
     const existingItem = order.items.find((item) => item.dishId === dishId);
 
     if (!existingItem) {
@@ -76,6 +86,9 @@ export async function POST(req) {
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (err) {
     console.error("Add-on ordering error:", err);
-    return NextResponse.json({ success: false, error: "Server error" }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: "Server error" },
+      { status: 500 }
+    );
   }
 }

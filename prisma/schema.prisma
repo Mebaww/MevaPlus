@@ -284,7 +284,7 @@ model ModifierGroup {
   isDeleted                Boolean                   @default(false)
   deletedAt                DateTime?
   restaurant               Restaurant                @relation(fields: [restaurantId], references: [id])
-  dish                     Dish?                     @relation(fields: [dishId], references: [id])
+  dish                     Dish?                    @relation(fields: [dishId], references: [id])
   options                  ModifierOption[]
   dishes                   Dish[]                    @relation("DishModifierGroups")
   orderItemModifierOptions OrderItemModifierOption[]

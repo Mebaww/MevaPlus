@@ -47,15 +47,15 @@
     }, [status, restaurantId]);
 
     const handleNewOrder = useCallback((newOrder) => {
-      console.log("New order received:", newOrder);
+      // console.log("New order received:", newOrder);
       setPendingOrders((prev) => [...prev, newOrder.order]);
     }, []);
 
     const handleOrderUpdate = useCallback((updatedOrder) => {
-      console.log("Order update received:", updatedOrder);
+      // console.log("Order update received:", updatedOrder);
       setPendingOrders((prev) => {
         // Check if the order is cancelled or completed
-        console.log("status :", updatedOrder.order.status);
+        // console.log("status :", updatedOrder.order.status);
         if (
           updatedOrder.order.status === "cancelled" ||
           updatedOrder.order.status === "completed"

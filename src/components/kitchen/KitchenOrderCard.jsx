@@ -58,7 +58,7 @@ export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
           order: updatedOrder,
           room: restaurantId,
         });
-        console.log("Order Status updated: ", updatedOrder);
+        // console.log("Order Status updated: ", updatedOrder);
       } else {
         toast.error("Failed to update status. Reverting change.");
         // Revert the status if the server call fails

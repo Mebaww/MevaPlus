@@ -8,7 +8,7 @@ import { tableCache } from "@/components/indexeddb";
 import { useCacheUpdater } from "@/hooks/useCacheUpdater";
 
 export default function TableGrid() {
-  const [data, setData] = useState({ tables: [], visits: [] });
+  const [data, setData] = useState({ tables: [], visits: [] , globalAddOns: []});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -44,7 +44,7 @@ export default function TableGrid() {
         
         // If we don't have cached data, set empty state
         if (!data.tables.length) {
-          setData({ tables: [], visits: [] });
+          setData({ tables: [], visits: [], globalAddOns: [] });
         }
       }
     } else {
@@ -93,7 +93,7 @@ export default function TableGrid() {
           ⚡ {error}
         </div>
       )}
-      <TableGridClient tables={data.tables} visits={data.visits} />
+      <TableGridClient tables={data.tables} visits={data.visits} globalAddons={data.globalAddOns} />
     </div>
   );
 }

@@ -17,6 +17,9 @@ const RegisterForm = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [serverError, setServerError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [logoFile, setLogoFile] = useState(null);
+  const [logoPreview, setLogoPreview] = useState(null);
+
   const router = useRouter();
 
   const {
@@ -36,128 +39,106 @@ const RegisterForm = () => {
       personalPhone: "",
       restaurantName: "",
       primaryPhone: "",
-      secondaryPhone: "",
+     
     },
   });
-
-  const watchedValues = watch();
 
   const steps = [
     {
       title: "Create Your Account",
       description: "Start with your basic information",
-      fields: ["name", "email", "password", "confirmPassword"]
+      fields: ["name", "email", "password", "confirmPassword"],
     },
     {
       title: "Restaurant Details",
       description: "Tell us about your business",
-      fields: ["personalPhone", "restaurantName", "primaryPhone", "secondaryPhone"]
-    }
+      fields: [
+        "personalPhone",
+        "restaurantName",
+        "primaryPhone",
+        "secondaryPhone",
+      ],
+    },
+    {
+      title: "Upload Logo (Optional)",
+      description: "Add your restaurant logo for branding",
+      fields: [],
+    },
   ];
 
+  const formFields = {
+    name: { label: "Full Name", type: "text", placeholder: "Your full name" },
+    email: { label: "Email Address", type: "email", placeholder: "john@example.com" },
+    password: { label: "Password", type: "password", placeholder: "••••••••" },
+    confirmPassword: { label: "Confirm Password", type: "password", placeholder: "••••••••" },
+    personalPhone: { label: "Personal Phone", type: "tel", placeholder: "+251912345678" },
+    restaurantName: { label: "Restaurant Name", type: "text", placeholder: "Your restaurant name" },
+    primaryPhone: { label: "Primary Phone", type: "tel", placeholder: "0912345678" },
+    secondaryPhone: { label: "Secondary Phone (Optional)", type: "tel", placeholder: "0912345679" },
+  };
+
+  const progressPercentage = (currentStep / steps.length) * 100;
+
+  // Navigation
   const handleNext = async () => {
     const currentFields = steps[currentStep - 1].fields;
     const isValid = await trigger(currentFields);
-    
-    if (isValid) {
-      setCurrentStep(prev => prev + 1);
-      setServerError("");
-    }
+    if (isValid) setCurrentStep((prev) => prev + 1);
   };
 
-  const handleBack = () => {
-    setCurrentStep(prev => prev - 1);
-    setServerError("");
+  const handleBack = () => setCurrentStep((prev) => prev - 1);
+
+  // Logo handling
+  const handleLogoChange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setLogoFile(file);
+    setLogoPreview(URL.createObjectURL(file));
   };
 
-  const handleRegistration = async (formData) => {
+  const handleRemoveLogo = () => {
+    setLogoFile(null);
+    setLogoPreview(null);
+  };
+
+  // Final submission
+  const handleRegistration = async (data) => {
     setServerError("");
     setIsSubmitting(true);
 
     try {
-      const { confirmPassword, ...registrationData } = formData;
-      const response = await axios.post("/api/register", registrationData);
-      toast.success("Registration Complete")
-      if (response.data?.message) {
-        await handleAutoLogin(formData.email, formData.password);
+      const formData = new FormData();
+      formData.append("data", JSON.stringify(data));
+      if (logoFile) formData.append("logo", logoFile);
+
+      const response = await axios.post("/api/register", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+
+      toast.success("Registration complete!");
+
+      // Auto-login
+      const signInResult = await signIn("credentials", {
+        email: data.email,
+        password: data.password,
+        redirect: false,
+      });
+
+      if (signInResult?.error) {
+        setServerError("Registration successful! Please log in manually.");
+      } else {
+        router.push("/");
       }
-    } catch (error) {
-      handleRegistrationError(error);
+    } catch (err) {
+      setServerError(err.response?.data?.message || "Registration failed. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleAutoLogin = async (email, password) => {
-    const signInResult = await signIn("credentials", {
-      email,
-      password,
-      redirect: false,
-    });
-
-    if (signInResult?.error) {
-      setServerError("Registration successful! Please log in manually.");
-    } else {
-      router.push("/");
-    }
-  };
-
-  const handleRegistrationError = (error) => {
-    if (error.response?.data?.message) {
-      setServerError(error.response.data.message);
-    } else {
-      setServerError("Registration failed. Please try again.");
-    }
-  };
-
-  const formFields = {
-    name: {
-      label: "Full Name",
-      type: "text",
-      placeholder: "Your full name",
-    },
-    email: {
-      label: "Email Address",
-      type: "email",
-      placeholder: "john@example.com",
-    },
-    password: {
-      label: "Password",
-      type: "password",
-      placeholder: "••••••••",
-    },
-    confirmPassword: {
-      label: "Confirm Password",
-      type: "password",
-      placeholder: "••••••••",
-    },
-    personalPhone: {
-      label: "Personal Phone",
-      type: "tel",
-      placeholder: "+251912345678",
-    },
-    restaurantName: {
-      label: "Restaurant Name",
-      type: "text",
-      placeholder: "Your restaurant name",
-    },
-    primaryPhone: {
-      label: "Primary Phone",
-      type: "tel",
-      placeholder: "0912345678",
-    },
-    secondaryPhone: {
-      label: "Secondary Phone (Optional)",
-      type: "tel",
-      placeholder: "0912345679",
-    }
-  };
-
-  const progressPercentage = (currentStep / steps.length) * 100;
-
   return (
     <div className="bg-background flex items-center justify-center px-4 min-h-screen">
-      <div className="bg-card rounded-2xl shadow-sm my-6 py-6 px-8 space-y-6  w-full max-w-md">
+      <div className="bg-card rounded-2xl shadow-sm my-6 py-6 px-8 space-y-6 w-full max-w-md">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -171,112 +152,75 @@ const RegisterForm = () => {
           <ModeToggle />
         </div>
 
-        {/* Progress Bar */}
+        {/* Progress */}
         <div className="w-full bg-muted rounded-full h-2">
-          <div 
-            className="bg-secondary h-2 rounded-full transition-all duration-300"
-            style={{ width: `${progressPercentage}%` }}
-          />
+          <div className="bg-secondary h-2 rounded-full transition-all duration-300" style={{ width: `${progressPercentage}%` }} />
         </div>
 
         {/* Step Content */}
         <div className="space-y-2">
-          <h2 className="text-2xl font-bold text-popover-foreground">
-            {steps[currentStep - 1].title}
-          </h2>
-          <p className="text-muted-foreground text-sm">
-            {steps[currentStep - 1].description}
-          </p>
+          <h2 className="text-2xl font-bold text-popover-foreground">{steps[currentStep - 1].title}</h2>
+          <p className="text-sm text-muted-foreground">{steps[currentStep - 1].description}</p>
         </div>
 
         {/* Server Error */}
-        {serverError && (
-          <div className="bg-destructive/15 text-destructive text-sm p-3 rounded-lg">
-            {serverError}
-          </div>
-        )}
+        {serverError && <div className="bg-destructive/15 text-destructive text-sm p-3 rounded-lg">{serverError}</div>}
 
-        {/* Form */}
-        <form onSubmit={handleSubmit(handleRegistration)} className="space-y-2">
+        {/* Form Fields */}
+        {currentStep < 3 && (
           <div className="grid grid-cols-1 gap-4">
-            {steps[currentStep - 1].fields.map((fieldName) => (
-              <div key={fieldName} className="flex flex-col">
-                <label className="text-sm font-medium text-muted-foreground mb-2">
-                  {formFields[fieldName].label}
-                </label>
-                <Input
-                  {...register(fieldName)}
-                  type={formFields[fieldName].type}
-                  className={`px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary transition-colors ${
-                    errors[fieldName] ? "border-destructive" : "border-input"
-                  }`}
-                  placeholder={formFields[fieldName].placeholder}
-                  disabled={isSubmitting}
-                />
-                {errors[fieldName] && (
-                  <p className="text-destructive text-xs mt-1">
-                    {errors[fieldName].message}
-                  </p>
-                )}
+            {steps[currentStep - 1].fields.map((field) => (
+              <div key={field} className="flex flex-col">
+                <label className="text-sm font-medium text-muted-foreground mb-2">{formFields[field].label}</label>
+                <Input {...register(field)} type={formFields[field].type} placeholder={formFields[field].placeholder} disabled={isSubmitting} />
+                {errors[field] && <p className="text-destructive text-xs mt-1">{errors[field].message}</p>}
               </div>
             ))}
           </div>
+        )}
 
-          {/* Navigation Buttons */}
-          <div className="flex gap-3 pt-4">
-            {currentStep > 1 && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleBack}
-                disabled={isSubmitting}
-                className="flex-1 gap-2"
-              >
-                <ChevronLeft className="h-4 w-4" />
-                Back
-              </Button>
-            )}
-            
-            {currentStep < steps.length ? (
-              <Button
-                type="button"
-                onClick={handleNext}
-                disabled={isSubmitting}
-                className="flex-1 gap-2"
-              >
-                Next
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            ) : (
-              <Button
-              
-                type="submit"
-                disabled={isSubmitting}
-                className="flex-1"
-              >
-                {isSubmitting ? (
-                  <span className="flex items-center gap-2">
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current"></div>
-                    Creating Account...
-                  </span>
-                ) : (
-                  "Create Account"
-                )}
-              </Button>
-            )}
+        {/* Step 3: Logo Upload */}
+        {currentStep === 3 && (
+          <div className="flex flex-col items-center space-y-4">
+            <label htmlFor="logoUpload" className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer ${logoPreview ? "border-green-500" : "border-muted"} hover:border-secondary transition-colors`}>
+              {logoPreview ? (
+                <img src={logoPreview} alt="Logo Preview" className="h-full w-full object-contain rounded-lg" />
+              ) : (
+                <div className="flex flex-col items-center justify-center text-muted-foreground">
+                  <span className="text-lg font-medium">Drag & Drop your logo</span>
+                  <span className="text-sm">or click to select</span>
+                </div>
+              )}
+              <input id="logoUpload" type="file" accept="image/*" className="hidden" onChange={handleLogoChange} disabled={isSubmitting} />
+            </label>
+            {logoPreview && <Button type="button" variant="destructive" size="sm" onClick={handleRemoveLogo} disabled={isSubmitting}>Remove Logo</Button>}
+            <p className="text-sm text-muted-foreground text-center">You can skip this step if you want.</p>
           </div>
-        </form>
+        )}
+
+        {/* Navigation Buttons */}
+        <div className="flex gap-3 pt-4">
+          {currentStep > 1 && (
+            <Button type="button" variant="outline" onClick={handleBack} disabled={isSubmitting} className="flex-1 gap-2">
+              <ChevronLeft className="h-4 w-4" /> Back
+            </Button>
+          )}
+          {currentStep < steps.length ? (
+            <Button type="button" onClick={handleNext} disabled={isSubmitting} className="flex-1 gap-2">
+              Next <ChevronRight className="h-4 w-4" />
+            </Button>
+          ) : (
+            <Button type="button" onClick={handleSubmit(handleRegistration)} disabled={isSubmitting} className="flex-1">
+              {isSubmitting ? "Creating Account..." : "Create Account"}
+            </Button>
+          )}
+        </div>
 
         {/* Login Link */}
         <div className="text-center pt-4 border-t border-border">
           <p className="text-sm text-muted-foreground">
             Already have an account?{" "}
-            <a
-              href="/login"
-              className="text-secondary font-medium hover:underline transition-colors"
-            >
-              Sign In
-            </a>
+            <a href="/login" className="text-secondary font-medium hover:underline transition-colors">Sign In</a>
           </p>
         </div>
       </div>

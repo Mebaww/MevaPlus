@@ -24,6 +24,7 @@ export default function TableCard({
   shape = "square",
   capacity = null,
   selected,
+  globalAddons = [],
   visits = [],
   activeVisit = null,
   activeOrders = [],
@@ -129,6 +130,7 @@ export default function TableCard({
       <TableActionDialog
         open={showModal}
         onClose={closeModal}
+        globalAddons={globalAddons}
         tableId={id}
         visits={visits}
         activeVisit={activeVisit}
