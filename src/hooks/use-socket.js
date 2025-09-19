@@ -2,9 +2,10 @@
 import { useEffect, useState } from "react";
 import { io } from "socket.io-client";
 
-const socket = io(process.env.NEXT_PUBLIC_SOCKET_URL, {
+const SOCKET_URL = process.env.NODE_ENV === "development" ? "http://localhost:4000" : NEXT_PUBLIC_SOCKET_URL;
+const socket = io(SOCKET_URL, {
   transports: ["websocket"],
-  autoConnect: false, // Prevents automatic connection on load
+  autoConnect: false, 
 });
 
 export function useSocket(roomId) {
@@ -35,10 +36,9 @@ export function useSocket(roomId) {
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
     
-    // Cleanup function
+
     return () => {
-      // Disconnect the socket when the last component using it unmounts
-      // We also clean up the listeners
+    
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
       socket.disconnect();

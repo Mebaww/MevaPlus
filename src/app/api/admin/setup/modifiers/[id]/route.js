@@ -8,46 +8,63 @@ export async function POST(req) {
   const restaurantId = session?.user?.restaurantId;
   const allowedRoles = ["owner"];
 
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session?.user?.role)) {
+  if (!session || !allowedRoles.includes(session?.user?.role)) {
     return new Response("Unauthorized", { status: 403 });
   }
 
   try {
     const body = await req.json();
-    const { name, dishId, minSelect, maxSelect, required, options = [] } = body;
+    // The request should now contain an array of dish IDs
+    const { name, dishIds = [], minSelect, maxSelect, required, options = [] } = body;
 
-    if (!name) {
-      return NextResponse.json({ error: "Name is required" }, { status: 400 });
+    if (!name || !restaurantId) {
+      return NextResponse.json({ error: "Name and restaurantId are required" }, { status: 400 });
     }
 
     const result = await prisma.$transaction(async (tx) => {
-      const group = await tx.modifierGroup.create({
-        data: { name, restaurantId, dishId, minSelect, maxSelect, required },
+      // Step 1: Create the ModifierGroup
+      const newGroup = await tx.modifierGroup.create({
+        data: {
+          name,
+          restaurantId,
+          minSelect,
+          maxSelect,
+          required,
+        },
       });
 
+      // Step 2: Create the ModifierOptions associated with the new group
       if (options.length > 0) {
         await tx.modifierOption.createMany({
           data: options.map((opt) => ({
             name: opt.name,
             price: opt.price ?? 0,
-            modifierGroupId: group.id,
+            modifierGroupId: newGroup.id,
           })),
         });
       }
 
+      // Step 3: Connect the group to the selected dishes using the junction table
+      if (dishIds.length > 0) {
+        await tx.dishModifierGroup.createMany({
+          data: dishIds.map((dishId) => ({
+            dishId,
+            modifierGroupId: newGroup.id,
+          })),
+        });
+      }
+
+      // Return the newly created group with its options and dish relations
       return await tx.modifierGroup.findUnique({
-        where: { id: group.id },
-        include: { options: true },
+        where: { id: newGroup.id },
+        include: {
+          options: { where: { isDeleted: false } },
+          dishes: { include: { dish: true } },
+        },
       });
     });
 
-    return NextResponse.json(
-      { success: true, modifierGroup: result },
-      { status: 201 }
-    );
+    return NextResponse.json({ success: true, modifierGroup: result }, { status: 201 });
   } catch (error) {
     console.error("Create modifierGroup error:", error);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
@@ -58,98 +75,83 @@ export async function PATCH(req, { params }) {
   const session = await getServerSession(authOptions);
   const allowedRoles = ["owner"];
 
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session?.user?.role)) {
+  if (!session || !allowedRoles.includes(session?.user?.role)) {
     return new Response("Unauthorized", { status: 403 });
   }
 
   const id = parseInt(params.id);
   if (isNaN(id)) {
-    return NextResponse.json(
-      { error: "Invalid ID provided." },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: "Invalid ID provided." }, { status: 400 });
   }
 
   try {
     const body = await req.json();
-    const { name, dishId, minSelect, maxSelect, required, options = [] } = body;
+    const { name, dishIds = [], minSelect, maxSelect, required, options = [] } = body;
 
     if (!name) {
-      return NextResponse.json(
-        { error: "Name is required for update" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Name is required for update" }, { status: 400 });
     }
 
     const updated = await prisma.$transaction(async (tx) => {
       // Step 1: Update the ModifierGroup itself
-      await tx.modifierGroup.update({
+      const updatedGroup = await tx.modifierGroup.update({
         where: { id },
-        data: { name, dishId, minSelect, maxSelect, required },
+        data: { name, minSelect, maxSelect, required },
       });
 
-      // Step 2: Handle ModifierOptions within the transaction
+      // Step 2: Handle ModifierOptions (create, update, soft delete)
+      const existingOptions = await tx.modifierOption.findMany({ where: { modifierGroupId: id } });
+      const incomingOptionIds = new Set(options.map(opt => opt.id).filter(Boolean));
 
-      // Fetch all existing options for this group
-      const existingOptions = await tx.modifierOption.findMany({
+      // Soft delete options that are not in the incoming list
+      const toSoftDeleteIds = existingOptions
+        .filter(opt => !incomingOptionIds.has(opt.id))
+        .map(opt => opt.id);
+
+      if (toSoftDeleteIds.length > 0) {
+        await tx.modifierOption.updateMany({
+          where: { id: { in: toSoftDeleteIds } },
+          data: { isDeleted: true, deletedAt: new Date() },
+        });
+      }
+
+      // Upsert (update or create) the incoming options
+      for (const opt of options) {
+        if (opt.id) {
+          // Update existing option
+          await tx.modifierOption.update({
+            where: { id: opt.id, modifierGroupId: id },
+            data: { name: opt.name, price: opt.price ?? 0 },
+          });
+        } else {
+          // Create new option
+          await tx.modifierOption.create({
+            data: { name: opt.name, price: opt.price ?? 0, modifierGroupId: id },
+          });
+        }
+      }
+
+      // Step 3: Manage the many-to-many relationship with dishes
+      // Delete existing dish links and create new ones
+      await tx.dishModifierGroup.deleteMany({
         where: { modifierGroupId: id },
       });
-
-      const existingMap = new Map(existingOptions.map((opt) => [opt.id, opt]));
-      const incomingMap = new Map(
-        options.filter((opt) => opt.id).map((opt) => [opt.id, opt])
-      );
-
-      // Soft delete options that were removed from the incoming list
-      const toSoftDelete = existingOptions
-        .filter((opt) => !incomingMap.has(opt.id))
-        .map((opt) => opt.id);
-
-      if (toSoftDelete.length > 0) {
-        await tx.modifierOption.updateMany({
-          where: { id: { in: toSoftDelete } },
-          data: {
-            isDeleted: true,
-            deletedAt: new Date(),
-          },
-        });
-      }
-
-      // Update existing options that have changed
-      const toUpdate = options.filter((opt) => {
-        const existing = existingMap.get(opt.id);
-        return (
-          existing &&
-          (existing.name !== opt.name || existing.price !== opt.price)
-        );
-      });
-
-      for (const opt of toUpdate) {
-        await tx.modifierOption.update({
-          where: { id: opt.id },
-          data: { name: opt.name, price: opt.price ?? 0 },
-        });
-      }
-
-    // Create new options (no id)
-      const toCreate = options.filter((opt) => !opt.id);
-      if (toCreate.length > 0) {
-        await tx.modifierOption.createMany({
-          data: toCreate.map((opt) => ({
-            name: opt.name,
-            price: opt.price ?? 0,
+      if (dishIds.length > 0) {
+        await tx.dishModifierGroup.createMany({
+          data: dishIds.map((dishId) => ({
+            dishId,
             modifierGroupId: id,
           })),
         });
       }
 
-      // Fetch the updated group with its options
+      // Fetch the updated group for the response
       return await tx.modifierGroup.findUnique({
         where: { id },
-        include: { options: true },
+        include: {
+          options: { where: { isDeleted: false } },
+          dishes: { include: { dish: true } },
+        },
       });
     });
 
@@ -175,59 +177,41 @@ export async function DELETE(req, { params }) {
   }
 
   try {
-    // Attempt a hard delete first
-    await prisma.$transaction(async (tx) => {
-      // Delete associated options first to avoid a foreign key constraint within the group
-      await tx.modifierOption.deleteMany({
-        where: { modifierGroupId: id },
+    // Check for existing associations
+    const hasDishLinks = await prisma.dishModifierGroup.count({ where: { modifierGroupId: id } });
+    const isUsedInOrders = await prisma.orderItemModifierOption.count({ where: { modifierGroupId: id } });
+
+    // Perform a soft delete if the group is linked to dishes or used in orders
+    if (hasDishLinks > 0 || isUsedInOrders > 0) {
+      await prisma.$transaction(async (tx) => {
+        // Soft delete the group
+        await tx.modifierGroup.update({
+          where: { id },
+          data: { isDeleted: true, deletedAt: new Date() },
+        });
+
+        // Soft delete all associated options
+        await tx.modifierOption.updateMany({
+          where: { modifierGroupId: id },
+          data: { isDeleted: true, deletedAt: new Date() },
+        });
       });
 
-      // Then delete the modifier group
-      await tx.modifierGroup.delete({
-        where: { id },
-      });
+      return NextResponse.json({
+        success: true,
+        message: "Modifier group and its options soft-deleted due to existing associations.",
+      }, { status: 200 });
+    }
+
+    // If no associations exist, perform a hard delete
+    await prisma.$transaction(async (tx) => {
+      await tx.modifierOption.deleteMany({ where: { modifierGroupId: id } });
+      await tx.modifierGroup.delete({ where: { id } });
     });
 
-    return NextResponse.json(
-      { success: true, message: "Modifier group deleted permanently" },
-      { status: 200 }
-    );
+    return NextResponse.json({ success: true, message: "Modifier group and its options deleted permanently." }, { status: 200 });
   } catch (error) {
-    // Check if the error is a foreign key constraint violation (e.g., linked to a dish)
-    if (error.code === "P2003") {
-      try {
-        // Perform a soft delete instead
-        await prisma.modifierGroup.update({
-          where: { id },
-          data: {
-            isDeleted: true,
-            deletedAt: new Date(),
-          },
-        });
-        return NextResponse.json(
-          {
-            success: true,
-            message: "Modifier group soft-deleted due to existing links",
-          },
-          { status: 200 }
-        );
-      } catch (updateError) {
-        console.error("Soft delete failed:", updateError);
-        return NextResponse.json(
-          { error: "Server Error", message: "Failed to perform soft delete" },
-          { status: 500 }
-        );
-      }
-    } else if (error.code === "P2025") {
-      // Handle "not found" error separately for a clearer response
-      return NextResponse.json(
-        { error: "Modifier group not found" },
-        { status: 404 }
-      );
-    } else {
-      // Handle other unexpected errors
-      console.error("Delete modifierGroup error:", error);
-      return NextResponse.json({ error: "Server error" }, { status: 500 });
-    }
+    console.error("Delete modifierGroup error:", error);
+    return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }

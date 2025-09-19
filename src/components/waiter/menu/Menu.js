@@ -49,8 +49,8 @@ export default function Menu({ categories, allDishes }) {
               description={item.description}
               image={item.image}
               price={item.price}
-              modifierGroups={item.ModifierGroup}
-              directAddOns={item.directAddOns}
+              modifierGroups={item.modifierGroups}
+              AddOns={item.addOns}
               category={item.category?.name ?? "Uncategorized"}
             />
           ))}

@@ -12,12 +12,27 @@ const AddonPage = async () => {
 
   const [addons, modifierGroups] = await Promise.all([
     prisma.addOn.findMany({
-      where: { restaurantId: user?.restaurantId, isDeleted: false },
+      where: { restaurantId: user?.restaurantId, isDeleted: false},
       include: {
+        dishes: {
+         
+       where: {
+        dish: {isDeleted: false}
+       },
+       include: {
         dish: {
-          where: {
-            isDeleted: false
+          select: {
+            id: true,
+            name: true,
+            category: {
+              select: {
+                name: true
+              },
+            }
+            
           }
+        }
+       }
         }
       }
     }),
@@ -27,10 +42,17 @@ const AddonPage = async () => {
         where:{
           isDeleted: false
         }
-      }, dish: {
+      }, dishes: {
         where: {
-          isDeleted: false
-        }
+        dish: {  isDeleted: false}
+        },
+         include: {
+          dish: {
+            select: {
+              name: true
+            }
+          }
+         }
       } },
     }),
   ]);

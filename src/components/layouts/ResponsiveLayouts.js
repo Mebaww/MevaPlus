@@ -96,7 +96,7 @@ export default function ResponsiveLayout({ children }) {
     };
   }, [isOnline, ordersQueue.length, isSyncing, initialize, handleSyncAttempt]);
 
-  // ⭐ THIS IS THE NEW EFFECT TO PASS THE SOCKET TO THE STORE ⭐
+
   useEffect(() => {
     if (socket && restaurantId) {
       useOfflineCartStore.getState().setSocket(socket, restaurantId);

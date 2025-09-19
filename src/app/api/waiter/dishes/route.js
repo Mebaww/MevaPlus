@@ -20,21 +20,8 @@ export async function GET(req) {
   }
 
   try {
-    const globalAddOns = await prisma.addOn.findMany({
-      where: {
-        restaurantId,
-        isDeleted: false,
-        dishId: null, // Fetch only global add-ons
-      },
-      select: {
-        id: true,
-        name: true,
-        price: true,
-      },
-    });
-
-    const [dishes, categories, orders] = await Promise.all([
-      // Fetch all dishes and their specific add-ons
+    const [dishes, categories, orders, globalAddOns] = await Promise.all([
+     
       prisma.dish.findMany({
         where: {
           restaurantId,
@@ -51,42 +38,53 @@ export async function GET(req) {
           available: true,
           categoryId: true,
           restaurantId: true,
-          directAddOns: {
-            where: {
-              isDeleted: false,
-              restaurantId,
-            },
+          category: {
+            where: {restaurantId , isDeleted:false},
             select: {
               id: true,
               name: true,
-              price: true,
             },
           },
-          ModifierGroup: {
-            where: {
-              isDeleted: false,
-              restaurantId,
-            },
+          addOns: {
+            where: { addOn: { isDeleted: false } },
             select: {
-              id: true,
-              name: true,
-              required: true,
-              minSelect: true,
-              maxSelect: true,
-              options: {
-                where: { isDeleted: false },
-                select: { id: true, name: true, price: true },
+              addOn: {
+                select: {
+                  id: true,
+                  name: true,
+                  price: true,
+                },
               },
             },
+            orderBy: { sortOrder: "asc" },
+          },
+          modifierGroups: {
+            where: { modifierGroup: { isDeleted: false } },
+            select: {
+              modifierGroup: {
+                select: {
+                  id: true,
+                  name: true,
+                  required: true,
+                  minSelect: true,
+                  maxSelect: true,
+                  options: {
+                    where: { isDeleted: false },
+                    select: { id: true, name: true, price: true },
+                  },
+                },
+              },
+            },
+            orderBy: { sortOrder: "asc" },
           },
         },
       }),
-      // Fetch categories
+     
       prisma.category.findMany({
         where: { restaurantId, isDeleted: false },
         select: { id: true, name: true },
       }),
-      // Fetch orders
+   
       prisma.order.findMany({
         where: {
           restaurantId,
@@ -98,15 +96,12 @@ export async function GET(req) {
             },
           },
         },
-        // Using select to omit 'isDeleted' and other unwanted fields
         select: {
           id: true,
           total: true,
-
           status: true,
           type: true,
           createdAt: true,
-
           tableId: true,
           userId: true,
           items: {
@@ -152,13 +147,24 @@ export async function GET(req) {
         },
         orderBy: { createdAt: "desc" },
       }),
+   
+   
     ]);
 
-    // Combine dish-specific add-ons with global add-ons
-    const allDishes = dishes.map((dish) => ({
-      ...dish,
-      directAddOns: [...dish.directAddOns, ...globalAddOns],
-    }));
+    // Process the data to flatten the nested relations and combine global add-ons
+    const allDishes = dishes.map((dish) => {
+      const dishAddOns = dish.addOns.map((da) => da.addOn);
+      const dishModifierGroups = dish.modifierGroups.map(
+        (dmg) => dmg.modifierGroup
+      );
+
+      
+      return {
+        ...dish,
+        addOns: dishAddOns,
+        modifierGroups: dishModifierGroups,
+      };
+    });
 
     return NextResponse.json({ allDishes, categories, orders });
   } catch (error) {

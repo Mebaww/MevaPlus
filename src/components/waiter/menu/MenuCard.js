@@ -4,7 +4,7 @@ import Image from "next/image";
 export const MenuCard = ({
   name,
   modifierGroups,
-  directAddOns, 
+  AddOns, 
   image,
   price,
   isFasting,
@@ -40,7 +40,7 @@ export const MenuCard = ({
         <button
           onClick={() => {
             if (!isSelected) {
-              addToCart({ name, image, price, modifierGroups, dishId, directAddOns });
+              addToCart({ name, image, price, modifierGroups, dishId, AddOns });
             }
           }}
           disabled={isSelected}

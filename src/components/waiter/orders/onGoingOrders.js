@@ -165,7 +165,7 @@ export default function OngoingOrders({ orders, onServe }) {
                   <span className="font-semibold text-popover-foreground">
                     Order Total:
                   </span>
-                  <span className="font-bold">ETB {selectedOrder.total}</span>
+                  <span className="font-bold">ETB {selectedOrder.total.toLocaleString("en-US", { minimumFractionDigits: 2 })}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1 text-muted-foreground">
@@ -190,7 +190,7 @@ export default function OngoingOrders({ orders, onServe }) {
                         <span>
                           {item.name} x {item.quantity}
                         </span>
-                        <span>ETB {item.totalPrice}</span>
+                        <span>ETB {item.totalPrice.toLocaleString("en-US", { minimumFractionDigits: 2 })}</span>
                       </div>
                       {item.addOns?.length > 0 && (
                         <div className="text-xs text-muted-foreground mt-1 ml-2">

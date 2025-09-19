@@ -216,7 +216,7 @@ export default function MobileCart() {
           <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
             {cartItems.map((item) => {
               const basePriceTotal = item.price * item.quantity;
-              const selectedAddons = (item.directAddOns || []).filter(
+              const selectedAddons = (item.AddOns || []).filter(
                 (a) => a.quantity > 0
               );
               const selectedModifiers = (item.modifierGroups || []).flatMap(
@@ -356,7 +356,7 @@ export default function MobileCart() {
                       <StickyNote size={14} />
                       Add Note
                     </Button>
-                    {(item.directAddOns?.length > 0 ||
+                    {(item.AddOns?.length > 0 ||
                       item.modifierGroups?.length > 0) && (
                       <Button
                         variant={"outline"}
@@ -418,10 +418,10 @@ export default function MobileCart() {
                         </div>
                       )}
 
-                      {item.directAddOns?.length > 0 && (
+                      {item.AddOns?.length > 0 && (
                         <div className="mt-2">
                           <p className="font-semibold text-sm">Add-ons</p>
-                          {item.directAddOns.map((addon) => (
+                          {item.AddOns.map((addon) => (
                             <AddonControl
                               key={addon.id}
                               itemName={item.name}

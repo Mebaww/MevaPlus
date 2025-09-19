@@ -15,11 +15,11 @@ export async function GET(req) {
     return new Response("Unauthorized", { status: 403 });
   }
   if (!restaurantId) {
-    return NextResponse.json({ tables: [], visits: [], globalAddOns: [] }, { status: 401 });
+    return NextResponse.json({ tables: [], visits: [] }, { status: 401 });
   }
 
   try {
-    const [tables, visits, globalAddOns] = await Promise.all([
+    const [tables, visits] = await Promise.all([
       prisma.table.findMany({
         where: { restaurantId, isDeleted: false },
         orderBy: { id: "asc" },
@@ -31,6 +31,7 @@ export async function GET(req) {
           status: true,
         },
       }),
+      // Fetch all active visits
       prisma.visit.findMany({
         where: {
           restaurantId,
@@ -42,7 +43,12 @@ export async function GET(req) {
           orders: {
             select: {
               id: true,
-              user: true,
+              user: {
+                select: {
+                  id: true,
+                  name: true
+                }
+              },
               total: true,
               createdAt: true,
               status: true,
@@ -64,11 +70,17 @@ export async function GET(req) {
                     },
                   },
                   dish: {
+                 
                     include: {
-                      directAddOns: true,
-                      ModifierGroup: {
-                        where: { isDeleted: false },
-                        include: { options: true },
+                      addOns: {
+                        where: { addOn: { isDeleted: false } },
+                        include: { addOn: true },
+                      },
+                      modifierGroups: {
+                        where: { modifierGroup: { isDeleted: false } },
+                        include: {
+                          modifierGroup: { include: { options: true } },
+                        },
                       },
                     },
                   },
@@ -78,26 +90,11 @@ export async function GET(req) {
           },
         },
       }),
-      prisma.addOn.findMany({
-        where: {
-          restaurantId,
-          isDeleted: false,
-          dishId: null, // Fetch only global add-ons
-        },
-        select: {
-          id: true,
-          name: true,
-          price: true,
-        },
-      }),
     ]);
 
-    return NextResponse.json({ tables, visits, globalAddOns });
+    return NextResponse.json({ tables, visits });
   } catch (error) {
     console.error("Error fetching data:", error);
-    return NextResponse.json(
-      { tables: [], visits: [], globalAddOns: [] },
-      { status: 500 }
-    );
+    return NextResponse.json({ tables: [], visits: [] }, { status: 500 });
   }
 }

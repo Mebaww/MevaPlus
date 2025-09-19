@@ -47,6 +47,7 @@ const CartDrawer = () => {
   const initialRender = useRef(true);
 
   const { total } = useCartCalculations(items);
+
   const { placeOrder, loading } = useOrderPlacement(
     restaurantId,
     user,
@@ -184,7 +185,7 @@ const CartDrawer = () => {
         <div className="flex-1 overflow-y-auto px-2 py-1.5 space-y-3 bg-background">
           {items.map((item, idx) => {
             const basePrice = item.price * item.quantity;
-            const selectedAddons = (item.directAddOns || []).filter(
+            const selectedAddons = (item.AddOns || []).filter(
               (a) => a.quantity > 0
             );
             const selectedModifiers = (item.modifierGroups || []).flatMap(
@@ -240,7 +241,7 @@ const CartDrawer = () => {
                     )}
                   </div>
                   <div className="text-right text-sm font-semibold text-popover-foreground whitespace-nowrap">
-                    <p>{totalPrice.toFixed(2)} Br</p>
+                    <p>{totalPrice.toLocaleString("en-US")} Br</p>
                     {(addOnsTotal > 0 || modifiersTotal > 0) && (
                       <p className="text-xs text-secondary font-medium">
                         + {(addOnsTotal + modifiersTotal).toFixed(2)} Br
@@ -284,10 +285,10 @@ const CartDrawer = () => {
                         })}
                       </div>
                     ))}
-                    {item.directAddOns?.length > 0 && (
+                    {item.AddOns?.length > 0 && (
                       <div>
                         <p className="font-semibold text-sm">Add-ons</p>
-                        {item.directAddOns.map((addon, i) => (
+                        {item.AddOns.map((addon, i) => (
                           <AddonControl
                             key={i}
                             itemName={item.name}
@@ -327,7 +328,7 @@ const CartDrawer = () => {
                       <StickyNote size={14} />
                       Add Note
                     </button>
-                    {(item.directAddOns?.length > 0 ||
+                    {(item.AddOns?.length > 0 ||
                       item.modifierGroups?.length > 0) && (
                       <button
                         onClick={() => toggleExpand(item.name)}
@@ -349,7 +350,7 @@ const CartDrawer = () => {
         <div className="px-5 py-4 border-t bg-card">
           <div className="flex justify-between text-sm font-semibold text-foreground mb-3">
             <span>Total</span>
-            <span>{total.toFixed(2)} Birr</span>
+            <span>{total.toLocaleString("en-us", {minimumFractionDigits: 2})} Birr</span>
           </div>
           <button
             onClick={handlePlaceOrder}

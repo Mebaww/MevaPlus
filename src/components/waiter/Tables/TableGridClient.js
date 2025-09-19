@@ -7,7 +7,7 @@ import { useCartStore } from "@/lib/store/cart";
 import TableCard from "./TableCard";
 import { useOfflineCartStore } from "@/lib/store/offlineCart";
 
-export default function TableGridClient({ tables, visits, globalAddons }) {
+export default function TableGridClient({ tables, visits }) {
   const [localTables, setLocalTables] = useState(tables);
   const [localVisits, setLocalVisits] = useState(visits);
 
@@ -15,7 +15,6 @@ export default function TableGridClient({ tables, visits, globalAddons }) {
   const setSelectedTable = useCartStore((s) => s.setSelectedTable);
 
   const offlineOrders = useOfflineCartStore((s) => s.ordersQueue);
-
 
   const { data: session } = useSession();
   const restaurantId = session?.user?.restaurantId;
@@ -135,6 +134,17 @@ export default function TableGridClient({ tables, visits, globalAddons }) {
     else setSelectedTable(table);
   };
 
+  if (localTables.length === 0) {
+    return (
+      <div className="flex flex-col items-center h-full justify-center p-8 text-center text-muted-foreground">
+        <h2 className="text-xl font-semibold">No Tables Found</h2>
+        <p className="mt-2 text-sm">
+          Please create a new table from the management dashboard.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6 mt-6 px-4">
       {localTables.map((table) => {
@@ -150,7 +160,6 @@ export default function TableGridClient({ tables, visits, globalAddons }) {
             status={table.status}
             shape={table.shape}
             capacity={table.seats}
-            globalAddons={globalAddons}
             selected={selectedTable?.id === table.id}
             visits={tableVisits}
             activeVisit={activeVisit}

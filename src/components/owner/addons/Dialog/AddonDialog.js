@@ -9,91 +9,116 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { useEffect, useState } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { useEffect, useState, useMemo } from "react";
 import axios from "axios";
 import { useSession } from "next-auth/react";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { SearchIcon } from "lucide-react";
 
-export function AddonDialog({ children, dishes = [], addon = null,  }) {
+export function AddonDialog({ children, dishes = [], addon = null }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
-  const [selectedDishId, setSelectedDishId] = useState("");
-  const [isLoading, setIsLoading] = useState(false)
+  const [selectedDishIds, setSelectedDishIds] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
   const { data: session } = useSession();
-  const restaurantId = session?.user?.restaurantId;
   const router = useRouter();
 
+  const restaurantId = session?.user?.restaurantId;
+
   useEffect(() => {
-    if (addon) {
-      setName(addon.name || "");
-      setPrice(addon.price?.toString() || "");
-      setSelectedDishId(addon.dishId || "none");
-    } else {
-      setName("");
-      setPrice("");
-      setSelectedDishId("");
+    if (open) {
+      if (addon) {
+        setName(addon.name || "");
+        setPrice(addon.price?.toString() || "");
+        if (addon.dishes && Array.isArray(addon.dishes)) {
+          setSelectedDishIds(addon.dishes.map((da) => da.dish.id));
+        } else {
+          setSelectedDishIds([]);
+        }
+      } else {
+        setName("");
+        setPrice("");
+        setSelectedDishIds([]);
+      }
     }
   }, [addon, open]);
 
-  const handleSubmit = async () => {
+  // Memoize filtered dishes to improve performance
+  const filteredDishes = useMemo(() => {
+    if (!searchQuery.trim()) {
+      return dishes;
+    }
+    const lowercasedQuery = searchQuery.toLowerCase();
+    return dishes.filter(dish =>
+      dish.name.toLowerCase().includes(lowercasedQuery)
+    );
+  }, [dishes, searchQuery]);
 
-  if (!name.trim()) {
-    toast.error("Please enter a name for the add-on.");
-    return;
-  }
-
-  const parsedPrice = parseFloat(price);
-  if (isNaN(parsedPrice) || parsedPrice < 0) {
-    toast.error("Please enter a valid price.");
-    return;
-  }
-
-  const payload = {
-    name,
-    price: parsedPrice,
-    restaurantId,
-    dishId: selectedDishId === "none" ? null : selectedDishId,
+  const handleDishChange = (dishId, isChecked) => {
+    setSelectedDishIds((prevIds) => {
+      if (isChecked) {
+        return [...prevIds, dishId];
+      } else {
+        return prevIds.filter((id) => id !== dishId);
+      }
+    });
   };
 
-  try {
-    setIsLoading(true)
-    const response = addon
-      ? await axios.patch(`/api/admin/setup/addons/${addon.id}`, payload)
-      : await axios.post("/api/admin/setup/addons/[id]", payload);
-
-    if (response.data.success) {
-      toast.success(addon ? "Addon Updated" : "Addon Created");
-      setOpen(false);
-      router.refresh();
-    } else {
-      toast.error(response.data.error || "Something went wrong.");
+  const handleSubmit = async () => {
+    if (!name.trim()) {
+      toast.error("Please enter a name for the add-on.");
+      return;
     }
-  } catch (err) {
-    toast.error(err.message || "Request failed.");
-  }finally{
-    setIsLoading(false)
-  }
-};
+
+    const parsedPrice = parseFloat(price);
+    if (isNaN(parsedPrice) || parsedPrice < 0) {
+      toast.error("Please enter a valid price.");
+      return;
+    }
+
+    const payload = {
+      name,
+      price: parsedPrice,
+      restaurantId,
+      dishIds: selectedDishIds,
+    };
+
+    try {
+      setIsLoading(true);
+      const response = addon
+        ? await axios.patch(`/api/admin/setup/addons/${addon.id}`, payload)
+        : await axios.post("/api/admin/setup/addons/[id]", payload);
+
+      if (response.data.success) {
+        toast.success(addon ? "Add-on Updated" : "Add-on Created");
+        setOpen(false);
+        router.refresh();
+      } else {
+        toast.error(response.data.error || "Something went wrong.");
+      }
+    } catch (err) {
+      toast.error(err.message || "Request failed.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle className="text-popover-foreground">
             {addon ? "Edit Add-on" : "Add New Add-on"}
           </DialogTitle>
         </DialogHeader>
-        <div className="space-y-3">
+        <div className="space-y-4">
           <Input
             placeholder="Name"
             value={name}
@@ -105,22 +130,38 @@ export function AddonDialog({ children, dishes = [], addon = null,  }) {
             value={price}
             onChange={(e) => setPrice(e.target.value)}
           />
-          <Select
-            value={selectedDishId}
-            onValueChange={setSelectedDishId}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Attach to a dish (optional)" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">Global (All Dishes)</SelectItem>
-              {dishes.map((dish) => (
-                <SelectItem key={dish.id} value={dish.id}>
-                  {dish.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="space-y-2">
+            <h3 className="font-medium text-sm text-popover-foreground">
+              Attach to Dishes (Optional)
+            </h3>
+            <div className="relative">
+              <SearchIcon className="absolute left-2.5 top-3 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search dishes..."
+                className="pl-8"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+            <ScrollArea className="h-40 border rounded-md p-4">
+              <div className="grid grid-cols-2 gap-4">
+                {filteredDishes.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center col-span-2 mt-4">No dishes found.</p>
+                ) : (
+                  filteredDishes.map((dish) => (
+                    <div key={dish.id} className="flex items-center space-x-2">
+                      <Checkbox
+                        id={`dish-${dish.id}`}
+                        checked={selectedDishIds.includes(dish.id)}
+                        onCheckedChange={(checked) => handleDishChange(dish.id, checked)}
+                      />
+                      <Label htmlFor={`dish-${dish.id}`}>{dish.name}</Label>
+                    </div>
+                  ))
+                )}
+              </div>
+            </ScrollArea>
+          </div>
           <Button
             className="bg-primary text-white w-full hover:bg-primary/90"
             onClick={handleSubmit}

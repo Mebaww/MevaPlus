@@ -1,22 +1,15 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogFooter,
+  DialogDescription,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogFooter,
-  AlertDialogCancel,
-  AlertDialogAction,
-} from "@/components/ui/alert-dialog";
-import { X, Check, Plus, AlertCircle, Utensils, Eye } from "lucide-react";
+import { Check, Plus, AlertCircle, Utensils, Eye } from "lucide-react";
 import axios from "axios";
 import { useRouter } from "next/navigation";
 import { useCartStore } from "@/lib/store/cart";
@@ -32,7 +25,6 @@ export default function TableActionDialog({
   open,
   onClose,
   tableId,
-  globalAddons,
   tableName,
   visits = [],
 }) {
@@ -51,41 +43,48 @@ export default function TableActionDialog({
   const [showViewOrder, setShowViewOrder] = useState(false);
   const [loading, setLoading] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null);
+  
+  const isMounted = useRef(true);
 
   const getOrderKey = useCallback((order) => {
     return order.id ? `online-${order.id}` : `offline-${order.offlineId}`;
   }, []);
 
-  const allOrders = [
-    ...visits.flatMap((v) => v.orders || []),
-    ...(ordersQueue ?? []).filter((o) => o.tableId === tableId),
-  ];
+  const allOrders = useMemo(() => {
+    const onlineOrders = visits.flatMap((v) => v.orders || []);
+    const offlineOrders = (ordersQueue ?? []).filter((o) => o.tableId === tableId);
+    return [...onlineOrders, ...offlineOrders];
+  }, [visits, ordersQueue, tableId]);
 
-  const seenKeys = new Set();
-  const uniqueAllOrders = allOrders.filter(order => {
-    const key = getOrderKey(order);
-    if (seenKeys.has(key)) {
-      return false;
-    }
-    seenKeys.add(key);
-    return true;
-  });
+  const uniqueAllOrders = useMemo(() => {
+    const seenKeys = new Set();
+    return allOrders.filter((order) => {
+      const key = getOrderKey(order);
+      if (seenKeys.has(key)) {
+        return false;
+      }
+      seenKeys.add(key);
+      return true;
+    });
+  }, [allOrders, getOrderKey]);
 
-  // Find order by key
-  const findOrderByKey = useCallback((key) => {
-    const delimiterIndex = key.indexOf('-');
-    if (delimiterIndex === -1) return null;
+  const findOrderByKey = useCallback(
+    (key) => {
+      const delimiterIndex = key.indexOf("-");
+      if (delimiterIndex === -1) return null;
 
-    const type = key.substring(0, delimiterIndex);
-    const id = key.substring(delimiterIndex + 1);
+      const type = key.substring(0, delimiterIndex);
+      const id = key.substring(delimiterIndex + 1);
 
-    if (type === 'online') {
-      return uniqueAllOrders.find(o => o.id === parseInt(id, 10));
-    } else if (type === 'offline') {
-      return uniqueAllOrders.find(o => o.offlineId === id);
-    }
-    return null;
-  }, [uniqueAllOrders]);
+      if (type === "online") {
+        return allOrders.find((o) => o.id === parseInt(id, 10));
+      } else if (type === "offline") {
+        return allOrders.find((o) => o.offlineId === id);
+      }
+      return null;
+    },
+    [allOrders]
+  );
 
   const handleAssignNewOrder = () => {
     assignTable({ id: tableId, name: tableName });
@@ -105,26 +104,26 @@ export default function TableActionDialog({
     setLoading(true);
 
     try {
-      const updatedStatus = confirmAction === "complete" ? "completed" : "canceled";
-      // --- OFFLINE ORDER ---
+      const updatedStatus =
+        confirmAction === "complete" ? "completed" : "canceled";
+      
       if (selectedOrder.offlineId) {
-        // Use the new centralized store action
         await updateOrderStatus(selectedOrder.offlineId, updatedStatus);
-
-        toast.success(
-          `Offline order marked as ${updatedStatus}. It will sync when online.`
-        );
-      }
-      // --- ONLINE ORDER ---
-      else {
-        const endpoint = confirmAction === "complete"
-          ? "/api/order/complete"
-          : "/api/order/cancel";
+        if (isMounted.current) {
+          toast.success(
+            `Offline order marked as ${updatedStatus}. It will sync when online.`
+          );
+        }
+      } else {
+        const endpoint =
+          confirmAction === "complete"
+            ? "/api/order/complete"
+            : "/api/order/cancel";
         const { data: updatedOrder } = await axios.post(endpoint, {
           orderId: selectedOrder.id,
         });
 
-        if (socket && isConnected) {
+        if (socket && isConnected && isMounted.current) {
           socket.emit("order-status-update", {
             order: updatedOrder,
             room: restaurantId,
@@ -132,33 +131,63 @@ export default function TableActionDialog({
         }
       }
 
-      onClose();
+      if (isMounted.current) {
+        onClose();
+      }
     } catch (err) {
       console.error(`${confirmAction} failed`, err);
-      toast.error("Action failed. Please try again.");
+      if (isMounted.current) {
+        toast.error("Action failed. Please try again.");
+      }
     } finally {
-      setLoading(false);
-      setConfirmAction(null);
+      if (isMounted.current) {
+        setLoading(false);
+        setConfirmAction(null);
+      }
     }
   };
 
-  // Auto-sync offline orders when online
-  useEffect(() => {
-    if (navigator.onLine && ordersQueue && ordersQueue.length > 0) {
-      syncOrders();
+  const handleCancelConfirm = useCallback(() => {
+    if (isMounted.current) {
+      setConfirmAction(null);
+      setLoading(false);
     }
-  }, [navigator.onLine, ordersQueue, syncOrders]);
+  }, []);
 
-  // Check if the complete button should be disabled
+  useEffect(() => {
+    isMounted.current = true;
+    
+    return () => {
+      isMounted.current = false;
+      if (socket) {
+        socket.off("order-status-update");
+      }
+    };
+  }, [socket]);
+
+  useEffect(() => {
+    if (!open && isMounted.current) {
+      setSelectedOrder(null);
+      setShowAddOnModal(false);
+      setShowViewOrder(false);
+      setLoading(false);
+      setConfirmAction(null);
+    }
+  }, [open]);
+
   const allowedRolesForOverride = ["owner", "manager", "cashier"];
-  const canOverrideStatus = allowedRolesForOverride.includes(session?.user?.role);
-  
-  const isCompleteButtonDisabled = !selectedOrder ||
+  const canOverrideStatus = allowedRolesForOverride.includes(
+    session?.user?.role
+  );
+
+  const isCompleteButtonDisabled =
+    !selectedOrder ||
     loading ||
     (selectedOrder && !canOverrideStatus && selectedOrder.status !== "on_dine");
 
   return (
     <>
+      {/* Main Table Action Dialog */}
       <Dialog open={open} onOpenChange={onClose}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
@@ -186,10 +215,7 @@ export default function TableActionDialog({
                   -- Select an order --
                 </option>
                 {uniqueAllOrders.map((order) => (
-                  <option
-                    key={getOrderKey(order)}
-                    value={getOrderKey(order)}
-                  >
+                  <option key={getOrderKey(order)} value={getOrderKey(order)}>
                     #{order.id || order.offlineId?.substring(0, 6)} -
                     {order.status} -
                     {order.createdAt
@@ -236,7 +262,7 @@ export default function TableActionDialog({
               className="bg-red-600 hover:bg-red-700"
             />
             <Button
-              variant={'outline'}
+              variant={"outline"}
               onClick={() => setShowViewOrder(true)}
               disabled={!selectedOrder}
               className="col-span-2 flex items-center border justify-center gap-2 mt-1 py-2.5 cursor-pointer rounded-xl text-sm "
@@ -248,15 +274,16 @@ export default function TableActionDialog({
         </DialogContent>
       </Dialog>
 
+      {/* AddOn Modal */}
       {showAddOnModal && selectedOrder && (
         <AddOnModal
-          globalAddOns={globalAddons}
           orderId={selectedOrder.id || selectedOrder.offlineId}
           dish={selectedOrder.items?.[0]?.dish}
           onClose={() => setShowAddOnModal(false)}
         />
       )}
 
+      {/* View Order Dialog */}
       {showViewOrder && selectedOrder && (
         <ViewOrderDialog
           order={selectedOrder}
@@ -265,41 +292,43 @@ export default function TableActionDialog({
         />
       )}
 
-      <AlertDialog
-        open={!!confirmAction}
-        onOpenChange={() => setConfirmAction(null)}
-      >
-        <AlertDialogContent className="text-center">
-          <AlertDialogHeader>
-            <AlertDialogTitle>
+      {/* Confirmation Dialog (Replaced AlertDialog) */}
+      <Dialog open={!!confirmAction} onOpenChange={(open) => !open && handleCancelConfirm()}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
               {confirmAction === "complete" ? "Complete Order" : "Cancel Order"}
-            </AlertDialogTitle>
-          </AlertDialogHeader>
-
-          <p className="text-sm text-foreground">
-            Are you sure you want to {confirmAction} order #
-            {selectedOrder?.id || selectedOrder?.offlineId?.substring(0, 6)} at
-            table {tableName}?
-          </p>
-
-          <AlertDialogFooter className="mt-4">
-            <AlertDialogCancel disabled={loading}>
-              No, Go Back
-            </AlertDialogCancel>
-            <AlertDialogAction
+            </DialogTitle>
+            <DialogDescription>
+              Are you sure you want to {confirmAction} order #
+              {selectedOrder?.id || selectedOrder?.offlineId?.substring(0, 6)} at
+              table {tableName}?
+            </DialogDescription>
+          </DialogHeader>
+          
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
               onClick={handleConfirm}
               disabled={loading}
+              size={'lg'}
               className={
                 confirmAction === "cancel"
-                  ? "bg-red-600 hover:bg-red-700 dark:bg-red-500 dark:text-white"
-                  : "text-white"
+                  ? "bg-red-600 hover:bg-red-700 flex-1"
+                  : "bg-green-600 hover:bg-green-700 flex-1"
               }
             >
-              Yes, {confirmAction === "cancel" ? "Cancel" : "Complete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+              {loading ? (
+                <div className="flex items-center">
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  Processing...
+                </div>
+              ) : (
+                `Yes, ${confirmAction === "cancel" ? "Cancel" : "Complete"}`
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -309,7 +338,7 @@ function ActionButton({ label, icon, onClick, disabled, className }) {
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`flex flex-col items-center justify-center p-3 text-white rounded-xl disabled:opacity-50 ${className}`}
+      className={`flex flex-col items-center justify-center p-3 text-white rounded-xl disabled:opacity-50 transition-colors ${className}`}
     >
       {icon}
       <span className="text-sm mt-1">{label}</span>

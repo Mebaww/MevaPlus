@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { PlusIcon } from "lucide-react";
+import { PlusIcon, InfoIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { AddModifierGroupDialog } from "./Dialog/AddModifierDialog";
@@ -11,47 +11,36 @@ import { useRouter } from "next/navigation";
 
 export function ModifierSection({ modifierGroups, dishes }) {
   const [search, setSearch] = useState("");
-  const router = useRouter()
+  const router = useRouter();
 
-  const groupedModifiers = useMemo(() => {
-    const groups = {};
-
-    for (const group of modifierGroups) {
-      const dishName = group.dish?.name || "for all dishes";
-      if (!groups[dishName]) groups[dishName] = [];
-      groups[dishName].push(group);
+  const filteredModifierGroups = useMemo(() => {
+    if (!search.trim()) {
+      return modifierGroups;
     }
-
-    if (!search.trim()) return groups;
-
-    const filtered = {};
-    for (const [dish, items] of Object.entries(groups)) {
-      const matches = items.filter((g) =>
-        g.name.toLowerCase().includes(search.toLowerCase())
-      );
-      if (matches.length > 0) filtered[dish] = matches;
-    }
-
-    return filtered;
+    const lowercasedSearch = search.toLowerCase();
+    return modifierGroups.filter((group) =>
+      group.name.toLowerCase().includes(lowercasedSearch) ||
+      group.dishes.some((d) => d.dish.name.toLowerCase().includes(lowercasedSearch))
+    );
   }, [modifierGroups, search]);
 
   return (
-    <div className="bg-card  rounded-2xl p-6 shadow-sm space-y-6 mt-6">
+    <div className="bg-card rounded-2xl p-6 shadow-sm space-y-6 mt-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 sticky top-0 z-10 bg-card pb-2">
         <div>
           <h2 className="text-xl font-semibold text-card-foreground">Manage Modifier Groups</h2>
-          <p className="text-sm text-muted-foreground">Grouped by dish</p>
+          <p className="text-sm text-muted-foreground">Viewed by group</p>
         </div>
 
         <div className="flex items-center gap-2 w-full md:w-auto">
           <Input
-            placeholder="Search modifier groups..."
+            placeholder="Search groups or dishes..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="bg-background md:w-[250px]"
           />
-          <AddModifierGroupDialog  dishes={dishes}>
+          <AddModifierGroupDialog dishes={dishes}>
             <Button className="bg-primary text-white hover:bg-primary/90 whitespace-nowrap">
               <PlusIcon className="w-4 h-4 mr-1" />
               Add Modifier Group
@@ -59,27 +48,42 @@ export function ModifierSection({ modifierGroups, dishes }) {
           </AddModifierGroupDialog>
         </div>
       </div>
+      
+      <hr className="my-4" />
 
       {/* Modifier Groups */}
-      {Object.keys(groupedModifiers).length === 0 ? (
+      {filteredModifierGroups.length === 0 ? (
         <p className="text-sm text-muted-foreground text-center mt-10">No modifier groups found.</p>
       ) : (
         <Accordion type="multiple" className="space-y-3">
-          {Object.entries(groupedModifiers).map(([dishName, group]) => (
-            <AccordionItem key={dishName} value={dishName}>
+          {filteredModifierGroups.map((group) => (
+            <AccordionItem key={group.id} value={String(group.id)}>
               <AccordionTrigger className="text-card-foreground text-base">
-                <div className="flex justify-between w-full">
-                  <span>{dishName}</span>
-                  <span className="text-xs bg-accent text-muted-foreground px-2 py-0.5 rounded-full">
-                    {group.length} group{group.length > 1 && "s"}
-                  </span>
+                <div className="flex flex-col sm:flex-row sm:items-center w-full justify-between pr-8 sm:pr-0">
+                  <div className="font-semibold text-lg flex items-center">
+                    <span>{group.name}</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-1 sm:mt-0">
+                    {group.dishes.length > 0 ? (
+                      <>
+                        <span className="font-medium">Applies to:</span> {group.dishes.map((d) => d.dish.name).join(", ")}
+                      </>
+                    ) : (
+                      <span className="text-yellow-600 dark:text-yellow-400 font-medium">
+                        <InfoIcon className="inline-block w-3 h-3 mr-1" /> No dishes associated
+                      </span>
+                    )}
+                  </div>
                 </div>
               </AccordionTrigger>
               <AccordionContent>
-                <div className="grid gap-4 grid-cols-2 sm:grid-cols-2 xl:grid-cols-3">
-                  {group.map((group) => (
-                    <ModifierGroupCard key={group.id} group={group} dishes={dishes} onUpdated={()=>router.refresh}  onDeleted={()=>router.refresh()}/>
-                  ))}
+                <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+                  <ModifierGroupCard
+                    group={group}
+                    dishes={dishes}
+                    onUpdated={() => router.refresh()}
+                    onDeleted={() => router.refresh()}
+                  />
                 </div>
               </AccordionContent>
             </AccordionItem>

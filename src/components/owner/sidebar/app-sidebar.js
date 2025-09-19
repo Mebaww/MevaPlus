@@ -65,7 +65,7 @@ const activeClass =
   "bg-primary text-primary-foreground dark:bg-primary/80 dark:text-foreground";
 const hoverClass = "hover:bg-accent";
 
-export function AppSidebar({user}) {
+export function AppSidebar({ user }) {
   const pathname = usePathname();
   const mounted = useMounted();
   const router = useRouter();
@@ -101,7 +101,7 @@ export function AppSidebar({user}) {
     );
   };
 
- const firstname = user?.name?.split(" ")[0] || "Loading ...";
+  const firstname = user?.name?.split(" ")[0] || "Loading ...";
   return (
     <Sidebar className="w-[10rem]">
       <SidebarHeader className="mx-4 flex items-center justify-between text-xl font-bold">
@@ -158,18 +158,6 @@ export function AppSidebar({user}) {
                     <SidebarMenuSub>
                       <SidebarMenuSubItem>
                         <Link
-                          href={ROUTES.menu}
-                          className={cn(
-                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
-                            hoverClass,
-                            mounted && isPathActive(ROUTES.menu) && activeClass
-                          )}
-                        >
-                          Dishes
-                        </Link>
-                      </SidebarMenuSubItem>
-                      <SidebarMenuSubItem>
-                        <Link
                           href={ROUTES.menuCategories}
                           className={cn(
                             "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
@@ -182,6 +170,19 @@ export function AppSidebar({user}) {
                           Categories
                         </Link>
                       </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <Link
+                          href={ROUTES.menu}
+                          className={cn(
+                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                            hoverClass,
+                            mounted && isPathActive(ROUTES.menu) && activeClass
+                          )}
+                        >
+                          Dishes
+                        </Link>
+                      </SidebarMenuSubItem>
+
                       <SidebarMenuSubItem>
                         <Link
                           href={ROUTES.menuTables}

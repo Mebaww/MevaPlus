@@ -98,14 +98,14 @@ model User {
   shifts          Shift[]
   userSettings    UserSettings?
 
-  @@unique([pinCode, restaurantId])
+  @@unique([pinCode, restaurantId, name, isDeleted])
 }
 
 model Restaurant {
   id                 Int                 @id @default(autoincrement())
   name               String
-  primaryPhone       String // Main restaurant contact number
-  secondaryPhone     String? // Optional additional restaurant phone
+  primaryPhone       String
+  secondaryPhone     String?
   logo               String?
   address            String?
   ownerId            Int                 @unique
@@ -167,6 +167,8 @@ model Table {
   restaurant   Restaurant  @relation(fields: [restaurantId], references: [id])
   orders       Order[]
   visits       Visit[]
+
+  @@unique([name, restaurantId, isDeleted])
 }
 
 model Order {
@@ -188,24 +190,51 @@ model Order {
   transactions Transaction[]
 }
 
+// Many-to-many join table for Dish and AddOn
+model DishAddOn {
+  id        Int      @id @default(autoincrement())
+  dishId    Int
+  addOnId   Int
+  dish      Dish     @relation(fields: [dishId], references: [id])
+  addOn     AddOn    @relation(fields: [addOnId], references: [id])
+  createdAt DateTime @default(now())
+  sortOrder Int      @default(0)
+
+  @@unique([dishId, addOnId])
+}
+
+// Many-to-many join table for Dish and ModifierGroup
+model DishModifierGroup {
+  id              Int           @id @default(autoincrement())
+  dishId          Int
+  modifierGroupId Int
+  dish            Dish          @relation(fields: [dishId], references: [id])
+  modifierGroup   ModifierGroup @relation(fields: [modifierGroupId], references: [id])
+  createdAt       DateTime      @default(now())
+  sortOrder       Int           @default(0)
+
+  @@unique([dishId, modifierGroupId])
+}
+
 model Dish {
-  id             Int             @id @default(autoincrement())
+  id             Int                @id @default(autoincrement())
   name           String
   description    String?
   image          String
   price          Float
-  isFasting      Boolean         @default(false)
-  available      Boolean         @default(true)
-  isDeleted      Boolean         @default(false)
+  isFasting      Boolean            @default(false)
+  available      Boolean            @default(true)
+  isDeleted      Boolean            @default(false)
   deletedAt      DateTime?
   categoryId     Int?
-  category       Category?       @relation(fields: [categoryId], references: [id])
+  category       Category?          @relation(fields: [categoryId], references: [id])
   restaurantId   Int
-  restaurant     Restaurant      @relation(fields: [restaurantId], references: [id])
-  modifierGroups ModifierGroup[] @relation("DishModifierGroups")
+  restaurant     Restaurant         @relation(fields: [restaurantId], references: [id])
   orderItems     OrderItem[]
-  directAddOns   AddOn[]         @relation("DishAddOns")
-  ModifierGroup  ModifierGroup[]
+  addOns         DishAddOn[]        // Explicit many-to-many with AddOn
+  modifierGroups DishModifierGroup[] // Explicit many-to-many with ModifierGroup
+
+  @@unique([name, restaurantId, isDeleted])
 }
 
 model Category {
@@ -217,7 +246,7 @@ model Category {
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
   dishes       Dish[]
 
-  @@unique([name, restaurantId])
+  @@unique([name, restaurantId, isDeleted])
 }
 
 model OrderItem {
@@ -274,22 +303,20 @@ model Visit {
 }
 
 model ModifierGroup {
-  id                       Int                       @id @default(autoincrement())
+  id                       Int                 @id @default(autoincrement())
   restaurantId             Int
-  dishId                   Int?
   name                     String
-  required                 Boolean                   @default(false)
-  minSelect                Int                       @default(0)
-  maxSelect                Int                       @default(1)
-  isDeleted                Boolean                   @default(false)
+  required                 Boolean             @default(false)
+  minSelect                Int                 @default(0)
+  maxSelect                Int                 @default(1)
+  isDeleted                Boolean             @default(false)
   deletedAt                DateTime?
-  restaurant               Restaurant                @relation(fields: [restaurantId], references: [id])
-  dish                     Dish?                    @relation(fields: [dishId], references: [id])
+  restaurant               Restaurant          @relation(fields: [restaurantId], references: [id])
   options                  ModifierOption[]
-  dishes                   Dish[]                    @relation("DishModifierGroups")
+  dishes                   DishModifierGroup[] // Explicit many-to-many with Dish
   orderItemModifierOptions OrderItemModifierOption[]
 
-  @@unique([name, restaurantId, dishId])
+  @@unique([name, restaurantId, isDeleted])
 }
 
 model ModifierOption {
@@ -302,20 +329,19 @@ model ModifierOption {
   isDeleted           Boolean                   @default(false)
   deletedAt           DateTime?
 
-  @@unique([name, modifierGroupId])
+  @@unique([name, modifierGroupId, isDeleted])
 }
 
 model AddOn {
-  id           Int              @id @default(autoincrement())
+  id           Int           @id @default(autoincrement())
   name         String
   price        Float
-  dishId       Int?
-  dish         Dish?            @relation("DishAddOns", fields: [dishId], references: [id])
-  isDeleted    Boolean          @default(false)
+  isDeleted    Boolean       @default(false)
   deletedAt    DateTime?
   restaurantId Int
-  restaurant   Restaurant       @relation(fields: [restaurantId], references: [id])
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id])
   usedIn       OrderItemAddOn[]
+  dishes       DishAddOn[]   // Explicit many-to-many with Dish
 
-  @@unique([name, dishId])
+  @@unique([name, restaurantId, isDeleted])
 }
