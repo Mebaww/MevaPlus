@@ -310,7 +310,6 @@ export default function TableActionDialog({
             <Button
               onClick={handleConfirm}
               disabled={loading}
-              size={'lg'}
               className={
                 confirmAction === "cancel"
                   ? "bg-red-600 hover:bg-red-700 flex-1"

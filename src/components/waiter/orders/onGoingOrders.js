@@ -79,7 +79,7 @@ export default function OngoingOrders({ orders, onServe }) {
 
   return (
     <>
-      <div className="px-4 py-2">
+      <div className="px-3">
         <h1 className="text-lg font-semibold text-foreground mb-2">
           Ongoing Orders
         </h1>

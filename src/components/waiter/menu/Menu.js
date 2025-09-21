@@ -30,7 +30,7 @@ export default function Menu({ categories, allDishes }) {
   }, [activeCategory, search, allDishes]);
 
   return (
-    <div className="px-2 pb-[80px]">
+    <div className="px-3 pb-[80px]">
       <CategorySelector
         categories={categories}
         active={activeCategory}

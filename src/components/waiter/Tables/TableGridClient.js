@@ -146,7 +146,7 @@ export default function TableGridClient({ tables, visits }) {
   }
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6 mt-6 px-4">
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6 my-6 px-4">
       {localTables.map((table) => {
         const tableVisits = mergedVisits.filter((v) => v.tableId === table.id);
         const activeVisit = tableVisits[0] ?? null;

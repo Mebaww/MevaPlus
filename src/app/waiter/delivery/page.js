@@ -135,7 +135,11 @@ export default function DeliveryPage() {
           ⚡ {error}
         </div>
       )}
-      <Menu categories={categories} allDishes={allDishes} />
+      <div className=" py-5 ">
+        
+        <Menu categories={categories} allDishes={allDishes} />
+      </div>
+      
     </ResponsiveLayout>
   );
 }
