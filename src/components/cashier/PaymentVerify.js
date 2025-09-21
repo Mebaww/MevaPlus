@@ -19,11 +19,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Camera, QrCode } from "lucide-react";
-import { Scanner } from "@yudiel/react-qr-scanner"; // Using the Scanner component
+import { Scanner } from "@yudiel/react-qr-scanner";
 import toast from "react-hot-toast";
 
 const VERIFICATION_API_KEY = process.env.NEXT_PUBLIC_VERIFICATION_API_KEY;
-
 
 const NormalizedPaymentDetails = ({ details }) => {
   if (!details) return null;
@@ -76,8 +75,7 @@ const NormalizedPaymentDetails = ({ details }) => {
   );
 };
 
-// Function to handle and normalize the response
-const normalizeResponse = (provider, rawResponse) => {
+function normalizeResponse(provider, rawResponse) {
   switch (provider) {
     case "telebirr":
       return rawResponse.success && rawResponse.data
@@ -89,14 +87,14 @@ const normalizeResponse = (provider, rawResponse) => {
             date: rawResponse.data.paymentDate,
           }
         : null;
-    case "cbebirr":
+    case "cbe":
       return rawResponse.transactionStatus
         ? {
             transactionId: rawResponse.reference,
-            status: rawResponse.transactionStatus,
+            status: rawResponse.success,
             amount: parseFloat(rawResponse.totalPaidAmount),
-            payerName: rawResponse.customerName,
-            date: `${rawResponse.transactionDate}`,
+            payerName: rawResponse.payer,
+            date: `${rawResponse.date}`,
           }
         : null;
     case "dashen":
@@ -122,19 +120,17 @@ const normalizeResponse = (provider, rawResponse) => {
     default:
       return null;
   }
-};
+}
 
 export default function PaymentVerifier() {
   const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("");
   const [transactionNumber, setTransactionNumber] = useState("");
-  const [phoneNumber, setPhoneNumber] = useState("");
   const [suffix, setSuffix] = useState("");
   const [isScanning, setIsScanning] = useState(false);
   const [paymentDetails, setPaymentDetails] = useState(null);
 
-  const handleVerifyPayment = async () => {
-    // Basic validation based on selected method
+  async function handleVerifyPayment() {
     if (!paymentMethod) {
       toast.error("Please select a payment method.");
       return;
@@ -143,8 +139,8 @@ export default function PaymentVerifier() {
       toast.error("Please enter a transaction number.");
       return;
     }
-    if (paymentMethod === "cbebirr" && !phoneNumber) {
-      toast.error("Please enter a phone number for CBE Birr.");
+    if (paymentMethod === "cbe" && !suffix) {
+      toast.error("Please enter a suffix for CBE Birr.");
       return;
     }
     if (paymentMethod === "abyssinia" && !suffix) {
@@ -154,14 +150,13 @@ export default function PaymentVerifier() {
 
     setPaymentDetails(null);
     setIsVerifyingPayment(true);
-    let requestBody;
-
+    var requestBody;
 
     switch (paymentMethod) {
-      case "cbebirr":
+      case "cbe":
         requestBody = {
-          receiptNumber: transactionNumber,
-          phoneNumber: phoneNumber,
+          reference: transactionNumber,
+          accountSuffix: suffix,
         };
         break;
       case "abyssinia":
@@ -178,8 +173,8 @@ export default function PaymentVerifier() {
     }
 
     try {
-      const res = await axios.post(
-        `https://verifyapi.leulzenebe.pro/verify-${paymentMethod}`,
+      var res = await axios.post(
+        "https://verifyapi.leulzenebe.pro/verify-" + paymentMethod,
         requestBody,
         {
           headers: {
@@ -189,7 +184,7 @@ export default function PaymentVerifier() {
         }
       );
 
-      const normalizedData = normalizeResponse(paymentMethod, res.data);
+      var normalizedData = normalizeResponse(paymentMethod, res.data);
 
       if (normalizedData && normalizedData.status === "Completed") {
         setPaymentDetails(normalizedData);
@@ -204,44 +199,37 @@ export default function PaymentVerifier() {
     } finally {
       setIsVerifyingPayment(false);
       setTransactionNumber("");
-      setPhoneNumber("");
       setSuffix("");
     }
-  };
+  }
 
-  const handleScan = (result) => {
+  function handleScan(result) {
     if (result && result.length > 0) {
       setTransactionNumber(result[0].rawValue);
       setIsScanning(false);
       toast.success("Transaction number extracted successfully.");
     }
-  };
+  }
 
-  const handleError = (error) => {
+  function handleError(error) {
     console.error("Camera access error:", error);
-    if (
-      error.name === "NotAllowedError" ||
-      error.name === "PermissionDeniedError"
-    ) {
-      toast.error(
-        "Camera access denied. Please enable camera permissions in your browser settings."
-      );
+    if (error.name === "NotAllowedError" || error.name === "PermissionDeniedError") {
+      toast.error("Camera access denied. Please enable camera permissions in your browser settings.");
     } else {
       toast.error("An unexpected error occurred while accessing the camera.");
     }
     setIsScanning(false);
-  };
+  }
 
-  const handleDialogClose = (open) => {
+  function handleDialogClose(open) {
     if (!open) {
       setPaymentDetails(null);
       setPaymentMethod("");
       setTransactionNumber("");
-      setPhoneNumber("");
       setSuffix("");
       setIsScanning(false);
     }
-  };
+  }
 
   return (
     <Dialog onOpenChange={handleDialogClose}>
@@ -257,69 +245,68 @@ export default function PaymentVerifier() {
             <SelectValue placeholder="Choose Payment Method" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="cbebirr">CBE Birr</SelectItem>
+            <SelectItem value="cbe">CBE</SelectItem>
             <SelectItem value="telebirr">Telebirr</SelectItem>
             <SelectItem value="abyssinia">Abyssinia Bank</SelectItem>
             <SelectItem value="dashen">Dashen Bank</SelectItem>
           </SelectContent>
         </Select>
+
         {paymentMethod && (
           <>
-            {paymentMethod === "cbebirr" && (
+            {paymentMethod === "cbe" && (
               <Input
-                placeholder="Enter Phone Number (e.g., 2519...)"
-                value={phoneNumber}
-                onChange={(e) => setPhoneNumber(e.target.value)}
-              />
-            )}
-            {paymentMethod === "abyssinia" && (
-              <Input
-                placeholder="Enter Suffix"
+                placeholder="Enter the last 8 digits of your account"
                 value={suffix}
                 onChange={(e) => setSuffix(e.target.value)}
               />
             )}
+
+            {paymentMethod === "abyssinia" && (
+              <Input
+                placeholder="Enter the last 5 digits of your account"
+                value={suffix}
+                onChange={(e) => setSuffix(e.target.value)}
+              />
+            )}
+
             <div className="flex items-center gap-2">
               <Input
                 placeholder="Enter Transaction Number"
                 value={transactionNumber}
                 onChange={(e) => setTransactionNumber(e.target.value)}
               />
-              <Button
-                onClick={() => setIsScanning(!isScanning)}
-                variant="outline"
-                size="icon"
-              >
-                {isScanning ? (
-                  <QrCode className="h-4 w-4" />
-                ) : (
-                  <Camera className="h-4 w-4" />
-                )}
-              </Button>
+
+              {paymentMethod === "cbe" && (
+                <Button
+                  onClick={() => setIsScanning(!isScanning)}
+                  variant="outline"
+                  size="icon"
+                >
+                  {isScanning ? <QrCode className="h-4 w-4" /> : <Camera className="h-4 w-4" />}
+                </Button>
+              )}
             </div>
+
             {isScanning && (
               <div className="w-full h-48 rounded-md overflow-hidden">
-                <Scanner
-                  onScan={handleScan}
-                  onError={handleError}
-                  constraints={{ facingMode: "environment" }}
-                />
+                <Scanner onScan={handleScan} onError={handleError} constraints={{ facingMode: "environment" }} />
               </div>
             )}
+
             <Button
               onClick={handleVerifyPayment}
               disabled={
                 isVerifyingPayment ||
                 !transactionNumber ||
-                (paymentMethod === "cbebirr" && !phoneNumber) ||
+                (paymentMethod === "cbe" && !suffix) ||
                 (paymentMethod === "abyssinia" && !suffix)
               }
             >
               {isVerifyingPayment ? "Verifying..." : "Verify"}
             </Button>
-            {paymentDetails && (
-              <NormalizedPaymentDetails details={paymentDetails} />
-            )}
+
+            {paymentDetails && <NormalizedPaymentDetails details={paymentDetails} />}
           </>
         )}
       </DialogContent>
