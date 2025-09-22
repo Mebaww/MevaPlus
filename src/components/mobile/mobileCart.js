@@ -30,6 +30,7 @@ export default function MobileCart() {
   const [expandedItems, setExpandedItems] = useState({});
   const [showWarning, setShowWarning] = useState(false);
   const prevCartItemsCount = useRef(0);
+  const hasAutoExpanded = useRef({});
 
   const {
     cart,
@@ -62,37 +63,70 @@ export default function MobileCart() {
     isConnected
   );
 
+  // Calculate total item count (sum of all quantities)
+  const totalItemCount = cartItems.reduce((total, item) => total + item.quantity, 0);
+
   useEffect(() => {
     if (socket) {
       useCartStore.getState().setSocket(socket, restaurantId);
     }
   }, [socket, restaurantId]);
 
-
   useEffect(() => {
-    const newExpandedItems = { ...expandedItems };
-    let hasNewRequiredItems = false;
+    const currentCartItemsCount = cartItems.length;
+    
+    if (currentCartItemsCount > prevCartItemsCount.current) {
+      const newExpandedItems = { ...expandedItems };
+      let shouldExpandCart = false;
 
-    for (const item of cartItems) {
-      const hasRequiredModifiers = item.modifierGroups?.some(
-        (group) => group.required
-      );
+      // Find the newly added item(s)
+      const currentCart = useCartStore.getState().cart;
+      const previousItemCount = prevCartItemsCount.current;
+      
+      // Simple approach: if we have more items now, we added something
+      if (currentCartItemsCount > previousItemCount) {
+        const newItemNames = Object.keys(currentCart).filter(itemName => 
+          !hasAutoExpanded.current[itemName]
+        );
 
-      if (hasRequiredModifiers && !expandedItems[item.name]) {
-        newExpandedItems[item.name] = true;
-        hasNewRequiredItems = true;
+        for (const itemName of newItemNames) {
+          const item = currentCart[itemName];
+          const hasModifierGroups = item.modifierGroups && item.modifierGroups.length > 0;
+          
+          if (hasModifierGroups) {
+            // Mark this item for auto-expansion
+            newExpandedItems[itemName] = true;
+            hasAutoExpanded.current[itemName] = true;
+            shouldExpandCart = true;
+
+            // Auto-select first option for required radio button groups
+            item.modifierGroups.forEach((group) => {
+              if (group.required && group.options && group.options.length > 0) {
+                if (!group.selectedOptions || group.selectedOptions.length === 0) {
+                  const firstOption = group.options[0];
+                  selectModifierOption(itemName, group.name, firstOption.id);
+                }
+              }
+            });
+          }
+        }
+
+        if (shouldExpandCart && !isExpanded) {
+          setIsExpanded(true);
+        }
+
+        if (shouldExpandCart) {
+          setExpandedItems(newExpandedItems);
+          setShowWarning(true);
+
+          const timer = setTimeout(() => setShowWarning(false), 5000);
+          return () => clearTimeout(timer);
+        }
       }
     }
 
-    if (hasNewRequiredItems) {
-      setExpandedItems(newExpandedItems);
-      setShowWarning(true);
-
-      // Auto-hide warning after 5 seconds
-      const timer = setTimeout(() => setShowWarning(false), 5000);
-      return () => clearTimeout(timer);
-    }
-  }, [cartItems, expandedItems]);
+    prevCartItemsCount.current = currentCartItemsCount;
+  }, [cartItems, isExpanded, selectModifierOption]);
 
   const toggleExpand = (itemName) => {
     setExpandedItems((prev) => ({
@@ -117,7 +151,6 @@ export default function MobileCart() {
           });
           isValid = false;
 
-          // Ensure this item is expanded to show the required modifier
           setExpandedItems((prev) => ({
             ...prev,
             [item.name]: true,
@@ -164,7 +197,7 @@ export default function MobileCart() {
           aria-label="Open cart"
         >
           <ShoppingCart className="w-5 h-5" />
-          <span className="text-sm font-semibold">{total.toFixed(2)} Br</span>
+          <span className="text-sm font-semibold">{totalItemCount} items</span>
         </Button>
       )}
 
@@ -181,7 +214,6 @@ export default function MobileCart() {
             </Button>
           </div>
 
-          {/* Attention-Grabbing Warning Banner */}
           {showWarning && (
             <div className="bg-amber-50 border border-amber-200 px-3 py-2 mx-2 my-2 rounded-lg">
               <div className="flex items-center justify-between text-amber-700">
@@ -235,12 +267,14 @@ export default function MobileCart() {
               );
               const totalPrice = basePriceTotal + addOnsTotal + modifiersTotal;
 
-              // Check if this item has required modifiers that aren't selected
               const hasUnselectedRequiredModifiers = item.modifierGroups?.some(
                 (group) =>
                   group.required &&
                   (!group.selectedOptions || group.selectedOptions.length === 0)
               );
+
+              const hasModifierGroups = item.modifierGroups && item.modifierGroups.length > 0;
+              const hasAddons = item.AddOns && item.AddOns.length > 0;
 
               return (
                 <div
@@ -356,8 +390,7 @@ export default function MobileCart() {
                       <StickyNote size={14} />
                       Add Note
                     </Button>
-                    {(item.AddOns?.length > 0 ||
-                      item.modifierGroups?.length > 0) && (
+                    {(hasAddons || hasModifierGroups) && (
                       <Button
                         variant={"outline"}
                         onClick={() => toggleExpand(item.name)}
@@ -376,7 +409,7 @@ export default function MobileCart() {
 
                   {expandedItems[item.name] && (
                     <div className="mt-2 space-y-2 border-t pt-2">
-                      {item.modifierGroups?.length > 0 && (
+                      {hasModifierGroups && (
                         <div>
                           <p className="font-semibold text-sm mb-1">
                             Modifiers
@@ -418,7 +451,7 @@ export default function MobileCart() {
                         </div>
                       )}
 
-                      {item.AddOns?.length > 0 && (
+                      {hasAddons && (
                         <div className="mt-2">
                           <p className="font-semibold text-sm">Add-ons</p>
                           {item.AddOns.map((addon) => (
@@ -442,7 +475,7 @@ export default function MobileCart() {
 
           <div className="border-t px-4 py-4 bg-card shadow-inner">
             <div className="flex justify-between text-sm font-semibold mb-3">
-              <span>Total</span>
+              <span>Total ({totalItemCount} items)</span>
               <span>{total.toFixed(2)} Br</span>
             </div>
             <Button

@@ -37,7 +37,6 @@ export async function GET() {
               available: true,
               categoryId: true,
               restaurantId: true,
-
               addOns: {
                 where: { addOn: { isDeleted: false } },
                 include: { addOn: true },

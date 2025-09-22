@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 export async function POST(req) {
   const session = await getServerSession(authOptions);
   const restaurantId = session?.user?.restaurantId;
-  const allowedRoles = ["owner"];
+  const allowedRoles = ["owner", "manager"];
 
   if (!session || !allowedRoles.includes(session?.user?.role)) {
     return new Response("Unauthorized", { status: 403 });
@@ -73,7 +73,7 @@ export async function POST(req) {
 
 export async function PATCH(req, { params }) {
   const session = await getServerSession(authOptions);
-  const allowedRoles = ["owner"];
+  const allowedRoles = ["owner", "manager"];
 
   if (!session || !allowedRoles.includes(session?.user?.role)) {
     return new Response("Unauthorized", { status: 403 });
@@ -164,7 +164,7 @@ export async function PATCH(req, { params }) {
 
 export async function DELETE(req, { params }) {
   const session = await getServerSession(authOptions);
-  const allowedRoles = ["owner"];
+  const allowedRoles = ["owner", "manager"];
 
   if (!session || !allowedRoles.includes(session.user?.role)) {
     return new Response("Unauthorized", { status: 403 });

@@ -125,12 +125,14 @@ export async function GET(req) {
                 where: { modifierOption: { isDeleted: false } },
                 select: {
                   id: true,
+                
                   modifierOption: {
+
                     select: {
                       id: true,
                       name: true,
                       price: true,
-                      modifierGroup: { select: { id: true, name: true } },
+                      modifierGroup: { select: { id: true, name: true, isDeleted: false } },
                     },
                   },
                 },

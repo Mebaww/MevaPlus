@@ -8,14 +8,16 @@ import InviteEmployeeEmail from "@/components/email/InviteEmployeeEmail";
 export async function POST(req) {
   const session = await getServerSession(authOptions);
 
-  const allowedRoles = ["owner"];
-
   if (!session) {
     return new Response("Unauthorized", { status: 403 });
   }
+
+  // Roles allowed to invite
+  const allowedRoles = ["owner", "manager"];
   if (!allowedRoles.includes(session?.user?.role)) {
     return new Response("Unauthorized", { status: 403 });
   }
+
   const { email, role } = await req.json();
 
   const validRoles = ["waiter", "kitchen", "manager", "cashier"];
@@ -26,6 +28,14 @@ export async function POST(req) {
   const restaurantId = session.user.restaurantId;
   if (!restaurantId) {
     return NextResponse.json({ error: "Missing Business ID" }, { status: 400 });
+  }
+
+  // 🔒 Block managers from inviting other managers
+  if (session.user.role === "manager" && role === "manager") {
+    return NextResponse.json(
+      { error: "Managers cannot invite other managers." },
+      { status: 403 }
+    );
   }
 
   try {

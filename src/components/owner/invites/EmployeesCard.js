@@ -35,7 +35,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
 // Utility to get initials for avatar
@@ -46,6 +45,7 @@ const getInitials = (name = "") => {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
 
+// Assign colors based on ID
 const getColorForId = (id = "") => {
   const colors = ["#03513e", "#F0B949", "#8A2BE2", "#32CD32", "#FF4500"];
   const hash = id
@@ -59,6 +59,8 @@ export default function EmployeesCard({
   member,
   handleEditEmployee,
   handleRemoveEmployee,
+  userRole,       // role of the current logged-in user
+  currentUserId,  // id of the current logged-in user
 }) {
   const initials = getInitials(member.name || member.email);
   const avatarColor = getColorForId(member.id);
@@ -80,6 +82,11 @@ export default function EmployeesCard({
   const handleConfirmDelete = () => {
     handleRemoveEmployee?.(member.id);
   };
+
+  // Determine available roles based on current user
+  const roleOptions = ["waiter", "cashier", "kitchen"];
+  if (userRole === "owner") roleOptions.push("manager"); // owner can assign manager
+  // Manager cannot assign manager
 
   return (
     <div className="p-4 bg-card border rounded-lg shadow-sm transition">
@@ -114,36 +121,36 @@ export default function EmployeesCard({
           <span className="block font-medium text-muted-foreground mb-1">
             Role
           </span>
-          <Badge className="uppercase">
-            {formData.role || "—"}
-          </Badge>
+          <Badge className="uppercase">{formData.role || "—"}</Badge>
         </div>
 
-        {/* Actions Dropdown */}
-        <div className="flex items-center justify-end">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="text-muted-foreground hover:bg-sidebar-accent"
-              >
-                <MoreVertical className="w-5 h-5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => setOpenEdit(true)}>
-                Edit
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => setOpenDelete(true)}
-                variant="destructive"
-              >
-                Remove
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+        {/* Actions Dropdown: Hide if current user */}
+        {member.id !== currentUserId && (
+          <div className="flex items-center justify-end">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="text-muted-foreground hover:bg-sidebar-accent"
+                >
+                  <MoreVertical className="w-5 h-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setOpenEdit(true)}>
+                  Edit
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setOpenDelete(true)}
+                  variant="destructive"
+                >
+                  Remove
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        )}
       </div>
 
       {/* Edit Dialog */}
@@ -164,11 +171,7 @@ export default function EmployeesCard({
             </div>
             <div className="grid gap-2">
               <Label>Email</Label>
-              <Input
-                type="email"
-                value={formData.email}
-                disabled // usually email shouldn’t be edited
-              />
+              <Input type="email" value={formData.email} disabled />
             </div>
             <div className="grid gap-2">
               <Label>Phone</Label>
@@ -191,35 +194,38 @@ export default function EmployeesCard({
                   <SelectValue placeholder="Select role" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="manager">Manager</SelectItem>
-                  <SelectItem value="cashier">Cashier</SelectItem>
-                  <SelectItem value="waiter">Waiter</SelectItem>
-                  <SelectItem value="kitchen">Kitchen</SelectItem>
+                  {roleOptions.map((role) => (
+                    <SelectItem key={role} value={role}>
+                      {role.charAt(0).toUpperCase() + role.slice(1)}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
           </div>
           <DialogFooter>
-            <Button onClick={handleSave} className={'flex w-full'}>Save</Button>
+            <Button onClick={handleSave} className="flex w-full">
+              Save
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirm Dialog (Corrected) */}
+      {/* Delete Confirm Dialog */}
       <AlertDialog open={openDelete} onOpenChange={setOpenDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Remove Employee</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to remove{" "}
-              <strong>{formData.name}</strong>? This action cannot be undone.
+              Are you sure you want to remove <strong>{formData.name}</strong>?
+              This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmDelete}
-             variant={'destructive'}
+              variant="destructive"
             >
               Remove
             </AlertDialogAction>

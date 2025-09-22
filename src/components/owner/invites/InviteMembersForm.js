@@ -14,7 +14,7 @@ import {
 import { MailPlus } from "lucide-react";
 import axios from "axios";
 
-export default function InviteMembersForm() {
+export default function InviteMembersForm({ userRole }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("");
   const [loading, setLoading] = useState(false);
@@ -66,7 +66,10 @@ export default function InviteMembersForm() {
             <SelectValue placeholder="Select role" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="manager">Manager</SelectItem>
+            {/* Show "Manager" option only if current user is the owner */}
+            {userRole === "owner" && (
+              <SelectItem value="manager">Manager</SelectItem>
+            )}
             <SelectItem value="cashier">Cashier</SelectItem>
             <SelectItem value="waiter">Waiter</SelectItem>
             <SelectItem value="kitchen">Kitchen</SelectItem>

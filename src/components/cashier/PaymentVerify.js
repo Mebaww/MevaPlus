@@ -88,15 +88,18 @@ function normalizeResponse(provider, rawResponse) {
           }
         : null;
     case "cbe":
-      return rawResponse.transactionStatus
+      return rawResponse.success
         ? {
             transactionId: rawResponse.reference,
-            status: rawResponse.success,
-            amount: parseFloat(rawResponse.totalPaidAmount),
+            status: "Completed",
+            amount: parseFloat(
+              String(rawResponse.amount).replace(/,/g, "").replace(" ETB", "")
+            ),
             payerName: rawResponse.payer,
-            date: `${rawResponse.date}`,
+            date: rawResponse.date,
           }
         : null;
+
     case "dashen":
       return rawResponse.success
         ? {
@@ -213,8 +216,13 @@ export default function PaymentVerifier() {
 
   function handleError(error) {
     console.error("Camera access error:", error);
-    if (error.name === "NotAllowedError" || error.name === "PermissionDeniedError") {
-      toast.error("Camera access denied. Please enable camera permissions in your browser settings.");
+    if (
+      error.name === "NotAllowedError" ||
+      error.name === "PermissionDeniedError"
+    ) {
+      toast.error(
+        "Camera access denied. Please enable camera permissions in your browser settings."
+      );
     } else {
       toast.error("An unexpected error occurred while accessing the camera.");
     }
@@ -283,14 +291,22 @@ export default function PaymentVerifier() {
                   variant="outline"
                   size="icon"
                 >
-                  {isScanning ? <QrCode className="h-4 w-4" /> : <Camera className="h-4 w-4" />}
+                  {isScanning ? (
+                    <QrCode className="h-4 w-4" />
+                  ) : (
+                    <Camera className="h-4 w-4" />
+                  )}
                 </Button>
               )}
             </div>
 
             {isScanning && (
               <div className="w-full h-48 rounded-md overflow-hidden">
-                <Scanner onScan={handleScan} onError={handleError} constraints={{ facingMode: "environment" }} />
+                <Scanner
+                  onScan={handleScan}
+                  onError={handleError}
+                  constraints={{ facingMode: "environment" }}
+                />
               </div>
             )}
 
@@ -306,7 +322,9 @@ export default function PaymentVerifier() {
               {isVerifyingPayment ? "Verifying..." : "Verify"}
             </Button>
 
-            {paymentDetails && <NormalizedPaymentDetails details={paymentDetails} />}
+            {paymentDetails && (
+              <NormalizedPaymentDetails details={paymentDetails} />
+            )}
           </>
         )}
       </DialogContent>

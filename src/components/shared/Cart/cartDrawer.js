@@ -31,6 +31,7 @@ const CartDrawer = () => {
   const updateAddOnQuantity = useCartStore(
     (state) => state.updateAddOnQuantity
   );
+  const selectModifierOption = useCartStore((state) => state.selectModifierOption);
   const selectedTable = useCartStore((state) => state.selectedTable);
   const { data: session } = useSession();
   const user = session?.user;
@@ -45,6 +46,7 @@ const CartDrawer = () => {
   const [expandedItems, setExpandedItems] = useState({});
   const [showWarning, setShowWarning] = useState(false);
   const initialRender = useRef(true);
+  const hasManuallyToggled = useRef({}); // Track manual toggles
 
   const { total } = useCartCalculations(items);
 
@@ -64,18 +66,29 @@ const CartDrawer = () => {
     }
   }, [socket, restaurantId]);
 
-  // Fixed useEffect to handle default expansion for required modifiers
+  // Fixed useEffect to only auto-expand NEW items with required modifiers
   useEffect(() => {
-    // Check if new items with required modifiers were added
+    if (initialRender.current) {
+      initialRender.current = false;
+      return;
+    }
+
     const newExpandedItems = { ...expandedItems };
     let hasNewRequiredItems = false;
 
+    // Check for new items that haven't been manually toggled
     for (const item of items) {
       const hasRequiredModifiers = item.modifierGroups?.some(
         (group) => group.required
       );
 
-      if (hasRequiredModifiers && !expandedItems[item.name]) {
+      // Only auto-expand if:
+      // 1. Item has required modifiers
+      // 2. Item is not already expanded
+      // 3. Item hasn't been manually toggled by user
+      if (hasRequiredModifiers && 
+          !expandedItems[item.name] && 
+          !hasManuallyToggled.current[item.name]) {
         newExpandedItems[item.name] = true;
         hasNewRequiredItems = true;
       }
@@ -85,13 +98,15 @@ const CartDrawer = () => {
       setExpandedItems(newExpandedItems);
       setShowWarning(true);
 
-      // Auto-hide warning after 5 seconds
       const timer = setTimeout(() => setShowWarning(false), 5000);
       return () => clearTimeout(timer);
     }
-  }, [items, expandedItems]);
+  }, [items.length]); // Only run when item count changes
 
   const toggleExpand = (itemName) => {
+    // Mark this item as manually toggled
+    hasManuallyToggled.current[itemName] = true;
+    
     setExpandedItems((prev) => ({
       ...prev,
       [itemName]: !prev[itemName],
@@ -210,6 +225,7 @@ const CartDrawer = () => {
             );
 
             const isExpanded = expandedItems[item.name];
+            const hasOptions = item.AddOns?.length > 0 || item.modifierGroups?.length > 0;
 
             return (
               <div
@@ -249,64 +265,84 @@ const CartDrawer = () => {
                     )}
                   </div>
                 </div>
-                {isExpanded && (
-                  <div className="mt-2 space-y-2 border-t pt-2">
-                    {item.modifierGroups?.map((group, gi) => (
-                      <div key={gi} className="mb-2 mt-1">
-                        <p className="font-semibold text-sm text-muted-foreground">
-                          {group.name}{" "}
-                          {group.required && (
-                            <span className="text-red-500">* REQUIRED</span>
-                          )}
-                        </p>
-                        {(group.options || []).map((opt, oi) => {
-                          const isSelected = (group.selectedOptions || []).some(
-                            (sel) => sel.id === opt.id
-                          );
-                          return (
-                            <ModifierOptionRadio
-                              key={oi}
-                              itemName={item.name}
-                              groupName={group.name}
-                              option={opt}
-                              isSelected={isSelected}
-                              required={group.required}
-                              onSelect={(itemName, groupName, optionId) =>
-                                useCartStore
-                                  .getState()
-                                  .selectModifierOption(
-                                    itemName,
-                                    groupName,
-                                    optionId
-                                  )
-                              }
-                            />
-                          );
-                        })}
-                      </div>
-                    ))}
-                    {item.AddOns?.length > 0 && (
-                      <div>
-                        <p className="font-semibold text-sm">Add-ons</p>
-                        {item.AddOns.map((addon, i) => (
-                          <AddonControl
-                            key={i}
-                            itemName={item.name}
-                            addon={addon}
-                            onAddonChange={(itemName, addonId, quantity) =>
-                              updateAddOnQuantity(itemName, addonId, quantity)
-                            }
-                          />
+                
+                {/* Options section */}
+                {hasOptions && (
+                  <>
+                    <div className="flex justify-between items-center mt-2">
+                      <button
+                        onClick={() => setNoteModalItem(item)}
+                        className="text-xs text-primary dark:text-secondary flex items-center gap-1 hover:underline"
+                      >
+                        <StickyNote size={14} />
+                        Add Note
+                      </button>
+                      <button
+                        onClick={() => toggleExpand(item.name)}
+                        className="text-xs text-card-foreground flex items-center gap-1 hover:underline"
+                      >
+                        <ChevronDown
+                          size={14}
+                          className={`transition-transform ${isExpanded ? "rotate-180" : ""}`}
+                        />
+                        {isExpanded ? "Hide Options" : "Show Options"}
+                      </button>
+                    </div>
+
+                    {isExpanded && (
+                      <div className="mt-2 space-y-2 border-t pt-2">
+                        {item.modifierGroups?.map((group, gi) => (
+                          <div key={gi} className="mb-2 mt-1">
+                            <p className="font-semibold text-sm text-muted-foreground">
+                              {group.name}{" "}
+                              {group.required && (
+                                <span className="text-red-500">* REQUIRED</span>
+                              )}
+                            </p>
+                            {(group.options || []).map((opt, oi) => {
+                              const isSelected = (group.selectedOptions || []).some(
+                                (sel) => sel.id === opt.id
+                              );
+                              return (
+                                <ModifierOptionRadio
+                                  key={oi}
+                                  itemName={item.name}
+                                  groupName={group.name}
+                                  option={opt}
+                                  isSelected={isSelected}
+                                  required={group.required}
+                                  onSelect={() => selectModifierOption(item.name, group.name, opt.id)}
+                                />
+                              );
+                            })}
+                          </div>
                         ))}
+                        {item.AddOns?.length > 0 && (
+                          <div>
+                            <p className="font-semibold text-sm">Add-ons</p>
+                            {item.AddOns.map((addon, i) => (
+                              <AddonControl
+                                key={i}
+                                itemName={item.name}
+                                addon={addon}
+                                onAddonChange={(itemName, addonId, quantity) =>
+                                  updateAddOnQuantity(itemName, addonId, quantity)
+                                }
+                              />
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
-                  </div>
+                  </>
                 )}
+
+                {/* Quantity controls - always visible */}
                 <div className="flex justify-between items-center">
                   <div className="flex gap-2">
                     <button
                       onClick={() => removeFromCart(item.name)}
-                      className="px-2 py-1 border cursor-pointer rounded-full bg-card"
+                      className="px-2 py-1 border cursor-pointer rounded-full bg-card hover:bg-accent"
                     >
                       <Minus size={14} />
                     </button>
@@ -315,33 +351,22 @@ const CartDrawer = () => {
                     </span>
                     <button
                       onClick={() => addToCart(item)}
-                      className="px-2 py-1 border cursor-pointer rounded-full bg-card"
+                      className="px-2 py-1 border cursor-pointer rounded-full bg-card hover:bg-accent"
                     >
                       <Plus size={14} />
                     </button>
                   </div>
-                  <div className="flex gap-2 items-center relative">
+                  
+                  {/* If no options, show only Add Note button */}
+                  {!hasOptions && (
                     <button
                       onClick={() => setNoteModalItem(item)}
-                      className="text-xs text-primary dark:text-secondary flex items-center gap-1"
+                      className="text-xs text-primary dark:text-secondary flex items-center gap-1 hover:underline"
                     >
                       <StickyNote size={14} />
                       Add Note
                     </button>
-                    {(item.AddOns?.length > 0 ||
-                      item.modifierGroups?.length > 0) && (
-                      <button
-                        onClick={() => toggleExpand(item.name)}
-                        className="text-xs text-card-foreground flex items-center gap-1"
-                      >
-                        <ChevronDown
-                          size={14}
-                          className={isExpanded ? "rotate-180" : ""}
-                        />
-                        Options
-                      </button>
-                    )}
-                  </div>
+                  )}
                 </div>
               </div>
             );
@@ -358,7 +383,7 @@ const CartDrawer = () => {
             className={`w-full py-2.5 rounded-xl font-semibold text-sm transition ${
               selectedTable
                 ? "bg-green-600 hover:bg-green-700 text-white"
-                : "bg-primary hover:bg-cardfotext-card-foreground/90 text-white"
+                : "bg-primary hover:bg-primary/90 text-white"
             }`}
           >
             {loading

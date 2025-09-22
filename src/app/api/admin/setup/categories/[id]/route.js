@@ -7,7 +7,7 @@ import { authOptions } from "@/lib/authOptions";
 export async function POST(req) {
   const session = await getServerSession(authOptions);
 
-  const allowedRoles = ["owner"];
+  const allowedRoles = ["owner", "manager"];
 
   // Check authentication
   if (!session) {
@@ -44,9 +44,14 @@ export async function POST(req) {
 
 export async function PUT(req, { params }) {
   const session = await getServerSession(authOptions);
+  const allowedRoles = ["owner", "manager"];
 
-  if (!session || session.user.role !== "owner") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // Check authentication
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
   }
 
   const { id } = params;
@@ -91,9 +96,14 @@ export async function PUT(req, { params }) {
 export async function DELETE(req, { params }) {
   const session = await getServerSession(authOptions);
 
-  // Authorization check
-  if (!session || session.user.role !== "owner") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const allowedRoles = ["owner", "manager"];
+
+  // Check authentication
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
   }
 
   const { id } = params;

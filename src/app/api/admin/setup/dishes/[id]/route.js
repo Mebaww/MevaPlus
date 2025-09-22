@@ -8,8 +8,9 @@ import { NextResponse } from "next/server";
 export async function POST(req) {
   const session = await getServerSession(authOptions);
 
-  const allowedRoles = ["owner"];
+  const allowedRoles = ["owner", "manager"];
 
+  // Check authentication
   if (!session) {
     return new Response("Unauthorized", { status: 403 });
   }
@@ -60,8 +61,9 @@ export async function POST(req) {
 export async function PATCH(req, { params }) {
   const id = parseInt(params.id, 10);
   const session = await getServerSession(authOptions);
-  const allowedRoles = ["owner"];
+  const allowedRoles = ["owner", "manager"];
 
+  // Check authentication
   if (!session) {
     return new Response("Unauthorized", { status: 403 });
   }
@@ -131,12 +133,15 @@ export async function PATCH(req, { params }) {
 
 export async function DELETE(req, { params }) {
 const session = await getServerSession(authOptions);
-  const allowedRoles = ["owner"];
+  const allowedRoles = ["owner", "manager"];
 
-  if (!session || !allowedRoles.includes(session.user?.role)) {
+  // Check authentication
+  if (!session) {
     return new Response("Unauthorized", { status: 403 });
   }
-
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
   try {
     const id = parseInt(params.id);
 
