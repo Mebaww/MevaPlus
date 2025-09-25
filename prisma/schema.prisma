@@ -102,15 +102,15 @@ model User {
 }
 
 model Restaurant {
-  id                 Int                 @id @default(autoincrement())
+  id                 Int           @id @default(autoincrement())
   name               String
   primaryPhone       String
   secondaryPhone     String?
   logo               String?
   address            String?
-  ownerId            Int                 @unique
-  owner              User                @relation("Owner", fields: [ownerId], references: [id])
-  users              User[]              @relation("Employees")
+  ownerId            Int           @unique
+  owner              User          @relation("Owner", fields: [ownerId], references: [id])
+  users              User[]        @relation("Employees")
   tables             Table[]
   orders             Order[]
   invites            Invite[]
@@ -121,6 +121,8 @@ model Restaurant {
   visits             Visit[]
   shifts             Shift[]
   restaurantSettings RestaurantSettings?
+
+  sections           Section[]
 }
 
 model RestaurantSettings {
@@ -155,18 +157,34 @@ model Invite {
 }
 
 model Table {
-  id           Int         @id @default(autoincrement())
-  name         String
-  seats        Int
-  shape        String?
-  status       TableStatus @default(available)
-  orderId      Int?
+  id          Int         @id @default(autoincrement())
+  name        String
+  seats       Int
+  shape       String?
+  status      TableStatus @default(available)
+  orderId     Int?
   restaurantId Int
+  sectionId   Int?        // optional
+  isDeleted   Boolean     @default(false)
+  deletedAt   DateTime?
+  restaurant  Restaurant  @relation(fields: [restaurantId], references: [id])
+  section     Section?    @relation(fields: [sectionId], references: [id])
+  orders      Order[]
+  visits      Visit[]
+
+  @@unique([name, restaurantId, isDeleted])
+}
+
+model Section {
+  id           Int         @id @default(autoincrement())
+  name         String    
+  color        String?     // optional, for UI color coding
+  restaurantId Int
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id])
+  tables       Table[]     // One-to-many relationship
+  createdAt    DateTime    @default(now())
   isDeleted    Boolean     @default(false)
   deletedAt    DateTime?
-  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id])
-  orders       Order[]
-  visits       Visit[]
 
   @@unique([name, restaurantId, isDeleted])
 }

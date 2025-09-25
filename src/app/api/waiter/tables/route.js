@@ -23,14 +23,14 @@ export async function GET(req) {
       prisma.table.findMany({
         where: { restaurantId, isDeleted: false },
         orderBy: { id: "asc" },
-        select: {
-          id: true,
-          name: true,
-          seats: true,
-          shape: true,
-          status: true,
-        },
-      }),
+       include: {
+        section: {
+          where: { isDeleted: false },
+          select: { id: true, name: true }
+        }
+       }
+        }
+      ),
       // Fetch all active visits
       prisma.visit.findMany({
         where: {

@@ -30,7 +30,6 @@ export default function TableGridClient({ tables, visits }) {
 
     const combined = [...localVisits, ...offlineMapped];
 
-    // Group by visitId if duplicate
     const visitMap = new Map();
     combined.forEach((v) => {
       if (visitMap.has(v.id)) {
@@ -145,29 +144,50 @@ export default function TableGridClient({ tables, visits }) {
     );
   }
 
-  return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6 my-6 px-4">
-      {localTables.map((table) => {
-        const tableVisits = mergedVisits.filter((v) => v.tableId === table.id);
-        const activeVisit = tableVisits[0] ?? null;
-        const activeOrders = activeVisit?.orders ?? [];
+  const tablesBySection = localTables.reduce((acc, table) => {
+    const sectionName = table.section?.name || "";
+    if (!acc[sectionName]) acc[sectionName] = [];
+    acc[sectionName].push(table);
+    return acc;
+  }, {});
 
-        return (
-          <TableCard
-            key={table.id}
-            id={table.id}
-            name={table.name}
-            status={table.status}
-            shape={table.shape}
-            capacity={table.seats}
-            selected={selectedTable?.id === table.id}
-            visits={tableVisits}
-            activeVisit={activeVisit}
-            activeOrders={activeOrders}
-            onSelect={() => handleSelect(table)}
-          />
-        );
-      })}
-    </div>
-  );
+return (
+  <div className="space-y-8 my-6 px-4">
+    {Object.entries(tablesBySection).map(([sectionName, sectionTables]) => (
+      <div 
+        key={sectionName}
+        // Add a border and padding to the section container
+        className="border rounded-lg p-4"
+      >
+        <h3 className="text-lg font-semibold mb-4 text-popover-foreground">
+          {sectionName}
+        </h3>
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6">
+          {sectionTables.map((table) => {
+            const tableVisits = mergedVisits.filter(
+              (v) => v.tableId === table.id
+            );
+            const activeVisit = tableVisits[0] ?? null;
+            const activeOrders = activeVisit?.orders ?? [];
+            return (
+              <TableCard
+                key={table.id}
+                id={table.id}
+                name={table.name}
+                status={table.status}
+                shape={table.shape}
+                capacity={table.seats}
+                selected={selectedTable?.id === table.id}
+                visits={tableVisits}
+                activeVisit={activeVisit}
+                activeOrders={activeOrders}
+                onSelect={() => handleSelect(table)}
+              />
+            );
+          })}
+        </div>
+      </div>
+    ))}
+  </div>
+);
 }

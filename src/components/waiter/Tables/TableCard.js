@@ -49,7 +49,6 @@ export default function TableCard({
       ? "In Use"
       : status.charAt(0).toUpperCase() + status.slice(1);
 
-  // Count only the orders that are NOT completed or cancelled
   const totalActiveOrders = visits.reduce((acc, visit) => {
     const activeOrdersInVisit = visit.orders?.filter(
       (order) => order.status !== "completed" && order.status !== "cancelled"
@@ -71,26 +70,25 @@ export default function TableCard({
             ? `Assign table ${name}`
             : `Table ${name} is currently in use`
         }
-        className={`relative p-3 rounded-xl shadow-sm max-w-[200px] transition cursor-pointer  bg-card
+        className={`relative p-3 rounded-xl shadow-sm max-w-[200px] transition cursor-pointer bg-card
           hover:shadow-md focus:outline-none focus:ring-2 focus:ring-primary
           ${selected ? "ring-2 ring-primary border-primary" : "border-gray-200"}
           ${status !== "available" ? "cursor-default hover:shadow-sm" : ""}
         `}
-        title={
-          status === "available" ? "Click to assign this table" : "Table in use"
-        }
+        title={status === "available" ? "Click to assign this table" : "Table in use"}
       >
         {status === "on_dine" && (
           <button
             type="button"
             onClick={openModal}
-            className="absolute top-2 right-2  text-muted-foreground hover:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary rounded"
+            className="absolute top-2 right-2 text-muted-foreground hover:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary rounded"
             title="View Order Details"
             aria-label={`View order details for table ${name}`}
           >
             <MoreVertical size={18} />
           </button>
         )}
+
         {totalActiveOrders > 0 && (
           <span
             className="absolute top-2 left-2 text-xs font-semibold text-white bg-primary px-2 py-0.5 rounded-full shadow-sm select-none"
@@ -124,6 +122,8 @@ export default function TableCard({
             {statusLabel}
           </span>
         </div>
+
+     
       </div>
 
       <TableActionDialog
