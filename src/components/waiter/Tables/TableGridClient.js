@@ -61,13 +61,13 @@ export default function TableGridClient({ tables, visits }) {
   useEffect(() => {
     if (!isConnected || !socket) return;
 
-    console.log("Setting up socket listeners for TableGridClient");
+    // console.log("Setting up socket listeners for TableGridClient");
 
     const onOrderPlaced = (data) => {
       const newOrder = data?.order;
       if (!newOrder) return;
 
-      console.log("Order placed event received:", newOrder);
+      // console.log("Order placed event received:", newOrder);
       setLocalVisits((prev) => {
         const visitExists = prev.find((v) => v.id === newOrder.visitId);
         if (visitExists) {
@@ -91,7 +91,7 @@ export default function TableGridClient({ tables, visits }) {
     };
 
     const onOrderStatusUpdate = (data) => {
-      console.log("Order status update event received via socket", data);
+      // console.log("Order status update event received via socket", data);
       const updatedOrder = data?.order;
       if (!updatedOrder) return;
 
@@ -111,17 +111,17 @@ export default function TableGridClient({ tables, visits }) {
     };
 
     const onVisitClosed = (data) => {
-      console.log("📥 Received visit-closed event:", data);
+      // console.log("Received visit-closed event:", data);
 
-      // ✅ Handle both visitId and full visit object
+      //  Handle both visitId and full visit object
       const visitId = data?.visitId || data?.visit?.id;
 
       if (!visitId) {
-        console.error("❌ No visitId found in visit-closed event:", data);
+        console.error(" No visitId found in visit-closed event:", data);
         return;
       }
 
-      console.log(`🔄 Processing visit-closed for visitId: ${visitId}`);
+      // console.log(`Processing visit-closed for visitId: ${visitId}`);
 
       // Update the visit to mark it as ended
       setLocalVisits((prev) =>
@@ -147,7 +147,7 @@ export default function TableGridClient({ tables, visits }) {
 
     // Handle visit-paid events
     const onVisitPaid = (data) => {
-      console.log("💰 Received visit-paid event:", data);
+      // console.log(" Received visit-paid event:", data);
       
       const visit = data?.visit;
       if (!visit?.id) {
@@ -155,7 +155,7 @@ export default function TableGridClient({ tables, visits }) {
         return;
       }
 
-      console.log(`🔄 Processing visit-paid for visitId: ${visit.id}`);
+      // console.log(` Processing visit-paid for visitId: ${visit.id}`);
 
       // Update the visit status to paid
       setLocalVisits((prev) =>
@@ -164,8 +164,7 @@ export default function TableGridClient({ tables, visits }) {
         )
       );
 
-      // Note: Table status remains "on_dine" until visit is closed/released
-      console.log(` Updated visit ${visit.id} status to paid`);
+      // console.log(` Updated visit ${visit.id} status to paid`);
     };
 
     // Register all event listeners
@@ -176,7 +175,7 @@ export default function TableGridClient({ tables, visits }) {
 
     // Cleanup function
     return () => {
-      console.log("Cleaning up socket listeners for TableGridClient");
+     
       socket.off("order-placed", onOrderPlaced);
       socket.off("order-status-update", onOrderStatusUpdate);
       socket.off("visit-closed", onVisitClosed);

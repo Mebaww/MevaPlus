@@ -83,7 +83,7 @@ export default function TableActionDialog({ open, onClose, tableId, tableName, v
     return selectedAddOns;
   }, [selectedVisit]);
 
-  // 💡 NEW: Find a valid dishId to use as a placeholder for the new add-ons order item (required by Prisma)
+  //  Find a valid dishId to use as a placeholder for the new add-ons order item (required by Prisma)
   const placeholderDishId = useMemo(() => {
     if (!selectedVisit) return null;
     
@@ -151,12 +151,12 @@ const handleReleaseTable = async () => {
     });
 
     if (socket && isConnected) {
-      // ✅ Send the full visit object
+      //  Send the full visit object
       socket.emit("visit-closed", { 
         visit: selectedVisit, // Send the complete visit object
         room: restaurantId 
       });
-      console.log("✅ Emitted visit-closed with full visit:", selectedVisit);
+      // console.log(" Emitted visit-closed with full visit:", selectedVisit);
     }
     toast.success("Table released successfully!");
     onClose();

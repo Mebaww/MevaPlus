@@ -215,7 +215,7 @@ export default function POSDashboard() {
           order: {...orderToServe, status: 'served'},
           room: restaurantId
         })
-        console.log("Socket emitted", {...orderToServe, status: 'served'});
+        // console.log("Socket emitted", {...orderToServe, status: 'served'});
       }
       // Update cache
       updateCacheWithOrder({ ...orderToServe, status: 'served' });
@@ -253,7 +253,7 @@ export default function POSDashboard() {
       fetchData();
       
       const handleOnline = () => {
-        console.log("🌐 Online - refreshing data");
+        console.log(" Online - refreshing data");
         fetchData();
       };
       

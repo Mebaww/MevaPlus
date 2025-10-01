@@ -40,7 +40,7 @@ export default function KitchenClientPage() {
   // Update order state
   const handleOrderUpdate = useCallback((payload) => {
     const updatedOrder = payload.order;
-    console.log("Received order update via socket:", updatedOrder);
+    // console.log("Received order update via socket:", updatedOrder);
     setOrders((prevOrders) => {
       const orderIndex = prevOrders.findIndex(
         (order) => order.id === updatedOrder.id

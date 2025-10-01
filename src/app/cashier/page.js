@@ -131,7 +131,7 @@ export default function CashierClient() {
             order: res.data,
             room: restaurantId,
           });
-          console.log("Socket emitted order-status-update", res.data);
+          // console.log("Socket emitted order-status-update", res.data);
         }
       } catch (err) {
         console.error("Error updating order status:", err);
@@ -171,7 +171,7 @@ export default function CashierClient() {
             visit: data.visit, // This now includes orders with items
             room: restaurantId 
           });
-          console.log("Emitted visit-paid for visit:", visit);
+          // console.log("Emitted visit-paid for visit:", visit);
         }
       } else {
         toast.error("Failed to mark visit as paid");
@@ -205,7 +205,7 @@ export default function CashierClient() {
       // Emit event
       if (socket && isConnected) {
         socket.emit("visit-closed", { visit: visit, room: restaurantId });
-        console.log("Emitted visit-closed event for visit:", visit);
+        // console.log("Emitted visit-closed event for visit:", visit);
       }
     } catch (err) {
       console.error("Release table failed", err);
@@ -236,7 +236,7 @@ export default function CashierClient() {
             order: res.data,
             room: restaurantId,
           });
-          console.log("Emitted order-cancelled", res.data);
+          // console.log("Emitted order-cancelled", res.data);
         }
       } catch (err) {
         console.error("Failed to cancel order:", err);
@@ -252,14 +252,14 @@ export default function CashierClient() {
 
     const handleNewOrder = (payload) => {
       const order = payload.order;
-      console.log("New order received:", order);
+      // console.log("New order received:", order);
       
       setAllVisits(prev => mergeOrderIntoVisits(order, prev));
     };
 
     const handleOrderUpdate = (payload) => {
       const order = payload.order;
-      console.log("Order update received:", order);
+      // console.log("Order update received:", order);
 
       // Update all visits
       setAllVisits(prev => {
@@ -287,7 +287,7 @@ export default function CashierClient() {
 
     const handleOrderServed = (payload) => {
       const order = payload.order;
-      console.log("Order served received:", order);
+      // console.log("Order served received:", order);
 
       // Update all visits and check for billing
       setAllVisits(prev => {
@@ -315,10 +315,10 @@ export default function CashierClient() {
 
     const handleVisitPaid = (payload) => {
       const visit = payload.visit;
-      console.log("Visit paid received:", visit);
+      // console.log("Visit paid received:", visit);
       const visitId = visit.id;
       
-      console.log("Visit paid - removing from billing only:", visitId);
+      // console.log("Visit paid - removing from billing only:", visitId);
       
       // Remove only from billing tab
       setBillingVisits(prev => prev.filter(v => v.id !== visitId));
@@ -335,10 +335,10 @@ export default function CashierClient() {
 
     const handleVisitClosed = (payload) => {
       const visit = payload.visit;
-      console.log("Visit closed received:", visit);
+      // console.log("Visit closed received:", visit);
       const visitId = visit.id;
       
-      console.log("Visit closed - removing from both tabs:", visitId);
+      // console.log("Visit closed - removing from both tabs:", visitId);
       
       // Remove from both tabs for closed visits
       setAllVisits(prev => prev.filter(v => v.id !== visitId));
@@ -349,7 +349,7 @@ export default function CashierClient() {
       const order = payload.order;
       const visitId = order.visitId || order.visit?.id;
       
-      console.log("Order cancelled - removing visit:", visitId);
+      // console.log("Order cancelled - removing visit:", visitId);
       
       // Remove from both tabs for cancelled orders
       setAllVisits(prev => prev.filter(v => v.id !== visitId));
