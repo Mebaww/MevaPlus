@@ -88,7 +88,7 @@ export async function GET(req) {
       prisma.order.findMany({
         where: {
           restaurantId,
-          status: { notIn: ["completed", "cancelled", "on_dine"] },
+          status: { notIn: ["completed", "cancelled", "served"] },
           items: {
             some: {
               isVoided: false,
@@ -124,10 +124,8 @@ export async function GET(req) {
               modifierSelections: {
                 where: { modifierOption: { isDeleted: false } },
                 select: {
-                  id: true,
-                
+                  id: true,   
                   modifierOption: {
-
                     select: {
                       id: true,
                       name: true,

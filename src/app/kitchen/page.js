@@ -40,6 +40,7 @@ export default function KitchenClientPage() {
   // Update order state
   const handleOrderUpdate = useCallback((payload) => {
     const updatedOrder = payload.order;
+    console.log("Received order update via socket:", updatedOrder);
     setOrders((prevOrders) => {
       const orderIndex = prevOrders.findIndex(
         (order) => order.id === updatedOrder.id
@@ -52,7 +53,7 @@ export default function KitchenClientPage() {
         return [...prevOrders, updatedOrder];
       }
     });
-  }, []);
+  }, []); // empty deps, function reference stays stable
 
   // Remove order when status changes
   const handleOrderRemoval = useCallback((payload) => {
@@ -74,13 +75,12 @@ export default function KitchenClientPage() {
     if (!socket || !isConnected) return;
 
     socket.on("order-status-update", handleOrderUpdate);
-    socket.on("order-approved", handleOrderUpdate);
     socket.on("order-placed", handleOrderUpdate);
     socket.on("order-served", handleOrderRemoval);
     socket.on("order-cancelled", handleOrderRemoval);
+
     return () => {
       socket.off("order-status-update", handleOrderUpdate);
-      socket.off("order-approved", handleOrderUpdate);
       socket.off("order-placed", handleOrderUpdate);
       socket.off("order-served", handleOrderRemoval);
       socket.off("order-cancelled", handleOrderRemoval);
@@ -88,7 +88,7 @@ export default function KitchenClientPage() {
   }, [socket, isConnected, handleOrderUpdate, handleOrderRemoval]);
 
   // Group orders
-  const grouped = { confirmed: [], preparing: [], ready: [] };
+  const grouped = { ordered: [], preparing: [], ready: [] };
   if (orders) {
     for (const order of orders) {
       if (grouped[order.status]) grouped[order.status].push(order);
@@ -131,7 +131,7 @@ export default function KitchenClientPage() {
               <Settings className="h-5 w-5" />
             </Button>
           </Link>
-          
+
           <Button variant="ghost" size="icon" onClick={toggleFullscreen}>
             <Monitor className="h-5 w-5" />
           </Button>
@@ -140,7 +140,7 @@ export default function KitchenClientPage() {
 
       {/* Orders grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 flex-1">
-        {["confirmed", "preparing", "ready"].map((status) => (
+        {["ordered", "preparing", "ready"].map((status) => (
           <section key={status}>
             <Card>
               <CardHeader>

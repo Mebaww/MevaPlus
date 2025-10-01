@@ -7,7 +7,7 @@ generator client {
   provider = "prisma-client-js"
 }
 
-// ----- New Models and Enums for Management -----
+// ----- Enums -----
 enum PaymentType {
   cash
   card
@@ -15,6 +15,289 @@ enum PaymentType {
   other
 }
 
+enum Role {
+  owner
+  manager
+  waiter
+  kitchen
+  cashier
+}
+
+enum OrderType {
+  delivery
+  dine_in
+}
+
+enum OrderStatus {
+  ordered
+  preparing
+  ready
+  served
+  completed
+  cancelled
+}
+
+enum TableStatus {
+  available
+  reserved
+  on_dine
+}
+
+enum VisitStatus {
+  active         // guests still ordering
+  billing        // no receipt yet
+  paid          // receipt issued
+  closed       // table cleared
+}
+
+// ----- User & Settings -----
+
+model User {
+  id              Int           @id @default(autoincrement())
+  name            String
+  email           String        @unique
+  password        String
+  personalPhone   String
+  role            Role
+  restaurantId    Int?
+  pinCode         String?
+  isDeleted       Boolean       @default(false)
+  deletedAt       DateTime?
+  restaurant      Restaurant?   @relation("Employees", fields: [restaurantId], references: [id])
+  ownedRestaurant Restaurant?   @relation("Owner")
+  orders          Order[]
+  shifts          Shift[]
+  userSettings    UserSettings?
+
+  @@unique([pinCode, restaurantId, name, isDeleted])
+}
+
+model UserSettings {
+  id                   Int     @id @default(autoincrement())
+  userId               Int     @unique
+  user                 User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  theme                String  @default("system")
+  preferredLanguage    String  @default("english")
+  notificationsEnabled Boolean @default(true)
+}
+
+// ----- Restaurant -----
+model Restaurant {
+  id                 Int           @id @default(autoincrement())
+  name               String
+  primaryPhone       String
+  secondaryPhone     String?
+  logo               String?
+  address            String?
+  ownerId            Int           @unique
+  owner              User          @relation("Owner", fields: [ownerId], references: [id])
+  users              User[]        @relation("Employees")
+  tables             Table[]
+  orders             Order[]
+  invites            Invite[]
+  dishes             Dish[]
+  categories         Category[]
+  addOns             AddOn[]
+  modifierGroups     ModifierGroup[]
+  visits             Visit[]
+  shifts             Shift[]
+  restaurantSettings RestaurantSettings?
+  sections           Section[]
+
+  Transaction Transaction[]
+}
+
+model RestaurantSettings {
+  id                           Int        @id @default(autoincrement())
+  restaurantId                 Int        @unique
+  restaurant                   Restaurant @relation(fields: [restaurantId], references: [id])
+  taxRate                      Float      @default(0)
+  currencyCode                 String     @default("ETB")
+  lowStockNotificationsEnabled Boolean    @default(true)
+}
+
+// ----- Invitations -----
+model Invite {
+  id           Int        @id @default(autoincrement())
+  name         String?
+  email        String     @unique
+  role         Role
+  restaurantId Int
+  createdAt    DateTime   @default(now())
+  accepted     Boolean    @default(false)
+  expiresAt    DateTime
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+}
+
+// ----- Table & Section -----
+model Table {
+  id          Int         @id @default(autoincrement())
+  name        String
+  seats       Int
+  shape       String?
+  status      TableStatus @default(available)
+  restaurantId Int
+  sectionId   Int?
+  isDeleted   Boolean     @default(false)
+  deletedAt   DateTime?
+  restaurant  Restaurant  @relation(fields: [restaurantId], references: [id])
+  section     Section?    @relation(fields: [sectionId], references: [id])
+  orders      Order[]
+  visits      Visit[]
+
+  @@unique([name, restaurantId, isDeleted])
+}
+
+model Section {
+  id           Int         @id @default(autoincrement())
+  name         String
+  color        String?
+  restaurantId Int
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id])
+  tables       Table[]
+  createdAt    DateTime    @default(now())
+  isDeleted    Boolean     @default(false)
+  deletedAt    DateTime?
+
+  @@unique([name, restaurantId, isDeleted])
+}
+
+// ----- Orders -----
+model Order {
+  id           Int           @id @default(autoincrement())
+  createdAt    DateTime      @default(now())
+  status       OrderStatus   @default(ordered)
+  type         OrderType
+  guests       Int
+  userId       Int
+  user         User          @relation(fields: [userId], references: [id])
+  tableId      Int?
+  table        Table?        @relation(fields: [tableId], references: [id])
+  restaurantId Int
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id])
+  total        Float
+  visitId      Int?
+  visit        Visit?        @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  items        OrderItem[]
+}
+
+// Many-to-many join table for Dish & AddOn
+model DishAddOn {
+  id        Int      @id @default(autoincrement())
+  dishId    Int
+  addOnId   Int
+  dish      Dish     @relation(fields: [dishId], references: [id])
+  addOn     AddOn    @relation(fields: [addOnId], references: [id])
+  createdAt DateTime @default(now())
+  sortOrder Int      @default(0)
+
+  @@unique([dishId, addOnId])
+}
+
+// Many-to-many join table for Dish & ModifierGroup
+model DishModifierGroup {
+  id              Int           @id @default(autoincrement())
+  dishId          Int
+  modifierGroupId Int
+  dish            Dish          @relation(fields: [dishId], references: [id])
+  modifierGroup   ModifierGroup @relation(fields: [modifierGroupId], references: [id])
+  createdAt       DateTime      @default(now())
+  sortOrder       Int           @default(0)
+
+  @@unique([dishId, modifierGroupId])
+}
+
+model Dish {
+  id             Int                @id @default(autoincrement())
+  name           String
+  description    String?
+  image          String
+  price          Float
+  isFasting      Boolean            @default(false)
+  available      Boolean            @default(true)
+  isDeleted      Boolean            @default(false)
+  deletedAt      DateTime?
+  categoryId     Int?
+  category       Category?          @relation(fields: [categoryId], references: [id])
+  restaurantId   Int
+  restaurant     Restaurant         @relation(fields: [restaurantId], references: [id])
+  orderItems     OrderItem[]
+  addOns         DishAddOn[]
+  modifierGroups DishModifierGroup[]
+
+  @@unique([name, restaurantId, isDeleted])
+}
+
+model Category {
+  id           Int        @id @default(autoincrement())
+  name         String
+  restaurantId Int
+  isDeleted    Boolean    @default(false)
+  deletedAt    DateTime?
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  dishes       Dish[]
+
+  @@unique([name, restaurantId, isDeleted])
+}
+
+model OrderItem {
+  id                 Int                       @id @default(autoincrement())
+  orderId            Int
+  order              Order                     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  dishId             Int
+  dish               Dish                      @relation(fields: [dishId], references: [id])
+  name               String
+  quantity           Int
+  basePrice          Float
+  addOnsTotal        Float
+  totalPrice         Float
+  note               String?
+  isVoided           Boolean                   @default(false)
+  createdAt          DateTime                  @default(now())
+  addOns             OrderItemAddOn[]
+  modifierSelections OrderItemModifierOption[]
+}
+
+model OrderItemAddOn {
+  id          Int       @id @default(autoincrement())
+  orderItemId Int
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  addOnId     Int
+  addOn       AddOn     @relation(fields: [addOnId], references: [id])
+  quantity    Int       @default(1)
+  name        String
+  price       Float
+  createdAt   DateTime  @default(now())
+}
+
+model OrderItemModifierOption {
+  id               Int            @id @default(autoincrement())
+  orderItemId      Int
+  orderItem        OrderItem      @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  modifierOptionId Int
+  modifierOption   ModifierOption @relation(fields: [modifierOptionId], references: [id])
+  modifierGroupId  Int
+  modifierGroup    ModifierGroup  @relation(fields: [modifierGroupId], references: [id])
+  quantity         Int            @default(1)
+  createdAt        DateTime       @default(now())
+}
+
+// ----- Visits -----
+model Visit {
+  id           Int        @id @default(autoincrement())
+  startedAt    DateTime   @default(now())
+  paidAt       DateTime?
+  endedAt      DateTime?
+  status       VisitStatus @default(active)
+  tableId      Int?
+  table        Table?      @relation(fields: [tableId], references: [id])
+  restaurantId Int
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  orders       Order[]       
+  transactions Transaction[]
+}
+
+// ----- Transactions & Shifts -----
 model Shift {
   id              Int             @id @default(autoincrement())
   startTime       DateTime        @default(now())
@@ -43,283 +326,16 @@ model Transaction {
   id          Int         @id @default(autoincrement())
   amount      Float
   paymentType PaymentType
-  orderId     Int
-  order       Order       @relation(fields: [orderId], references: [id])
-  shiftId     Int
-  shift       Shift       @relation(fields: [shiftId], references: [id])
+  visitId     Int
+  visit       Visit       @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  shiftId     Int?
+  shift       Shift?       @relation(fields: [shiftId], references: [id])
   createdAt   DateTime    @default(now())
-}
-
-// ----- End of New Models and Enums -----
-
-enum Role {
-  owner
-  manager
-  waiter
-  kitchen
-  cashier
-}
-
-enum OrderType {
-  delivery
-  dine_in
-}
-
-enum OrderStatus {
-  pending
-  confirmed
-  preparing
-  ready
-  on_dine
-  completed
-  cancelled
-}
-
-enum TableStatus {
-  available
-  reserved
-  on_dine
-}
-
-model User {
-  id              Int           @id @default(autoincrement())
-  name            String
-  email           String        @unique
-  password        String
-  personalPhone   String
-  role            Role
-  restaurantId    Int?
-  pinCode         String?
-  isDeleted       Boolean       @default(false)
-  deletedAt       DateTime?
-  restaurant      Restaurant?   @relation("Employees", fields: [restaurantId], references: [id])
-  ownedRestaurant Restaurant?   @relation("Owner")
-  orders          Order[]
-  shifts          Shift[]
-  userSettings    UserSettings?
-
-  @@unique([pinCode, restaurantId, name, isDeleted])
-}
-
-model Restaurant {
-  id                 Int           @id @default(autoincrement())
-  name               String
-  primaryPhone       String
-  secondaryPhone     String?
-  logo               String?
-  address            String?
-  ownerId            Int           @unique
-  owner              User          @relation("Owner", fields: [ownerId], references: [id])
-  users              User[]        @relation("Employees")
-  tables             Table[]
-  orders             Order[]
-  invites            Invite[]
-  dishes             Dish[]
-  categories         Category[]
-  addOns             AddOn[]
-  modifierGroups     ModifierGroup[]
-  visits             Visit[]
-  shifts             Shift[]
-  restaurantSettings RestaurantSettings?
-
-  sections           Section[]
-}
-
-model RestaurantSettings {
-  id                           Int        @id @default(autoincrement())
-  restaurantId                 Int        @unique
-  restaurant                   Restaurant @relation(fields: [restaurantId], references: [id])
-  upfrontPaymentRequired       Boolean    @default(true)
-  taxRate                      Float      @default(0)
-  currencyCode                 String     @default("ETB")
-  lowStockNotificationsEnabled Boolean    @default(true)
-}
-
-model UserSettings {
-  id                   Int     @id @default(autoincrement())
-  userId               Int     @unique
-  user                 User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  theme                String  @default("system")
-  preferredLanguage    String  @default("english")
-  notificationsEnabled Boolean @default(true)
-}
-
-model Invite {
-  id           Int        @id @default(autoincrement())
-  name         String?
-  email        String     @unique
-  role         Role
-  restaurantId Int
-  createdAt    DateTime   @default(now())
-  accepted     Boolean    @default(false)
-  expiresAt    DateTime
-  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
-}
-
-model Table {
-  id          Int         @id @default(autoincrement())
-  name        String
-  seats       Int
-  shape       String?
-  status      TableStatus @default(available)
-  orderId     Int?
-  restaurantId Int
-  sectionId   Int?        // optional
-  isDeleted   Boolean     @default(false)
-  deletedAt   DateTime?
-  restaurant  Restaurant  @relation(fields: [restaurantId], references: [id])
-  section     Section?    @relation(fields: [sectionId], references: [id])
-  orders      Order[]
-  visits      Visit[]
-
-  @@unique([name, restaurantId, isDeleted])
-}
-
-model Section {
-  id           Int         @id @default(autoincrement())
-  name         String    
-  color        String?     // optional, for UI color coding
-  restaurantId Int
-  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id])
-  tables       Table[]     // One-to-many relationship
-  createdAt    DateTime    @default(now())
-  isDeleted    Boolean     @default(false)
-  deletedAt    DateTime?
-
-  @@unique([name, restaurantId, isDeleted])
-}
-
-model Order {
-  id           Int           @id @default(autoincrement())
-  createdAt    DateTime      @default(now())
-  status       OrderStatus   @default(pending)
-  type         OrderType
-  guests       Int
-  userId       Int
-  user         User          @relation(fields: [userId], references: [id])
-  tableId      Int?
-  table        Table?        @relation(fields: [tableId], references: [id])
-  restaurantId Int
-  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id])
-  total        Float
-  items        OrderItem[]
-  visitId      Int?
-  visit        Visit?        @relation(fields: [visitId], references: [id])
-  transactions Transaction[]
-}
-
-// Many-to-many join table for Dish and AddOn
-model DishAddOn {
-  id        Int      @id @default(autoincrement())
-  dishId    Int
-  addOnId   Int
-  dish      Dish     @relation(fields: [dishId], references: [id])
-  addOn     AddOn    @relation(fields: [addOnId], references: [id])
-  createdAt DateTime @default(now())
-  sortOrder Int      @default(0)
-
-  @@unique([dishId, addOnId])
-}
-
-// Many-to-many join table for Dish and ModifierGroup
-model DishModifierGroup {
-  id              Int           @id @default(autoincrement())
-  dishId          Int
-  modifierGroupId Int
-  dish            Dish          @relation(fields: [dishId], references: [id])
-  modifierGroup   ModifierGroup @relation(fields: [modifierGroupId], references: [id])
-  createdAt       DateTime      @default(now())
-  sortOrder       Int           @default(0)
-
-  @@unique([dishId, modifierGroupId])
-}
-
-model Dish {
-  id             Int                @id @default(autoincrement())
-  name           String
-  description    String?
-  image          String
-  price          Float
-  isFasting      Boolean            @default(false)
-  available      Boolean            @default(true)
-  isDeleted      Boolean            @default(false)
-  deletedAt      DateTime?
-  categoryId     Int?
-  category       Category?          @relation(fields: [categoryId], references: [id])
-  restaurantId   Int
-  restaurant     Restaurant         @relation(fields: [restaurantId], references: [id])
-  orderItems     OrderItem[]
-  addOns         DishAddOn[]        // Explicit many-to-many with AddOn
-  modifierGroups DishModifierGroup[] // Explicit many-to-many with ModifierGroup
-
-  @@unique([name, restaurantId, isDeleted])
-}
-
-model Category {
-  id           Int        @id @default(autoincrement())
-  name         String
-  restaurantId Int
-  isDeleted    Boolean    @default(false)
-  deletedAt    DateTime?
-  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
-  dishes       Dish[]
-
-  @@unique([name, restaurantId, isDeleted])
-}
-
-model OrderItem {
-  id                 Int                       @id @default(autoincrement())
-  orderId            Int
-  order              Order                     @relation(fields: [orderId], references: [id])
-  dishId             Int
-  dish               Dish                      @relation(fields: [dishId], references: [id])
-  name               String
-  quantity           Int
-  basePrice          Float
-  addOnsTotal        Float
-  totalPrice         Float
-  note               String?
-  isVoided           Boolean                   @default(false)
-  createdAt          DateTime                  @default(now())
-  addOns             OrderItemAddOn[]
-  modifierSelections OrderItemModifierOption[]
-}
-
-model OrderItemAddOn {
-  id          Int       @id @default(autoincrement())
-  orderItemId Int
-  orderItem   OrderItem @relation(fields: [orderItemId], references: [id])
-  addOnId     Int
-  addOn       AddOn     @relation(fields: [addOnId], references: [id])
-  quantity    Int       @default(1)
-  name        String
-  price       Float
-  createdAt   DateTime  @default(now())
-}
-
-model OrderItemModifierOption {
-  id               Int            @id @default(autoincrement())
-  orderItemId      Int
-  orderItem        OrderItem      @relation(fields: [orderItemId], references: [id])
-  modifierOptionId Int
-  modifierOption   ModifierOption @relation(fields: [modifierOptionId], references: [id])
-  modifierGroupId  Int
-  modifierGroup    ModifierGroup  @relation(fields: [modifierGroupId], references: [id])
-  quantity         Int            @default(1)
-  createdAt        DateTime       @default(now())
-}
-
-model Visit {
-  id           Int        @id @default(autoincrement())
-  startedAt    DateTime   @default(now())
-  endedAt      DateTime?
-  tableId      Int
-  table        Table      @relation(fields: [tableId], references: [id])
   restaurantId Int
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
-  orders       Order[]
 }
 
+// ----- Modifier Groups & AddOns -----
 model ModifierGroup {
   id                       Int                 @id @default(autoincrement())
   restaurantId             Int
@@ -331,7 +347,7 @@ model ModifierGroup {
   deletedAt                DateTime?
   restaurant               Restaurant          @relation(fields: [restaurantId], references: [id])
   options                  ModifierOption[]
-  dishes                   DishModifierGroup[] // Explicit many-to-many with Dish
+  dishes                   DishModifierGroup[]
   orderItemModifierOptions OrderItemModifierOption[]
 
   @@unique([name, restaurantId, isDeleted])
@@ -359,7 +375,7 @@ model AddOn {
   restaurantId Int
   restaurant   Restaurant    @relation(fields: [restaurantId], references: [id])
   usedIn       OrderItemAddOn[]
-  dishes       DishAddOn[]   // Explicit many-to-many with Dish
+  dishes       DishAddOn[]
 
   @@unique([name, restaurantId, isDeleted])
 }

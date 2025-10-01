@@ -4,96 +4,80 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 
 export async function POST(req) {
- const session = await getServerSession(authOptions);
- const allowedRoles = ["cashier", "owner", "manager", "waiter"];
- const rolesWithOverride = ["owner", "manager", "cashier"];
+  const session = await getServerSession(authOptions);
+  const allowedRoles = ["cashier", "owner", "manager"];
+  const rolesWithOverride = ["owner", "manager", "cashier"];
 
- if (!session) {
-  return new Response("Unauthorized", { status: 403 });
- }
- if (!allowedRoles.includes(session?.user?.role)) {
-  return new Response("Unauthorized", { status: 403 });
- }
-
- try {
-  const body = await req.json();
-  const { orderId } = body;
-
-  if (!orderId) {
-   return NextResponse.json(
-    { success: false, error: "Missing Order ID" },
-    { status: 400 }
-   );
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
   }
- 
-  const updatedOrder = await prisma.$transaction(async (tx) => {
- 
-   const orderToUpdate = await tx.order.findUnique({
-    where: { id: orderId },
-    select: { visitId: true, tableId: true, status: true },
-   });
+  if (!allowedRoles.includes(session.user.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
 
-   if (!orderToUpdate) {
-    return null; // Return null if the order does not exist
-   }
-   
-   // Check if the order's current status is "on_dine" before proceeding, unless the user has an override role.
-   const canOverrideStatus = rolesWithOverride.includes(session.user.role);
-   if (orderToUpdate.status !== "on_dine" && !canOverrideStatus) {
-    throw new Error("Order status must be 'on_dine' to be completed.");
-   }
+  try {
+    const body = await req.json();
+    const { visitId } = body;
 
-   const { visitId, tableId } = orderToUpdate;
+    if (!visitId) {
+      return NextResponse.json(
+        { success: false, error: "Missing visitId" },
+        { status: 400 }
+      );
+    }
 
-   // Update the status of the specific order that was passed in
-   const finalOrder = await tx.order.update({
-    where: { id: orderId },
-    data: { status: "completed" },
-   });
+    const updatedVisit = await prisma.$transaction(async (tx) => {
+      // Fetch visit with orders and table
+      const visit = await tx.visit.findUnique({
+        where: { id: visitId },
+        include: {
+          orders: true,
+          table: true,
+        },
+      });
 
-   // Check if all other orders for this visit are now also completed or cancelled
-   const allOrdersInVisit = await tx.order.findMany({
-    where: { visitId },
-   });
+      if (!visit) {
+        throw new Error("Visit not found");
+      }
 
-   const hasIncompleteOrders = allOrdersInVisit.some(
-    (order) => order.status !== "completed" && order.status !== "cancelled"
-   );
+      const canOverrideStatus = rolesWithOverride.includes(session.user.role);
 
-   // If all orders are complete, update the table and visit
-   if (!hasIncompleteOrders && tableId) {
-    await tx.table.update({
-     where: { id: tableId },
-     data: {
-      status: "available",
-      orderId: null, // Clear the orderId
-     },
+      // Validate visit status
+      if (visit.status !== "paid") {
+        throw new Error("Visit must be paid before completing orders.");
+      }
+
+      // Complete all orders in the visit
+      await tx.order.updateMany({
+        where: { visitId },
+        data: { status: "completed" },
+      });
+
+      // Mark visit as completed and free table if assigned
+      const finalVisit = await tx.visit.update({
+        where: { id: visitId },
+        data: {
+          status: "closed",
+          endedAt: new Date(),
+        },
+      });
+
+      if (visit.table) {
+        await tx.table.update({
+          where: { id: visit.table.id },
+          data: { status: "available" },
+        });
+      }
+
+      return finalVisit;
     });
 
-    await tx.visit.update({
-     where: { id: visitId },
-     data: { endedAt: new Date() },
-    });
-   }
-
-   return finalOrder;
-  });
-
-  if (!updatedOrder) {
-   return NextResponse.json(
-    { success: false, error: "Order not found or not in 'on_dine' status." },
-    { status: 404 }
-   );
+    return NextResponse.json({ success: true, visit: updatedVisit }, { status: 200 });
+  } catch (error) {
+    console.error("Visit complete error:", error);
+    return NextResponse.json(
+      { success: false, error: error.message || "Internal Server Error" },
+      { status: 500 }
+    );
   }
-  
-
-  return NextResponse.json(updatedOrder, { status: 200 });
-
- } catch (error) {
-  console.error("Order complete error:", error);
-  return NextResponse.json(
-   { success: false, error: error.message || "Internal Server Error" },
-   { status: 500 }
-  );
- }
 }

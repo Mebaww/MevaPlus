@@ -4,7 +4,7 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 
 export async function PATCH(req, { params }) {
-  const id = parseInt(params.id);
+  const visitId = parseInt(params.id, 10);
   const session = await getServerSession(authOptions);
   const allowedRoles = ["cashier", "owner", "manager"];
 
@@ -12,72 +12,127 @@ export async function PATCH(req, { params }) {
     return new Response("Unauthorized", { status: 403 });
   }
 
-  if (!id) {
-    return new Response("Missing orderId", { status: 400 });
+  if (!visitId || isNaN(visitId)) {
+    return new Response("Missing or invalid visitId", { status: 400 });
   }
 
   try {
-    const existingOrder = await prisma.order.findUnique({
-      where: { id },
-      include: {
-        items: {
+    const { paymentType } = await req.json();
+
+    if (
+      !paymentType ||
+      !["cash", "card", "mobile_money", "other"].includes(paymentType)
+    ) {
+      return new Response("Invalid or missing payment type", { status: 400 });
+    }
+
+    const visit = await prisma.visit.findUnique({
+      where: { id: visitId },
+      include: { 
+        orders: {
           include: {
-            addOns: true,
+            items: { //  Include items relation
+              include: {
+                dish: { //  Include dish relation for add-ons
+                  include: {
+                    addOns: { //  Include available add-ons
+                      include: {
+                        addOn: true
+                      }
+                    }
+                  }
+                },
+                addOns: true, //  Include selected add-ons
+                modifierSelections: { //  Include modifier selections
+                  include: {
+                    modifierOption: true
+                  }
+                }
+              }
+            }
+          }
+        } 
+      },
+    });
+    
+    if (!visit) {
+      return new Response("Visit not found", { status: 404 });
+    }
+
+    // Compute the total from orders
+    const totalAmount = visit.orders.reduce(
+      (sum, order) => sum + order.total,
+      0
+    );
+
+    // Update visit and create related transaction in one go
+    const updatedVisit = await prisma.visit.update({
+      where: { id: visitId },
+      data: {
+        status: "paid",
+        paidAt: new Date(),
+        transactions: {
+          create: {
+            restaurantId: visit.restaurantId,
+            amount: totalAmount,
+            paymentType,
           },
         },
       },
+
+      include: {
+        table: {
+          select: {
+            id: true,
+            name: true,
+            status: true,
+          }
+        },
+        orders: {
+          include: {
+           
+            user: {
+              select: {
+                id: true,
+                name: true,
+                role: true
+              }
+            },
+            items: { 
+              include: {
+                dish: {
+                  include: {
+                    addOns: {
+                      include: {
+                        addOn: true
+                      }
+                    }
+                  }
+                },
+                addOns: true,
+                modifierSelections: {
+                  include: {
+                    modifierOption: true
+                  }
+                }
+              }
+            }
+          }
+        },
+        transactions: true,
+
+      },
     });
 
-    if (!existingOrder) {
-      return new Response("Order not found", { status: 404 });
-    }
-
-    // Check if the order is an add-on order
-    const isAddOnOrder = existingOrder.items.some(item => 
-      item.addOns.length > 0 && item.basePrice === 0
+    return NextResponse.json(
+      { success: true, visit: updatedVisit },
+      { status: 200 }
     );
-
-    let updatedOrder;
-
-    if (isAddOnOrder) {
-      // For add-on orders, we just confirm them
-      updatedOrder = await prisma.order.update({
-        where: { id },
-        data: { status: "completed" },
-        include: {
-          items: {
-            include: {
-              dish: true,
-              modifierSelections: { include: { modifierOption: true } },
-              addOns: true,
-            },
-          },
-          table: true,
-          user: { select: { id: true, name: true, role: true } },
-        },
-      });
-    } else {
-      // For all other orders (main orders), we update status to confirmed
-      updatedOrder = await prisma.order.update({
-        where: { id },
-        data: { status: "confirmed" },
-        include: {
-          items: {
-            include: {
-              dish: true,
-              modifierSelections: { include: { modifierOption: true } },
-              addOns: true,
-            },
-          },
-          table: true,
-          user: { select: { id: true, name: true, role: true } },
-        },
-      });
-    }
-
-    return NextResponse.json(updatedOrder, { status: 200 });
   } catch (error) {
-    console.error("Failed to update order status", error);
-    return new Response("Failed to update order", { status: 500 });
+    console.error("Failed to approve visit", error);
+    return NextResponse.json(
+      { success: false, error: "Failed to approve visit" },
+      { status: 500 }
+    );
   }
 }

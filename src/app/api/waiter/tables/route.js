@@ -23,14 +23,13 @@ export async function GET(req) {
       prisma.table.findMany({
         where: { restaurantId, isDeleted: false },
         orderBy: { id: "asc" },
-       include: {
-        section: {
-          where: { isDeleted: false },
-          select: { id: true, name: true }
-        }
-       }
-        }
-      ),
+        include: {
+          section: {
+            where: { isDeleted: false },
+            select: { id: true, name: true },
+          },
+        },
+      }),
       // Fetch all active visits
       prisma.visit.findMany({
         where: {
@@ -41,13 +40,14 @@ export async function GET(req) {
         include: {
           table: true,
           orders: {
+            where: {status: { in: ["ordered", "preparing", "served", "ready"] } },
             select: {
               id: true,
               user: {
                 select: {
                   id: true,
-                  name: true
-                }
+                  name: true,
+                },
               },
               total: true,
               createdAt: true,
@@ -70,7 +70,6 @@ export async function GET(req) {
                     },
                   },
                   dish: {
-                 
                     include: {
                       addOns: {
                         where: { addOn: { isDeleted: false } },

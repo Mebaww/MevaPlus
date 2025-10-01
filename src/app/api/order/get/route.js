@@ -19,7 +19,7 @@ export async function GET(req) {
       where: {
         restaurantId,
         status: {
-          notIn: ["completed", "cancelled", "on_dine"],
+          notIn: ["completed", "cancelled", "served"],
         },
       },
       orderBy: {
@@ -55,6 +55,7 @@ export async function GET(req) {
             status: true,
           },
         },
+        visit: true
 
       },
     });

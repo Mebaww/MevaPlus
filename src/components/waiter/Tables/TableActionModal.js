@@ -1,342 +1,307 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-  DialogDescription,
 } from "@/components/ui/dialog";
-import { Check, Plus, AlertCircle, Utensils, Eye } from "lucide-react";
-import axios from "axios";
+import { Check, Plus, Utensils, Eye, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCartStore } from "@/lib/store/cart";
-import AddOnModal from "../../shared/Cart/addOnModal";
-import ViewOrderDialog from "./ViewOrderDialog";
 import { useSession } from "next-auth/react";
 import { useSocket } from "@/hooks/use-socket";
+import axios from "axios";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
-import { useOfflineCartStore } from "@/lib/store/offlineCart";
+import AddOnModal from "../../shared/Cart/addOnModal";
+import ViewOrderDialog from "./ViewOrderDialog";
+import { useCartStore } from "@/lib/store/cart";
 
-export default function TableActionDialog({
-  open,
-  onClose,
-  tableId,
-  tableName,
-  visits = [],
-}) {
+export default function TableActionDialog({ open, onClose, tableId, tableName, visits = [] }) {
   const router = useRouter();
-  const assignTable = useCartStore((s) => s.assignTable);
-  const ordersQueue = useOfflineCartStore((s) => s.ordersQueue);
-  const syncOrders = useOfflineCartStore((s) => s.syncAllPendingOrders);
-  const updateOrderStatus = useOfflineCartStore((s) => s.updateOrderStatus);
-
   const { data: session } = useSession();
   const restaurantId = session?.user?.restaurantId;
   const { socket, isConnected } = useSocket(restaurantId);
+  const assigntable = useCartStore((s) => s.assignTable);
+  const [selectedVisit, setSelectedVisit] = useState(null);
+  const [loading, setLoading] = useState(false);
 
-  const [selectedOrder, setSelectedOrder] = useState(null);
+  // Dialog state
   const [showAddOnModal, setShowAddOnModal] = useState(false);
   const [showViewOrder, setShowViewOrder] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [confirmAction, setConfirmAction] = useState(null);
-  
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
+
   const isMounted = useRef(true);
 
-  const getOrderKey = useCallback((order) => {
-    return order.id ? `online-${order.id}` : `offline-${order.offlineId}`;
-  }, []);
+  // Auto-select the first visit if only one exists
+  useEffect(() => {
+    if (visits.length === 1 && !selectedVisit) {
+      setSelectedVisit(visits[0]);
+    }
+  }, [visits, selectedVisit]);
 
-  const allOrders = useMemo(() => {
-    const onlineOrders = visits.flatMap((v) => v.orders || []);
-    const offlineOrders = (ordersQueue ?? []).filter((o) => o.tableId === tableId);
-    return [...onlineOrders, ...offlineOrders];
-  }, [visits, ordersQueue, tableId]);
+  // Orders inside selected visit
+  const visitOrders = useMemo(() => selectedVisit?.orders || [], [selectedVisit]);
+  
+  // Collect all unique AVAILABLE add-ons from all dishes in the visit's orders
+  const allAvailableAddOns = useMemo(() => {
+    if (!selectedVisit) return [];
+    const uniqueAddOnMap = new Map();
 
-  const uniqueAllOrders = useMemo(() => {
-    const seenKeys = new Set();
-    return allOrders.filter((order) => {
-      const key = getOrderKey(order);
-      if (seenKeys.has(key)) {
-        return false;
-      }
-      seenKeys.add(key);
-      return true;
+    selectedVisit.orders.forEach(order => {
+      order.items.forEach(item => {
+        // Iterate through the dish's *available* add-ons
+        item.dish?.addOns?.forEach(dishAddOn => {
+          const addOn = dishAddOn.addOn;
+          if (!uniqueAddOnMap.has(addOn.id)) {
+            uniqueAddOnMap.set(addOn.id, addOn);
+          }
+        });
+      });
     });
-  }, [allOrders, getOrderKey]);
 
-  const findOrderByKey = useCallback(
-    (key) => {
-      const delimiterIndex = key.indexOf("-");
-      if (delimiterIndex === -1) return null;
+    return Array.from(uniqueAddOnMap.values());
+  }, [selectedVisit]);
 
-      const type = key.substring(0, delimiterIndex);
-      const id = key.substring(delimiterIndex + 1);
+  //  Collect all CURRENTLY SELECTED add-ons and their total quantities from the visit's order items
+  const initialSelectedAddOns = useMemo(() => {
+    if (!selectedVisit) return {};
+    const selectedAddOns = {};
 
-      if (type === "online") {
-        return allOrders.find((o) => o.id === parseInt(id, 10));
-      } else if (type === "offline") {
-        return allOrders.find((o) => o.offlineId === id);
+    selectedVisit.orders.forEach(order => {
+      order.items.forEach(item => {
+        item.addOns?.forEach(selectedAddOn => {
+          const addOnId = selectedAddOn.addOnId;
+          const quantity = selectedAddOn.quantity;
+          // Sum up quantities if the same add-on is selected for multiple items/orders
+          selectedAddOns[addOnId] = (selectedAddOns[addOnId] || 0) + quantity;
+        });
+      });
+    });
+
+    return selectedAddOns;
+  }, [selectedVisit]);
+
+  // 💡 NEW: Find a valid dishId to use as a placeholder for the new add-ons order item (required by Prisma)
+  const placeholderDishId = useMemo(() => {
+    if (!selectedVisit) return null;
+    
+    // Iterate through all orders and their items to find the first valid dishId
+    for (const order of selectedVisit.orders) {
+      // Ensure the items are present and have a dish object (as needed for initial load)
+      if (order.items && order.items.length > 0) {
+        // Return the dishId of the very first item found
+        return order.items[0].dishId;
       }
-      return null;
-    },
-    [allOrders]
-  );
+    }
+    return null; // Return null if no orders or items exist
+  }, [selectedVisit]);
 
+  const canOverrideStatus = ["owner", "manager", "cashier"].includes(session?.user?.role);
+
+  // 🔹 Assign new order
   const handleAssignNewOrder = () => {
-    assignTable({ id: tableId, name: tableName });
     router.push("/waiter");
+    assigntable({ id: tableId, name: tableName });
   };
 
-  const handleAddOn = () => {
-    if (!selectedOrder) {
-      toast.error("Please select an order first.");
+
+  // 🔹 Cancel order (from cancel dialog)
+  const handleCancelOrder = async (orderId) => {
+    const order = visitOrders.find(o => o.id === orderId);
+    
+    // Check if order is already being prepared
+    if (order && ["preparing", "ready", "served"].includes(order.status)) {
+      toast.error("Order is already being prepared and cannot be canceled");
       return;
     }
-    setShowAddOnModal(true);
-  };
 
-  const handleConfirm = async () => {
-    if (!confirmAction || !selectedOrder) return;
     setLoading(true);
-
     try {
-      const updatedStatus =
-        confirmAction === "complete" ? "completed" : "canceled";
-      
-      if (selectedOrder.offlineId) {
-        await updateOrderStatus(selectedOrder.offlineId, updatedStatus);
-        if (isMounted.current) {
-          toast.success(
-            `Offline order marked as ${updatedStatus}. It will sync when online.`
-          );
-        }
-      } else {
-        const endpoint =
-          confirmAction === "complete"
-            ? "/api/order/complete"
-            : "/api/order/cancel";
-        const { data: updatedOrder } = await axios.post(endpoint, {
-          orderId: selectedOrder.id,
-        });
+      const { data: updatedOrder } = await axios.post("/api/order/cancel", { orderId });
 
-        if (socket && isConnected && isMounted.current) {
-          socket.emit("order-status-update", {
-            order: updatedOrder,
-            room: restaurantId,
-          });
-        }
+      if (socket && isConnected) {
+        socket.emit("order-cancelled", { order: updatedOrder, room: restaurantId });
       }
 
-      if (isMounted.current) {
-        onClose();
-      }
+      toast.success(`Order #${updatedOrder.id} canceled.`);
+      setShowCancelDialog(false);
     } catch (err) {
-      console.error(`${confirmAction} failed`, err);
-      if (isMounted.current) {
-        toast.error("Action failed. Please try again.");
-      }
+      console.error("Cancel failed", err);
+      toast.error(err?.response?.data?.error || "Cancel failed");
     } finally {
-      if (isMounted.current) {
-        setLoading(false);
-        setConfirmAction(null);
-      }
+      if (isMounted.current) setLoading(false);
     }
   };
 
-  const handleCancelConfirm = useCallback(() => {
-    if (isMounted.current) {
-      setConfirmAction(null);
-      setLoading(false);
+const handleReleaseTable = async () => {
+  if (!selectedVisit) return;
+  setLoading(true);
+  try {
+    // Check if visit is paid (unless user can override)
+    if (!canOverrideStatus && selectedVisit.status !== "paid") {
+      toast.error("Visit must be marked as paid before releasing table");
+      return;
     }
-  }, []);
 
-  useEffect(() => {
-    isMounted.current = true;
-    
-    return () => {
-      isMounted.current = false;
-      if (socket) {
-        socket.off("order-status-update");
-      }
-    };
-  }, [socket]);
+    // Use the order/complete API to handle both order completion and visit closing
+    const { data } = await axios.post("/api/order/complete", { 
+      visitId: selectedVisit.id 
+    });
 
+    if (socket && isConnected) {
+      // ✅ Send the full visit object
+      socket.emit("visit-closed", { 
+        visit: selectedVisit, // Send the complete visit object
+        room: restaurantId 
+      });
+      console.log("✅ Emitted visit-closed with full visit:", selectedVisit);
+    }
+    toast.success("Table released successfully!");
+    onClose();
+  } catch (err) {
+    console.error("Release table failed", err);
+    toast.error(err?.response?.data?.error || "Failed to release table");
+  } finally {
+    if (isMounted.current) setLoading(false);
+  }
+};
+
+  // Reset state on close
   useEffect(() => {
-    if (!open && isMounted.current) {
-      setSelectedOrder(null);
+    if (!open) {
+      setSelectedVisit(null);
       setShowAddOnModal(false);
       setShowViewOrder(false);
+      setShowCancelDialog(false);
       setLoading(false);
-      setConfirmAction(null);
     }
   }, [open]);
 
-  const allowedRolesForOverride = ["owner", "manager", "cashier"];
-  const canOverrideStatus = allowedRolesForOverride.includes(
-    session?.user?.role
-  );
-
-  const isCompleteButtonDisabled =
-    !selectedOrder ||
-    loading ||
-    (selectedOrder && !canOverrideStatus && selectedOrder.status !== "on_dine");
-
   return (
     <>
-      {/* Main Table Action Dialog */}
       <Dialog open={open} onOpenChange={onClose}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>Manage Table {tableName}</DialogTitle>
           </DialogHeader>
 
-          {uniqueAllOrders.length > 0 ? (
-            <div className="mb-4">
-              <label
-                className="block text-sm font-medium mb-1"
-                htmlFor="order-select"
-              >
-                Select Order:
-              </label>
+          {/* Select Visit - Only show if multiple visits */}
+          <div className="mb-3">
+            {visits.length === 0 ? (
+              <p className="text-sm text-gray-500">No active visits.</p>
+            ) : visits.length === 1 ? (
+              <div className="text-sm p-2 bg-accent rounded-lg">
+                <p className="font-medium">Visit #{visits[0].id}</p>
+                <p className="text-muted-foreground capitalize">{visits[0].status} • {visits[0].orders.length} orders</p>
+              </div>
+            ) : (
               <select
-                id="order-select"
                 className="w-full rounded-xl px-2 py-3 bg-card border"
-                value={selectedOrder ? getOrderKey(selectedOrder) : ""}
-                onChange={(e) => {
-                  const order = findOrderByKey(e.target.value);
-                  setSelectedOrder(order || null);
+                value={selectedVisit?.id || ""}
+                onChange={e => {
+                  const v = visits.find(v => v.id === parseInt(e.target.value));
+                  setSelectedVisit(v || null);
                 }}
               >
-                <option value="" disabled>
-                  -- Select an order --
-                </option>
-                {uniqueAllOrders.map((order) => (
-                  <option key={getOrderKey(order)} value={getOrderKey(order)}>
-                    #{order.id || order.offlineId?.substring(0, 6)} -
-                    {order.status} -
-                    {order.createdAt
-                      ? new Date(order.createdAt).toLocaleTimeString()
-                      : "Offline"}
-                    {order.offlineId && " (Offline)"}
+                <option value="" disabled>-- Select Visit --</option>
+                {visits.map(v => (
+                  <option key={v.id} value={v.id}>
+                    Visit #{v.id} - {v.status} - {v.orders.length} orders
                   </option>
                 ))}
               </select>
-            </div>
-          ) : (
-            <p className="mb-4 text-sm text-gray-500">
-              No active orders for this table.
-            </p>
-          )}
-
-          <div className="grid grid-cols-2 gap-3">
-            <ActionButton
-              label="New Order"
-              icon={<Plus size={20} />}
-              onClick={handleAssignNewOrder}
-              disabled={loading}
-              className="bg-primary hover:bg-primary/90"
-            />
-            <ActionButton
-              label="Order Add-ons"
-              icon={<Utensils size={20} />}
-              onClick={handleAddOn}
-              disabled={loading || !selectedOrder}
-              className="bg-yellow-500 hover:bg-yellow-600"
-            />
-            <ActionButton
-              label="Complete"
-              icon={<Check size={20} />}
-              onClick={() => setConfirmAction("complete")}
-              disabled={isCompleteButtonDisabled}
-              className="bg-green-600 hover:bg-green-700"
-            />
-            <ActionButton
-              label="Cancel"
-              icon={<AlertCircle size={20} />}
-              onClick={() => setConfirmAction("cancel")}
-              disabled={loading || !selectedOrder}
-              className="bg-red-600 hover:bg-red-700"
-            />
-            <Button
-              variant={"outline"}
-              onClick={() => setShowViewOrder(true)}
-              disabled={!selectedOrder}
-              className="col-span-2 flex items-center border justify-center gap-2 mt-1 py-2.5 cursor-pointer rounded-xl text-sm "
-            >
-              <Eye size={16} />
-              View Order
-            </Button>
+            )}
           </div>
+
+          {/* Actions */}
+          {selectedVisit && (
+            <div className="grid grid-cols-2 gap-3">
+              <ActionButton label="New Order" icon={<Plus />} onClick={handleAssignNewOrder} disabled={loading} className="bg-primary hover:bg-primary/90" />
+              <ActionButton 
+                label="Add-ons" 
+                icon={<Utensils />} 
+                onClick={() => setShowAddOnModal(true)} 
+                disabled={loading || visitOrders.length === 0 || allAvailableAddOns.length === 0} 
+                className="bg-yellow-500 hover:bg-yellow-600" 
+              />
+              <ActionButton label="Release Table" icon={<Check />} onClick={handleReleaseTable} disabled={loading || visitOrders.length === 0} className="bg-green-600 hover:bg-green-700" />
+              <ActionButton label="Cancel Orders" icon={<Trash2 />} onClick={() => setShowCancelDialog(true)} disabled={loading || visitOrders.length === 0} className="bg-red-600 hover:bg-red-700" />
+              <Button 
+                variant="outline" 
+                onClick={() => setShowViewOrder(true)} 
+                className="col-span-2 flex items-center justify-center gap-2 mt-1 py-2.5 rounded-xl text-sm"
+              >
+                <Eye size={16} /> View Orders
+              </Button>
+              
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 
-      {/* AddOn Modal */}
-      {showAddOnModal && selectedOrder && (
-        <AddOnModal
-          orderId={selectedOrder.id || selectedOrder.offlineId}
-          dish={selectedOrder.items?.[0]?.dish}
-          onClose={() => setShowAddOnModal(false)}
+      {/* Add-on Modal (visit-level) */}
+      {showAddOnModal && selectedVisit && (
+        <AddOnModal 
+          visitId={selectedVisit.id}
+          placeholderDishId={placeholderDishId}
+          allAvailableAddOns={allAvailableAddOns}
+          initialSelectedAddOns={initialSelectedAddOns}
+          onClose={() => setShowAddOnModal(false)} 
         />
       )}
+      
+      {/* View Orders Dialog - Fixed with proper open/close handling */}
+      <ViewOrderDialog 
+        open={showViewOrder} 
+        onClose={() => setShowViewOrder(false)} 
+        visit={selectedVisit} 
+        
+      />
 
-      {/* View Order Dialog */}
-      {showViewOrder && selectedOrder && (
-        <ViewOrderDialog
-          order={selectedOrder}
-          tableName={tableName}
-          onClose={() => setShowViewOrder(false)}
-        />
-      )}
-
-      {/* Confirmation Dialog (Replaced AlertDialog) */}
-      <Dialog open={!!confirmAction} onOpenChange={(open) => !open && handleCancelConfirm()}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {confirmAction === "complete" ? "Complete Order" : "Cancel Order"}
-            </DialogTitle>
-            <DialogDescription>
-              Are you sure you want to {confirmAction} order #
-              {selectedOrder?.id || selectedOrder?.offlineId?.substring(0, 6)} at
-              table {tableName}?
-            </DialogDescription>
-          </DialogHeader>
-          
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button
-              onClick={handleConfirm}
-              disabled={loading}
-              className={
-                confirmAction === "cancel"
-                  ? "bg-red-600 hover:bg-red-700 flex-1"
-                  : "bg-green-600 hover:bg-green-700 flex-1"
-              }
-            >
-              {loading ? (
-                <div className="flex items-center">
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                  Processing...
+      {/* Cancel Orders Dialog */}
+      {showCancelDialog && selectedVisit && (
+        <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Cancel Orders - Visit #{selectedVisit.id}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-2">
+              {visitOrders.map(order => (
+                <div key={order.id} className="flex items-center justify-between border p-2 rounded-md">
+                  <div>
+                    <p className="text-sm font-medium">Order #{order.id}</p>
+                    <p className="text-xs text-gray-500 capitalize">
+                      {order.status} • {order.items.length} items
+                      {["preparing", "ready", "served"].includes(order.status) && (
+                        <span className="text-orange-600 ml-1">(Being prepared)</span>
+                      )}
+                    </p>
+                  </div>
+                  <Button 
+                    size="sm" 
+                    variant="destructive" 
+                    onClick={() => handleCancelOrder(order.id)} 
+                    disabled={loading || ["preparing", "ready", "served", "completed", "cancelled"].includes(order.status)}
+                  >
+                    {["preparing", "ready", "served"].includes(order.status) ? "Cannot Cancel" : "Cancel"}
+                  </Button>
                 </div>
-              ) : (
-                `Yes, ${confirmAction === "cancel" ? "Cancel" : "Complete"}`
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              ))}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </>
   );
 }
 
 function ActionButton({ label, icon, onClick, disabled, className }) {
   return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
+    <button 
+      onClick={onClick} 
+      disabled={disabled} 
       className={`flex flex-col items-center justify-center p-3 text-white rounded-xl disabled:opacity-50 transition-colors ${className}`}
     >
       {icon}

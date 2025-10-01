@@ -1,9 +1,9 @@
 "use client";
 
 import { Minus, Plus } from "lucide-react";
-import React from "react"; // Added React import for clarity, though not strictly necessary in Next.js 13+ component files
+import React from "react"; 
 
-export default function AddonControl({ itemName, addon, onAddonChange }) { // Changed dishId to itemName for consistency with cart structure
+export default function AddonControl({ itemName, addon, onAddonChange }) {
   const quantity = addon.quantity ?? 0;
   return (
     <div className="flex justify-between items-center px-2 py-1.5 mt-1 bg-card border rounded-xl">

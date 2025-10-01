@@ -101,7 +101,7 @@ const CartDrawer = () => {
       const timer = setTimeout(() => setShowWarning(false), 5000);
       return () => clearTimeout(timer);
     }
-  }, [items.length]); // Only run when item count changes
+  }, [expandedItems, items, items.length]); // Only run when item count changes
 
   const toggleExpand = (itemName) => {
     // Mark this item as manually toggled

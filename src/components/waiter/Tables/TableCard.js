@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import { MoreVertical } from "lucide-react";
 import TableActionDialog from "./TableActionModal";
 
@@ -23,13 +23,21 @@ export default function TableCard({
   status = "available",
   shape = "square",
   capacity = null,
+  dishes = [],
   selected,
   visits = [],
-  activeVisit = null,
-  activeOrders = [],
   onSelect,
+  onVisitClosed,
 }) {
   const [showModal, setShowModal] = useState(false);
+  const [localVisits, setLocalVisits] = useState(visits);
+  const [localStatus, setLocalStatus] = useState(status);
+
+  // Update local state when props change
+  useEffect(() => {
+    setLocalVisits(visits);
+    setLocalStatus(status);
+  }, [visits, status]);
 
   const openModal = useCallback((e) => {
     e.stopPropagation();
@@ -41,43 +49,65 @@ export default function TableCard({
   }, []);
 
   const handleClick = useCallback(() => {
-    if (status === "available") onSelect?.();
-  }, [status, onSelect]);
+    if (localStatus === "available") onSelect?.();
+  }, [localStatus, onSelect]);
 
   const statusLabel =
-    status === "on_dine"
+    localStatus === "on_dine"
       ? "In Use"
-      : status.charAt(0).toUpperCase() + status.slice(1);
+      : localStatus.charAt(0).toUpperCase() + localStatus.slice(1);
 
-  const totalActiveOrders = visits.reduce((acc, visit) => {
+  // Calculate active orders from localVisits
+  const totalActiveOrders = localVisits.reduce((acc, visit) => {
+    // Only count orders from active visits (endedAt is null)
+    if (visit.endedAt) return acc;
+    
     const activeOrdersInVisit = visit.orders?.filter(
       (order) => order.status !== "completed" && order.status !== "cancelled"
     );
     return acc + (activeOrdersInVisit?.length || 0);
   }, 0);
 
+  // Listen for visit-closed events for this specific table
+  useEffect(() => {
+    if (!onVisitClosed) return;
+
+  }, [onVisitClosed]);
+
+  // Update status based on active visits
+  useEffect(() => {
+    const hasActiveVisit = localVisits.some(visit => !visit.endedAt);
+    const newStatus = hasActiveVisit ? "on_dine" : "available";
+    
+    if (newStatus !== localStatus) {
+      setLocalStatus(newStatus);
+    }
+  }, [localVisits, localStatus]);
+
   return (
     <>
       <div
         onClick={handleClick}
         role="button"
-        tabIndex={status === "available" ? 0 : -1}
+        tabIndex={localStatus === "available" ? 0 : -1}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && status === "available") onSelect?.();
+          if (e.key === "Enter" && localStatus === "available") onSelect?.();
         }}
         aria-label={
-          status === "available"
+          localStatus === "available"
             ? `Assign table ${name}`
             : `Table ${name} is currently in use`
         }
         className={`relative p-3 rounded-xl shadow-sm max-w-[200px] transition cursor-pointer bg-card
           hover:shadow-md focus:outline-none focus:ring-2 focus:ring-primary
           ${selected ? "ring-2 ring-primary border-primary" : "border-gray-200"}
-          ${status !== "available" ? "cursor-default hover:shadow-sm" : ""}
+          ${localStatus !== "available" ? "cursor-default hover:shadow-sm" : ""}
         `}
-        title={status === "available" ? "Click to assign this table" : "Table in use"}
+        title={
+          localStatus === "available" ? "Click to assign this table" : "Table in use"
+        }
       >
-        {status === "on_dine" && (
+        {localStatus === "on_dine" && (
           <button
             type="button"
             onClick={openModal}
@@ -116,24 +146,22 @@ export default function TableCard({
         <div className="mt-2 text-center">
           <span
             className={`text-[11px] font-medium px-2 py-0.5 rounded-full select-none ${getStatusColor(
-              status
+              localStatus
             )}`}
           >
             {statusLabel}
           </span>
         </div>
-
-     
       </div>
 
       <TableActionDialog
         open={showModal}
         onClose={closeModal}
         tableId={id}
-        visits={visits}
-        activeVisit={activeVisit}
-        activeOrders={activeOrders}
+        dishes={dishes}
+        visits={localVisits}
         tableName={name}
+        onVisitClosed={onVisitClosed}
       />
     </>
   );

@@ -22,7 +22,7 @@ if (!allowedRoles.includes(session?.user?.role)) {
       const kitchenOrders = await prisma.order.findMany({
     where: {
       restaurantId,
-      status: { in: ["confirmed", "preparing", "ready"] },
+      status: { in: ["ordered", "preparing", "ready"] },
     },
     include: {
       items: {
@@ -46,7 +46,6 @@ if (!allowedRoles.includes(session?.user?.role)) {
 } catch (error) {
   return NextResponse.json({ error: "Failed to fetch order" }, { status: 500 });
 }
-
 }
 export async function PATCH(request, { params }) {
   const session = await getServerSession(authOptions);

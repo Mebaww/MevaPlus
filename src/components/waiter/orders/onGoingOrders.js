@@ -38,8 +38,8 @@ const getStatusColor = (status) => {
       return "bg-blue-100 text-blue-800 border border-blue-200";
     case "ready":
       return "bg-purple-100 text-purple-800 border border-purple-200";
-    case "on_dine":
-      return "bg-primary/10 text-primary border border-primary/20";
+    case "served":
+      return "bg-primary/10 text-white border border-primary/20";
     default:
       return "bg-card text-card-foreground border border-gray-200";
   }

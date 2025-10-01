@@ -19,7 +19,6 @@ export async function PATCH(req, { params }) {
   }
 
   try {
-
     const existingOrder = await prisma.order.findUnique({
       where: { id },
     });
@@ -28,10 +27,9 @@ export async function PATCH(req, { params }) {
       return new Response("Order not found", { status: 404 });
     }
 
-  
-    const newStatus = existingOrder.type === "delivery" ? "completed" : "on_dine";
+    const newStatus =
+      existingOrder.type === "delivery" ? "completed" : "served";
 
-   
     const updatedOrder = await prisma.order.update({
       where: { id },
       data: { status: newStatus },
@@ -52,26 +50,15 @@ export async function PATCH(req, { params }) {
       },
     });
 
-    // 4. If the order is a completed dine-in order, release the table
-    if (updatedOrder.status === "completed" && updatedOrder.tableId) {
-      await prisma.table.update({
-        where: { id: updatedOrder.tableId },
-        data: {
-          status: "available",
-          orderId: null,
-        },
-      });
-     
-      await prisma.visit.updateMany({
-        where: {
-          tableId: updatedOrder.tableId,
-          endedAt: null,
-        },
-        data: {
-          endedAt: new Date(),
-        },
-      });
-    }
+    await prisma.visit.updateMany({
+      where: {
+        tableId: updatedOrder.tableId,
+        endedAt: null,
+      },
+      data: {
+        status: "billing",
+      },
+    });
 
     return new Response(JSON.stringify(updatedOrder), { status: 200 });
   } catch (error) {

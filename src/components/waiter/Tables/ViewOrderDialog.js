@@ -6,126 +6,121 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { format, isValid } from "date-fns";
 
-export default function ViewOrderDialog({ order, onClose, tableName }) {
-  if (!order) return null;
+export default function ViewOrderDialog({ open, onClose, visit }) {
+  if (!visit) return null;
 
-  const total = order.total ?? 0;
-  const createdAtDate = order.createdAt ? new Date(order.createdAt) : null;
-  const formattedDate =
-    createdAtDate && isValid(createdAtDate)
-      ? format(createdAtDate, "PPpp")
-      : "N/A";
+  const visitTotal = visit.orders.reduce((sum, o) => sum + (o.total || 0), 0);
 
   return (
-    <Dialog open={true} onOpenChange={onClose}>
-      <DialogContent className="max-w-lg  max-h-[90vh] overflow-y-auto mx-auto">
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-primary-700 font-bold text-lg">
-            Order #{order.id} - Table {tableName}
+          <DialogTitle>
+            Visit #{visit.id} — {visit.orders.length} Orders
           </DialogTitle>
         </DialogHeader>
 
-        {/* Order Status  */}
-        <div className="space-y-2 text-sm text-muted-foreground mx-2">
-          <div className="flex justify-between items-center  border-b">
-            <span className="font-semibold">Status:</span>
-            <span
-              className={`font-semibold ${
-                order.status === "pending"
-                  ? "text-yellow-600"
-                  : order.status === "completed"
-                  ? "text-green-600"
-                  : "text-red-600"
-              }`}
-            >
-              {order.status}
-            </span>
-          </div>
-
-          <div className="flex justify-between items-center  border-b pb-2">
-            <span className="font-semibold">Ordered at:</span>
-            <span>{formattedDate}</span>
-          </div>
-
-          {order.user && (
-            <div className="flex justify-between items-center border-b  pb-2">
-              <span className="font-semibold">Waiter:</span>
-              <span>{order.user.name ?? "N/A"}</span>
-            </div>
-          )}
-
-          <div className="flex justify-between items-center font-semibold text-primary-700 border-b  pb-2">
-            <span>Total:</span>
-            <span>{total.toFixed(2)} Birr</span>
-          </div>
-        </div>
-
-        {/* Order Items */}
-        <div className="space-y-4">
-          <h3 className="text-primary-700 font-semibold border-b  pb-1">
-            Items
-          </h3>
-          <ul className="list-disc pl-6 space-y-4 text-muted-foreground text-sm max-h-80 ">
-            {order.items.map((item) => (
-              <li
-                key={item.id}
-                className="border rounded-md p-3 shadow-sm bg-card"
+        <div className="space-y-6">
+          {visit.orders.map((order) => {
+            const orderTotal = order.total || 0;
+            return (
+              <div
+                key={order.id}
+                className="border rounded-lg p-4 shadow-sm bg-card"
               >
-                <div className="flex justify-between font-semibold text-base mb-1">
-                  <span>{item.name} × {item.quantity}</span>
-                  <span className="text-primary-700 font-semibold">
-                    {item.totalPrice} Br
-                  </span>
+                <div className="flex justify-between items-start mb-3">
+                  <div>
+                    <h3 className="font-semibold text-lg">
+                      Order #{order.id}
+                    </h3>
+                    <p className="text-sm text-muted-foreground capitalize">
+                      Taken by:{" "}
+                      <span className="font-medium">
+                        {order.user?.name || "Unknown"}
+                      </span>
+                    </p>
+                    <p className="text-sm text-muted-foreground capitalize">
+                      Status: {order.status}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Created: {new Date(order.createdAt).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <span
+                      className={`px-2 py-1 rounded text-xs font-medium block mb-1 ${
+                        order.status === "completed"
+                          ? "bg-green-100 text-green-800"
+                          : order.status === "canceled"
+                          ? "bg-red-100 text-red-800"
+                          : "bg-blue-100 text-blue-800"
+                      }`}
+                    >
+                      {order.status}
+                    </span>
+                    <p className="font-semibold text-lg">
+                      {orderTotal.toLocaleString("en-US", {
+                        style: "currency",
+                        currency: "ETB",
+                      })}
+                    </p>
+                  </div>
                 </div>
 
-                <div className="text-xs text-muted-foreground mb-1">
-                  Base Price: {item.basePrice} Br
+                <div className="space-y-2">
+                  {order.items.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex justify-between items-start py-2 border-b last:border-0"
+                    >
+                      <div className="flex-1">
+                        <p className="font-medium">
+                          {item.name}{" "}
+                          <span className="text-sm text-muted-foreground">
+                            × {item.quantity}
+                          </span>
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {item.totalPrice.toLocaleString("en-US", {
+                            style: "currency",
+                            currency: "ETB",
+                          })}
+                        </p>
+                        {item.note && (
+                          <p className="text-xs text-muted-foreground">
+                            Note: {item.note}
+                          </p>
+                        )}
+                        {item.addOns?.length > 0 && (
+                          <div className="text-xs text-muted-foreground mt-1">
+                            Add-ons:{" "}
+                            {item.addOns
+                              .map(
+                                (addon) =>
+                                  `${addon.name} (${addon.quantity}x)`
+                              )
+                              .join(", ")}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
+              </div>
+            );
+          })}
 
-                {/* Modifier Selections */}
-                {item.modifierSelections?.length > 0 && (
-                  <div className="mb-1">
-                    <p className="font-semibold text-xs mb-0.5 text-primary-600">
-                      Modifiers:
-                    </p>
-                    <ul className="pl-4 list-disc text-xs text-muted-foreground">
-                      {item.modifierSelections.map((sel) => (
-                        <li key={sel.id}>
-                          <strong>{sel.modifierGroup?.name}:</strong> {sel.modifierOption?.name}{" "}
-                          {sel.modifierOption?.price ? `(+${sel.modifierOption.price} Br)` : ""}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {/* Add-ons */}
-                {item.addOns?.length > 0 && (
-                  <div className="mb-1">
-                    <p className="font-semibold text-xs mb-0.5 text-primary-600">
-                      Add-ons:
-                    </p>
-                    <ul className="pl-4 list-disc text-xs text-muted-foreground">
-                      {item.addOns.map((addon, idx) => (
-                        <li key={idx}>
-                          {addon.name} × {addon.quantity} (+{addon.price} Br)
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {/* Note */}
-                {item.note && (
-                  <p className="text-xs italic text-muted-foreground mt-1">
-                    Note: {item.note}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
+          {/* Visit total summary */}
+          <div className="border-t pt-4 text-right">
+            <p className="text-lg font-semibold">
+              Visit Total:{" "}
+              {visitTotal.toLocaleString("en-US", {
+                style: "currency",
+                currency: "ETB",
+              })}
+            </p>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

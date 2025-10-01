@@ -55,7 +55,6 @@ export default function TenantSettingsPage() {
   const [settings, setSettings] = useState({
     taxRate: 0,
     currencyCode: "ETB",
-    upfrontPaymentRequired: false,
     lowStockNotificationsEnabled: false,
   });
 
@@ -148,7 +147,10 @@ export default function TenantSettingsPage() {
   const handleSaveSettings = async () => {
     setSavingSettings(true);
     try {
-      const res = await axios.patch("/api/admin/restaurant/settings", changedSettings);
+      const res = await axios.patch(
+        "/api/admin/restaurant/settings",
+        changedSettings
+      );
       setSettings(res.data);
       setChangedSettings({});
       toast.success("Settings updated successfully!");
@@ -254,7 +256,10 @@ export default function TenantSettingsPage() {
                             className="object-cover h-full w-full rounded-full"
                           />
                         ) : (
-                          <AvatarInitials name={restaurantProfile?.name} size={32} />
+                          <AvatarInitials
+                            name={restaurantProfile?.name}
+                            size={32}
+                          />
                         )}
                         <div className="absolute inset-0 bg-black bg-opacity-20 flex items-center justify-center text-white font-semibold opacity-0 hover:opacity-100 transition-opacity rounded-full">
                           Drag or Click
@@ -267,7 +272,9 @@ export default function TenantSettingsPage() {
                         <Input
                           id="restaurantName"
                           value={restaurantProfile?.name || ""}
-                          onChange={(e) => handleChangeProfile("name", e.target.value)}
+                          onChange={(e) =>
+                            handleChangeProfile("name", e.target.value)
+                          }
                         />
                       </div>
 
@@ -277,7 +284,9 @@ export default function TenantSettingsPage() {
                         <Input
                           id="address"
                           value={restaurantProfile?.address || ""}
-                          onChange={(e) => handleChangeProfile("address", e.target.value)}
+                          onChange={(e) =>
+                            handleChangeProfile("address", e.target.value)
+                          }
                         />
                       </div>
 
@@ -289,17 +298,25 @@ export default function TenantSettingsPage() {
                             id="primaryPhone"
                             value={restaurantProfile?.primaryPhone || ""}
                             onChange={(e) =>
-                              handleChangeProfile("primaryPhone", e.target.value)
+                              handleChangeProfile(
+                                "primaryPhone",
+                                e.target.value
+                              )
                             }
                           />
                         </div>
                         <div className="space-y-2">
-                          <Label htmlFor="secondaryPhone">Secondary Phone</Label>
+                          <Label htmlFor="secondaryPhone">
+                            Secondary Phone
+                          </Label>
                           <Input
                             id="secondaryPhone"
                             value={restaurantProfile?.secondaryPhone || ""}
                             onChange={(e) =>
-                              handleChangeProfile("secondaryPhone", e.target.value)
+                              handleChangeProfile(
+                                "secondaryPhone",
+                                e.target.value
+                              )
                             }
                           />
                         </div>
@@ -321,7 +338,10 @@ export default function TenantSettingsPage() {
                     </div>
 
                     <DialogFooter>
-                      <Button onClick={handleSaveProfile} disabled={savingProfile}>
+                      <Button
+                        onClick={handleSaveProfile}
+                        disabled={savingProfile}
+                      >
                         {savingProfile ? (
                           <>
                             <Loader2 className="h-5 w-5 animate-spin mr-2" />
@@ -363,7 +383,10 @@ export default function TenantSettingsPage() {
                   type="number"
                   value={settings.taxRate ?? 0}
                   onChange={(e) =>
-                    handleChangeSettings("taxRate", parseFloat(e.target.value) || 0)
+                    handleChangeSettings(
+                      "taxRate",
+                      parseFloat(e.target.value) || 0
+                    )
                   }
                 />
               </div>
@@ -372,7 +395,9 @@ export default function TenantSettingsPage() {
                 <Label htmlFor="currencyCode">Currency</Label>
                 <Select
                   value={settings.currencyCode ?? "ETB"}
-                  onValueChange={(value) => handleChangeSettings("currencyCode", value)}
+                  onValueChange={(value) =>
+                    handleChangeSettings("currencyCode", value)
+                  }
                 >
                   <SelectTrigger id="currencyCode">
                     <SelectValue placeholder="Select currency" />
@@ -390,23 +415,6 @@ export default function TenantSettingsPage() {
             {/* Operational */}
             <div className="space-y-6">
               <h3 className="text-lg font-semibold">🛠 Operational Settings</h3>
-
-              <div className="flex items-start justify-between">
-                <div>
-                  <Label htmlFor="upfrontPayment">Require Upfront Payment</Label>
-                  <p className="text-sm text-muted-foreground">
-                    Customers must pay before their order is confirmed.
-                  </p>
-                </div>
-                <Switch
-                  id="upfrontPayment"
-                  checked={settings.upfrontPaymentRequired ?? false}
-                  onCheckedChange={(checked) =>
-                    handleChangeSettings("upfrontPaymentRequired", checked)
-                  }
-                />
-              </div>
-
               <div className="flex items-start justify-between">
                 <div>
                   <Label htmlFor="lowStock">Low Stock Notifications</Label>
@@ -418,7 +426,10 @@ export default function TenantSettingsPage() {
                   id="lowStock"
                   checked={settings.lowStockNotificationsEnabled ?? false}
                   onCheckedChange={(checked) =>
-                    handleChangeSettings("lowStockNotificationsEnabled", checked)
+                    handleChangeSettings(
+                      "lowStockNotificationsEnabled",
+                      checked
+                    )
                   }
                 />
               </div>
