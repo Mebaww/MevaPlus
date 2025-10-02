@@ -19,8 +19,11 @@ export async function GET() {
       where: { restaurantId, status: { in: ["active", "paid"] } },
       include: {
         orders: {
+         where: {status: { in: ["ordered", "preparing", "served", "ready"] } },
           include: {
-            items: true,
+            items: {
+              where: {isVoided: false}
+            },
             user: { select: { name: true } },
           },
           orderBy: { id: "desc" },
@@ -35,8 +38,11 @@ export async function GET() {
       where: { restaurantId, status: "billing" },
       include: {
         orders: {
+          where: {status: { in: ["ordered", "preparing", "served", "ready"] } },
           include: {
-            items: true,
+            items: {
+              where: {isVoided: false, }
+            },
             user: { select: { name: true } },
           },
           orderBy: { id: "desc" },

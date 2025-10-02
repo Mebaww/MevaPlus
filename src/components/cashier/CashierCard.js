@@ -22,16 +22,9 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "../ui/alert-dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../ui/select";
 import PaymentDialog from "./PaymentDialog";
 
-const CashierCard = ({ visits, onApproveVisit, onCancelVisit }) => {
+const CashierCard = ({ visits, onApproveVisit, onCancelOrder }) => {
  
 
   if (!visits || visits.length === 0) {
@@ -131,35 +124,7 @@ const CashierCard = ({ visits, onApproveVisit, onCancelVisit }) => {
                 Birr
               </span>
               <div className="flex gap-2 w-full sm:w-auto">
-                {/* Cancel */}
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button
-                      variant="destructive"
-                      className="flex-1 sm:flex-none"
-                    >
-                      <XCircle className="w-4 h-4 mr-1" /> Cancel
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Cancel Visit</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Are you sure you want to cancel this entire visit? This
-                        will cancel all associated orders.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Go Back</AlertDialogCancel>
-                      <AlertDialogAction
-                        className="bg-destructive dark:bg-destructive"
-                        onClick={() => onCancelVisit(visit.id)}
-                      >
-                        Confirm
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+             
                 {/* Approve */}
               <PaymentDialog
                 triggerLabel="Mark as Paid"

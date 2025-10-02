@@ -18,28 +18,31 @@ export async function PATCH(req) {
     // Ensure the visit belongs to this restaurant
     const visit = await prisma.visit.findUnique({
       where: { id: visitId },
-      select: { restaurantId: true },
+      select: { restaurantId: true, tableId: true },
     });
 
     if (!visit || visit.restaurantId !== restaurantId) {
       return NextResponse.json({ error: "Visit not found" }, { status: 404 });
     }
 
-     if(newStatus ===  "served"){
-      const visitUpdate = await prisma.visit.update({
+    // If served → move visit to billing
+    if (newStatus === "served") {
+      await prisma.visit.update({
         where: { id: visitId },
         data: { status: "billing" },
-      })
-     }
-    // Update order and return full structure
+      });
+    }
+
+    // Update the order
     const updatedOrder = await prisma.order.update({
       where: {
         id: orderId,
-        visitId: visitId, // enforce visit scope here
+        visitId: visitId, 
       },
       data: { status: newStatus },
       include: {
         items: {
+          where: {isVoided: false},
           include: {
             dish: true,
             addOns: true,
@@ -52,6 +55,36 @@ export async function PATCH(req) {
         },
       },
     });
+
+    // If cancelled → check whether other orders exist
+    if (newStatus === "cancelled") {
+      const remainingOrders = await prisma.order.findMany({
+        where: { visitId },
+        select: { status: true },
+      });
+
+      const hasActiveOrders = remainingOrders.some(
+        (o) => o.status !== "cancelled" && o.status !== "completed"
+      );
+
+      // If no active orders remain → close visit + free table
+      if (!hasActiveOrders) {
+        await prisma.visit.update({
+          where: { id: visitId },
+          data: {
+            endedAt: new Date(),
+            status: "closed",
+          },
+        });
+
+        if (visit.tableId) {
+          await prisma.table.update({
+            where: { id: visit.tableId },
+            data: { status: "available" },
+          });
+        }
+      }
+    }
 
     return NextResponse.json(updatedOrder, { status: 200 });
   } catch (err) {

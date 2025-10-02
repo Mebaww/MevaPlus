@@ -93,6 +93,7 @@ export default function TableGridClient({ tables, visits }) {
     const onOrderStatusUpdate = (data) => {
       // console.log("Order status update event received via socket", data);
       const updatedOrder = data?.order;
+      // console.log(updatedOrder)
       if (!updatedOrder) return;
 
       setLocalVisits((prev) =>
@@ -170,6 +171,7 @@ export default function TableGridClient({ tables, visits }) {
     // Register all event listeners
     socket.on("order-placed", onOrderPlaced);
     socket.on("order-status-update", onOrderStatusUpdate);
+    socket.on("order-cancelled")
     socket.on("visit-closed", onVisitClosed);
     socket.on("visit-paid", onVisitPaid); //  Register the new listener
 

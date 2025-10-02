@@ -157,6 +157,7 @@ export default function TableCard({
       <TableActionDialog
         open={showModal}
         onClose={closeModal}
+        visitIds={localVisits.map(v => v.id)}
         tableId={id}
         dishes={dishes}
         visits={localVisits}

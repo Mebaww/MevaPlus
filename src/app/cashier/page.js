@@ -232,10 +232,12 @@ export default function CashierClient() {
           setBillingVisits(prev => prev.filter(v => v.id !== visitId));
 
           // Emit "order-cancelled"
-          socket?.emit("order-cancelled", {
+         if(socket && isConnected){
+           socket.emit("order-cancelled", {
             order: res.data,
             room: restaurantId,
           });
+         }
           // console.log("Emitted order-cancelled", res.data);
         }
       } catch (err) {
@@ -449,7 +451,7 @@ export default function CashierClient() {
             <CashierCard
               visits={billingVisits}
               onApproveVisit={onMarkAsPaid}
-              onCancelVisit={handleCancel}
+              onCancelOrder={onUpdateStatus}
             />
           )}
         </TabsContent>
