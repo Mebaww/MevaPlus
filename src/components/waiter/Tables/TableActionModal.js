@@ -168,7 +168,7 @@ export default function TableActionDialog({
       if (socket && isConnected) {
         //  Send the full visit object
         socket.emit("visit-closed", {
-          visit: selectedVisit, // Send the complete visit object
+          visit: data.visit,
           room: restaurantId,
         });
         // console.log(" Emitted visit-closed with full visit:", selectedVisit);

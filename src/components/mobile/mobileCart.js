@@ -31,6 +31,7 @@ export default function MobileCart() {
   const [showWarning, setShowWarning] = useState(false);
   const prevCartItemsCount = useRef(0);
   const hasAutoExpanded = useRef({});
+  const isOnTablesPage = useRef(false);
 
   const {
     cart,
@@ -66,6 +67,11 @@ export default function MobileCart() {
   // Calculate total item count (sum of all quantities)
   const totalItemCount = cartItems.reduce((total, item) => total + item.quantity, 0);
 
+  // Track if we're on the tables page
+  useEffect(() => {
+    isOnTablesPage.current = pathname === "/waiter/tables";
+  }, [pathname]);
+
   useEffect(() => {
     if (socket) {
       useCartStore.getState().setSocket(socket, restaurantId);
@@ -74,6 +80,12 @@ export default function MobileCart() {
 
   useEffect(() => {
     const currentCartItemsCount = cartItems.length;
+    
+    // Don't auto-expand when on tables page
+    if (isOnTablesPage.current) {
+      prevCartItemsCount.current = currentCartItemsCount;
+      return;
+    }
     
     if (currentCartItemsCount > prevCartItemsCount.current) {
       const newExpandedItems = { ...expandedItems };
@@ -126,7 +138,7 @@ export default function MobileCart() {
     }
 
     prevCartItemsCount.current = currentCartItemsCount;
-  }, [cartItems, isExpanded, selectModifierOption]);
+  }, [cartItems, isExpanded, selectModifierOption, pathname]);
 
   const toggleExpand = (itemName) => {
     setExpandedItems((prev) => ({

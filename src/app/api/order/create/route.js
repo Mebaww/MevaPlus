@@ -78,7 +78,7 @@ export async function POST(req) {
       } else {
         // For delivery/takeaway: just create a new visit
         const newVisit = await tx.visit.create({
-          data: { restaurantId, startedAt: new Date(),  },
+          data: { restaurantId, startedAt: new Date(),  type},
         });
         visitId = newVisit.id;
       }

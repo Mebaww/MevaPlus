@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import toast from "react-hot-toast";
 import PaymentDialog from "./PaymentDialog";
+import { Check, CheckCircle } from "lucide-react";
 
 // --- Define all possible statuses ---
 const ORDER_STATUSES = ["ordered", "preparing", "ready", "served", "cancelled"];
@@ -68,18 +69,24 @@ export default function CashierManagementCard({
 
   // Filter out cancelled orders from display
   const getFilteredOrders = (visit) => {
-    return (visit.orders ?? []).filter(order => 
-      (localOrders[order.id] || order.status) !== "cancelled"
+    return (visit.orders ?? []).filter(
+      (order) => (localOrders[order.id] || order.status) !== "cancelled"
     );
   };
 
   // Calculate totals excluding cancelled orders
   const calculateTotals = (visit) => {
     const filteredOrders = getFilteredOrders(visit);
-    
-    const totalAmount = filteredOrders.reduce((sum, o) => sum + (o.total || 0), 0);
-    const totalGuests = filteredOrders.reduce((sum, o) => sum + (o.guests || 0), 0);
-    
+
+    const totalAmount = filteredOrders.reduce(
+      (sum, o) => sum + (o.total || 0),
+      0
+    );
+    const totalGuests = filteredOrders.reduce(
+      (sum, o) => sum + (o.guests || 0),
+      0
+    );
+
     return { totalAmount, totalGuests, filteredOrders };
   };
 
@@ -95,7 +102,8 @@ export default function CashierManagementCard({
   return (
     <div className="space-y-6">
       {visits.map((visit) => {
-        const { totalAmount, totalGuests, filteredOrders } = calculateTotals(visit);
+        const { totalAmount, totalGuests, filteredOrders } =
+          calculateTotals(visit);
 
         // Don't render visits with no active orders
         if (filteredOrders.length === 0) {
@@ -117,7 +125,7 @@ export default function CashierManagementCard({
                   </span>
                 </span>
                 <span>
-                  Guests: <span className="font-semibold">{totalGuests}</span>
+                  Type : <Badge variant={"outline"}>{visit.type}</Badge>
                 </span>
                 <span>
                   Total:{" "}
@@ -197,7 +205,8 @@ export default function CashierManagementCard({
                       {order.items?.map((item) => (
                         <div key={item.id} className="pl-2">
                           <div className="font-medium">
-                            {item.name} × {item.quantity} : {item.totalPrice.toLocaleString()}
+                            {item.name} × {item.quantity} :{" "}
+                            {item.totalPrice.toLocaleString()}
                             birr
                           </div>
                           {item.note && (
@@ -248,7 +257,9 @@ export default function CashierManagementCard({
                   </div>
                   <div>
                     <span className="font-medium">Total:</span>{" "}
-                    <span className="font-bold">{totalAmount.toLocaleString()} ETB</span>
+                    <span className="font-bold">
+                      {totalAmount.toLocaleString()} ETB
+                    </span>
                   </div>
                 </div>
                 {visit.status === "active" || visit.status === "billing" ? (
@@ -258,6 +269,14 @@ export default function CashierManagementCard({
                       onMarkAsPaid(visit, paymentType)
                     }
                   />
+                ) : visit.status === "paid" && visit.type === "delivery" ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => onReleaseTable(visit)}
+                  >
+                    <CheckCircle />
+                    Complete
+                  </Button>
                 ) : visit.status === "paid" ? (
                   <Button
                     variant="outline"

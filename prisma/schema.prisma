@@ -50,6 +50,10 @@ enum VisitStatus {
   closed       // table cleared
 }
 
+enum VisitType {
+  dine_in
+  delivery
+}
 // ----- User & Settings -----
 
 model User {
@@ -289,6 +293,7 @@ model Visit {
   paidAt       DateTime?
   endedAt      DateTime?
   status       VisitStatus @default(active)
+  type         VisitType   @default(dine_in)
   tableId      Int?
   table        Table?      @relation(fields: [tableId], references: [id])
   restaurantId Int
