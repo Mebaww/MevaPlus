@@ -92,6 +92,31 @@ export default function ViewOrderDialog({ open, onClose, visit }) {
                             Note: {item.note}
                           </p>
                         )}
+                        {item.modifierSelections?.length > 0 && (
+                          <div className="mt-1 space-y-1 text-xs text-muted-foreground">
+                            {item.modifierSelections.map((selection) => (
+                              <div key={selection.id}>
+                                <span className="font-medium">
+                                  {selection.modifierGroup?.name}:
+                                </span>{" "}
+                                {selection.modifierOption?.name}
+                                {selection.quantity > 1
+                                  ? ` (${selection.quantity}x)`
+                                  : ""}
+                                {selection.modifierOption?.price > 0
+                                  ? ` (+${selection.modifierOption.price.toLocaleString(
+                                      "en-US",
+                                      {
+                                        style: "currency",
+                                        currency: "ETB",
+                                      }
+                                    )})`
+                                  : ""}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
                         {item.addOns?.length > 0 && (
                           <div className="text-xs text-muted-foreground mt-1">
                             Add-ons:{" "}
