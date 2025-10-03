@@ -187,44 +187,45 @@ export default function CashierClient() {
   );
 
   // --- Approve a billing visit (mark as paid) ---
-  const onMarkAsPaid = async (visit, paymentType) => {
-    if (!visit?.id) return;
-    try {
-      const { data } = await axios.patch(
-        `/api/order/approve/cashier/${visit.id}`,
-        { paymentType }
+// --- Approve a billing visit (mark as paid) ---
+const onMarkAsPaid = async (visit, paymentType) => {
+  if (!visit?.id) return;
+  try {
+    const { data } = await axios.patch(
+      `/api/order/approve/cashier/${visit.id}`,
+      { paymentType }
+    );
+
+    if (data?.visit) {
+      toast.success("Visit marked as paid!");
+
+      // Remove from billing tab
+      setBillingVisits(prev => prev.filter(v => v.id !== visit.id));
+      
+      // Update in all visits (for management tab)
+      setAllVisits(prev => 
+        prev.map(v => 
+          v.id === visit.id 
+            ? data.visit
+            : v
+        )
       );
 
-      if (data?.visit) {
-        toast.success("Visit marked as paid!");
-
-        // Remove from billing tab
-        setBillingVisits(prev => prev.filter(v => v.id !== visit.id));
-        
-        // Update in all visits (for management tab)
-        setAllVisits(prev => 
-          prev.map(v => 
-            v.id === visit.id 
-              ? data.visit
-              : v
-          )
-        );
-
-        // Emit socket event
-        if (socket && restaurantId) {
-          socket.emit("visit-paid", { 
-            visit: data.visit,
-            room: restaurantId 
-          });
-        }
-      } else {
-        toast.error("Failed to mark visit as paid");
+      // Emit socket event
+      if (socket && restaurantId) {
+        socket.emit("visit-paid", { 
+          visit: data.visit,
+          room: restaurantId 
+        });
       }
-    } catch (err) {
-      console.error("Error marking visit as paid:", err);
-      toast.error(err?.response?.data?.error || "Failed to mark visit as paid");
+    } else {
+      toast.error("Failed to mark visit as paid");
     }
-  };
+  } catch (err) {
+    console.error("Error marking visit as paid:", err);
+    toast.error(err?.response?.data?.error || "Failed to mark visit as paid");
+  }
+};
   
   // --- Release table after payment ---
   const handleReleaseTable = async (visit) => {

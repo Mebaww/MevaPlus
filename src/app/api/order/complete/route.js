@@ -6,77 +6,122 @@ import { NextResponse } from "next/server";
 export async function POST(req) {
   const session = await getServerSession(authOptions);
   const allowedRoles = ["cashier", "owner", "manager"];
-  const rolesWithOverride = ["owner", "manager", "cashier"];
 
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session.user.role)) {
-    return new Response("Unauthorized", { status: 403 });
+  if (!session || !allowedRoles.includes(session.user.role)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 
   try {
-    const body = await req.json();
-    const { visitId } = body;
+    const { visitId } = await req.json();
 
     if (!visitId) {
       return NextResponse.json(
-        { success: false, error: "Missing visitId" },
+        { error: "Missing visitId" },
         { status: 400 }
       );
     }
 
-    const updatedVisit = await prisma.$transaction(async (tx) => {
-      // Fetch visit with orders and table
-      const visit = await tx.visit.findUnique({
-        where: { id: visitId },
-        include: {
-          orders: true,
-          table: true,
+    // Fetch the visit with necessary data
+    const visit = await prisma.visit.findUnique({
+      where: { id: visitId },
+      include: {
+        orders: {
+          where: {
+            status: { not: "cancelled" }
+          }
         },
-      });
-
-      if (!visit) {
-        throw new Error("Visit not found");
-      }
-
-      const canOverrideStatus = rolesWithOverride.includes(session.user.role);
-
-      // Validate visit status
-      if (visit.status !== "paid") {
-        throw new Error("Visit must be paid before completing orders.");
-      }
-
-      // Complete all orders in the visit
-      await tx.order.updateMany({
-        where: { visitId },
-        data: { status: "completed" },
-      });
-
-      // Mark visit as completed and free table if assigned
-      const finalVisit = await tx.visit.update({
-        where: { id: visitId },
-        data: {
-          status: "closed",
-          endedAt: new Date(),
-        },
-      });
-
-      if (visit.table) {
-        await tx.table.update({
-          where: { id: visit.table.id },
-          data: { status: "available" },
-        });
-      }
-
-      return finalVisit;
+        table: true,
+      },
     });
 
-    return NextResponse.json({ success: true, visit: updatedVisit }, { status: 200 });
+    if (!visit) {
+      return NextResponse.json(
+        { error: "Visit not found" },
+        { status: 404 }
+      );
+    }
+
+    //  Validate visit status
+    if (visit.status === "closed") {
+      return NextResponse.json(
+        { error: "Visit is already closed" },
+        { status: 400 }
+      );
+    }
+
+    if (visit.status !== "paid") {
+      return NextResponse.json(
+        { error: "Visit must be marked as paid before closing" },
+        { status: 400 }
+      );
+    }
+
+    // Update orders (non-cancelled only)
+    if (visit.orders.length > 0) {
+      await prisma.order.updateMany({
+        where: { 
+          visitId,
+          status: { not: "cancelled" }
+        },
+        data: { status: "completed" },
+      });
+    }
+
+    //  Update visit status
+    const updatedVisit = await prisma.visit.update({
+      where: { id: visitId },
+      data: {
+        status: "closed",
+        endedAt: new Date(),
+      },
+      include: {
+        table: true,
+        orders: {
+          where: {
+            status: { not: "cancelled" }
+          },
+          include: {
+            items: {
+              where: { isVoided: false }
+            }
+          }
+        },
+      },
+    });
+
+    //  Free the table if it exists
+    if (visit.table) {
+      await prisma.table.update({
+        where: { id: visit.table.id }, // Fixed: use visit.table.id instead of visit.tableId
+        data: { status: "available" },
+      });
+    }
+
+    return NextResponse.json({ 
+      success: true, 
+      visit: updatedVisit 
+    }, { status: 200 });
+
   } catch (error) {
     console.error("Visit complete error:", error);
+    
+    // Handle specific Prisma errors
+    if (error.code === 'P2025') {
+      return NextResponse.json(
+        { error: "Visit not found" },
+        { status: 404 }
+      );
+    }
+    
+    if (error.message.includes("already closed") || error.message.includes("must be marked as paid")) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: 400 }
+      );
+    }
+
     return NextResponse.json(
-      { success: false, error: error.message || "Internal Server Error" },
+      { error: "Internal server error" },
       { status: 500 }
     );
   }

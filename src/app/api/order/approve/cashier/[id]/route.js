@@ -4,68 +4,104 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 
 export async function PATCH(req, { params }) {
-  const visitId = parseInt(params.id, 10);
   const session = await getServerSession(authOptions);
   const allowedRoles = ["cashier", "owner", "manager"];
 
   if (!session || !allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-
-  if (!visitId || isNaN(visitId)) {
-    return new Response("Missing or invalid visitId", { status: 400 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 
   try {
+    const visitId = parseInt(params.id, 10);
+    
+    if (!visitId || isNaN(visitId)) {
+      return NextResponse.json(
+        { error: "Missing or invalid visitId" },
+        { status: 400 }
+      );
+    }
+
     const { paymentType } = await req.json();
 
-    if (
-      !paymentType ||
-      !["cash", "card", "mobile_money", "other"].includes(paymentType)
-    ) {
-      return new Response("Invalid or missing payment type", { status: 400 });
+    const validPaymentTypes = ["cash", "card", "mobile_money", "other"];
+    if (!paymentType || !validPaymentTypes.includes(paymentType)) {
+      return NextResponse.json(
+        { error: "Invalid or missing payment type" },
+        { status: 400 }
+      );
     }
 
     const visit = await prisma.visit.findUnique({
       where: { id: visitId },
       include: { 
         orders: {
+          where: { 
+            status: { not: "cancelled" } // Only include non-cancelled orders
+          },
           include: {
-            items: { //  Include items relation
+            items: {
+              where: { isVoided: false },
               include: {
-                dish: { //  Include dish relation for add-ons
+                dish: {
                   include: {
-                    addOns: { //  Include available add-ons
+                    addOns: {
                       include: {
                         addOn: true
                       }
                     }
                   }
                 },
-                addOns: true, //  Include selected add-ons
-                modifierSelections: { //  Include modifier selections
+                addOns: true,
+                modifierSelections: {
                   include: {
                     modifierOption: true
                   }
                 }
               }
+            },
+            user: {
+              select: {
+                id: true,
+                name: true,
+                role: true
+              }
             }
           }
-        } 
+        },
+        table: true
       },
     });
     
     if (!visit) {
-      return new Response("Visit not found", { status: 404 });
+      return NextResponse.json(
+        { error: "Visit not found" },
+        { status: 404 }
+      );
     }
 
-    // Compute the total from orders
+    // Check if visit is already paid
+    if (visit.status === "paid") {
+      return NextResponse.json(
+        { error: "Visit is already paid" },
+        { status: 400 }
+      );
+    }
+
+    // Check if visit is closed
+    if (visit.status === "closed") {
+      return NextResponse.json(
+        { error: "Visit is already closed" },
+        { status: 400 }
+      );
+    }
+
+    // Compute the total from non-cancelled orders only 
     const totalAmount = visit.orders.reduce(
       (sum, order) => sum + order.total,
       0
     );
 
-    // Update visit and create related transaction in one go
+    // Update visit and create transaction
     const updatedVisit = await prisma.visit.update({
       where: { id: visitId },
       data: {
@@ -79,7 +115,6 @@ export async function PATCH(req, { params }) {
           },
         },
       },
-
       include: {
         table: {
           select: {
@@ -89,8 +124,10 @@ export async function PATCH(req, { params }) {
           }
         },
         orders: {
+          where: {
+            status: { not: "cancelled" } // Only return non-cancelled orders
+          },
           include: {
-           
             user: {
               select: {
                 id: true,
@@ -98,7 +135,8 @@ export async function PATCH(req, { params }) {
                 role: true
               }
             },
-            items: { 
+            items: {
+              where: { isVoided: false },
               include: {
                 dish: {
                   include: {
@@ -120,18 +158,30 @@ export async function PATCH(req, { params }) {
           }
         },
         transactions: true,
-
       },
     });
 
     return NextResponse.json(
-      { success: true, visit: updatedVisit },
+      { 
+        success: true, 
+        visit: updatedVisit 
+      },
       { status: 200 }
     );
+
   } catch (error) {
-    console.error("Failed to approve visit", error);
+    console.error("Failed to approve visit:", error);
+    
+    // Handle specific Prisma errors
+    if (error.code === 'P2025') {
+      return NextResponse.json(
+        { error: "Visit not found" },
+        { status: 404 }
+      );
+    }
+
     return NextResponse.json(
-      { success: false, error: "Failed to approve visit" },
+      { error: "Internal server error" },
       { status: 500 }
     );
   }

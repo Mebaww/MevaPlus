@@ -35,7 +35,7 @@ export const MenuCard = ({
       </div>
       <div className="px-3 pb-3 mt-auto">
         <span className="text-primary dark:text-secondary font-bold text-sm block mb-1">
-          {price.toFixed(2)} Birr
+          {price.toLocaleString()} Birr
         </span>
         <button
           onClick={() => {

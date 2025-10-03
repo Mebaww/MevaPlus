@@ -117,7 +117,7 @@ export default function TableActionDialog({
     assigntable({ id: tableId, name: tableName });
   };
 
-  // 🔹 Cancel order (from cancel dialog)
+  // 🔹 Cancel order (from cancel dialog) - ALIGNED WITH TableGridClient
   const handleCancelOrder = async (orderId) => {
     const order = visitOrders.find((o) => o.id === orderId);
 
@@ -133,15 +133,22 @@ export default function TableActionDialog({
         orderId,
       });
 
+      // ALIGNED: Emit as order-status-update with cancelled status (what TableGridClient listens for)
       if (socket && isConnected) {
-        socket.emit("order-cancelled", {
-          order: updatedOrder,
+        socket.emit("order-status-update", {
+          order: { ...updatedOrder, status: "cancelled" },
           room: restaurantId,
         });
       }
 
       toast.success(`Order #${updatedOrder.id} canceled.`);
       setShowCancelDialog(false);
+      
+      // Close the main dialog if all orders are cancelled
+      const remainingOrders = visitOrders.filter(o => o.id !== orderId);
+      if (remainingOrders.length === 0) {
+        onClose();
+      }
     } catch (err) {
       console.error("Cancel failed", err);
       toast.error(err?.response?.data?.error || "Cancel failed");
@@ -150,12 +157,13 @@ export default function TableActionDialog({
     }
   };
 
+  // 🔹 Release table - ALIGNED WITH TableGridClient
   const handleReleaseTable = async () => {
     if (!selectedVisit) return;
     setLoading(true);
     try {
       // Check if visit is paid (unless user can override)
-      if (!canOverrideStatus && selectedVisit.status !== "paid") {
+      if (selectedVisit.status !== "paid") {
         toast.error("Visit must be marked as paid before releasing table");
         return;
       }
@@ -165,14 +173,14 @@ export default function TableActionDialog({
         visitId: selectedVisit.id,
       });
 
+      // ALIGNED: Emit visit-closed with visitId (what TableGridClient listens for)
       if (socket && isConnected) {
-        //  Send the full visit object
         socket.emit("visit-closed", {
-          visit: data.visit,
+          visitId: selectedVisit.id, // TableGridClient expects visitId
           room: restaurantId,
         });
-        // console.log(" Emitted visit-closed with full visit:", selectedVisit);
       }
+      
       toast.success("Table released successfully!");
       onClose();
     } catch (err) {
@@ -194,6 +202,13 @@ export default function TableActionDialog({
     }
   }, [open]);
 
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+
   return (
     <>
       <Dialog open={open} onOpenChange={onClose}>
@@ -208,7 +223,6 @@ export default function TableActionDialog({
               <p className="text-sm text-gray-500">No active visits.</p>
             ) : visits.length === 1 ? (
               <div className="text-sm p-2 bg-sidebar-accent rounded-lg">
-                
                 <p className="text-foreground capitalize">
                   {visits[0].status} • {visits[0].orders.length} orders
                 </p>
@@ -311,59 +325,54 @@ export default function TableActionDialog({
               </DialogTitle>
             </DialogHeader>
             <div className="space-y-2">
-              {visitOrders.map(
-                (order) => (
-                  console.log(order),
-                  (
-                    <div
-                      key={order.id}
-                      className="flex items-center justify-between border p-2 rounded-md"
-                    >
-                      <div>
-                        <p className="text-sm font-medium">
-                          Order:
+              {visitOrders.map((order) => (
+                <div
+                  key={order.id}
+                  className="flex items-center justify-between border p-2 rounded-md"
+                >
+                  <div>
+                    <p className="text-sm font-medium">
+                      Order:
+                      <br />
+                      {order.items.map((item, i) => (
+                        <span key={i}>
+                          {item.name}
                           <br />
-                          {order.items.map((item, i) => (
-                            <span key={i}>
-                              {item.name}
-                              <br />
-                            </span>
-                          ))}
-                        </p>
-                        <p className="text-xs text-gray-500 capitalize">
-                          {order.status} • {order.items.length} items
-                          {["preparing", "ready", "served"].includes(
-                            order.status
-                          ) && (
-                            <span className="text-orange-600 ml-1">
-                              (Being prepared)
-                            </span>
-                          )}
-                        </p>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => handleCancelOrder(order.id)}
-                        disabled={
-                          loading ||
-                          [
-                            "preparing",
-                            "ready",
-                            "served",
-                            "completed",
-                            "cancelled",
-                          ].includes(order.status)
-                        }
-                      >
-                        {["preparing", "ready", "served"].includes(order.status)
-                          ? "Cannot Cancel"
-                          : "Cancel"}
-                      </Button>
-                    </div>
-                  )
-                )
-              )}
+                        </span>
+                      ))}
+                    </p>
+                    <p className="text-xs text-gray-500 capitalize">
+                      {order.status} • {order.items.length} items
+                      {["preparing", "ready", "served"].includes(
+                        order.status
+                      ) && (
+                        <span className="text-orange-600 ml-1">
+                          (Being prepared)
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => handleCancelOrder(order.id)}
+                    disabled={
+                      loading ||
+                      [
+                        "preparing",
+                        "ready",
+                        "served",
+                        "completed",
+                        "cancelled",
+                      ].includes(order.status)
+                    }
+                  >
+                    {["preparing", "ready", "served"].includes(order.status)
+                      ? "Cannot Cancel"
+                      : "Cancel"}
+                  </Button>
+                </div>
+              ))}
             </div>
           </DialogContent>
         </Dialog>
