@@ -127,7 +127,6 @@ export default function AddOnModal({ visitId, placeholderDishId, allAvailableAdd
     try {
       const res = await axios.post("/api/order/addOns", {
         visitId,
-        // 💡 SEND THE PLACEHOLDER DISH ID TO SATISFY PRISMA
         dishId: placeholderDishId, 
         addOns: selected,
       });
@@ -136,8 +135,8 @@ export default function AddOnModal({ visitId, placeholderDishId, allAvailableAdd
         toast.success("Add-ons updated for visit");
 
         if (socket && isConnected) {
-          // Assuming the backend sends the updated visit object (res.data.visit)
-          socket.emit("visit-update", { visit: res.data.visit, room: restaurantId });
+          socket.emit("order-status-change", { order: res.data.order, room: restaurantId });
+          console.log("Socket emitted",res.data.order)
         }
         onClose();
       } else {

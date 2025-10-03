@@ -13,16 +13,9 @@ import {
 } from "@/components/ui/select";
 import toast from "react-hot-toast";
 import PaymentDialog from "./PaymentDialog";
-import { PaymentType } from "@prisma/client";
 
 // --- Define all possible statuses ---
-const ORDER_STATUSES = [
-  "ordered",
-  "preparing",
-  "ready",
-  "served",
-  "cancelled",
-];
+const ORDER_STATUSES = ["ordered", "preparing", "ready", "served", "cancelled"];
 
 export default function CashierManagementCard({
   visits,
@@ -73,6 +66,23 @@ export default function CashierManagementCard({
     }
   };
 
+  // Filter out cancelled orders from display
+  const getFilteredOrders = (visit) => {
+    return (visit.orders ?? []).filter(order => 
+      (localOrders[order.id] || order.status) !== "cancelled"
+    );
+  };
+
+  // Calculate totals excluding cancelled orders
+  const calculateTotals = (visit) => {
+    const filteredOrders = getFilteredOrders(visit);
+    
+    const totalAmount = filteredOrders.reduce((sum, o) => sum + (o.total || 0), 0);
+    const totalGuests = filteredOrders.reduce((sum, o) => sum + (o.guests || 0), 0);
+    
+    return { totalAmount, totalGuests, filteredOrders };
+  };
+
   // If no visits yet
   if (!visits || visits.length === 0) {
     return (
@@ -85,12 +95,12 @@ export default function CashierManagementCard({
   return (
     <div className="space-y-6">
       {visits.map((visit) => {
-        //  Defensive fallback: ensure orders is always an array
-        const orders = visit.orders ?? [];
+        const { totalAmount, totalGuests, filteredOrders } = calculateTotals(visit);
 
-        // Safely calculate totals
-        const totalAmount = orders.reduce((sum, o) => sum + (o.total || 0), 0);
-        const totalGuests = orders.reduce((sum, o) => sum + (o.guests || 0), 0);
+        // Don't render visits with no active orders
+        if (filteredOrders.length === 0) {
+          return null;
+        }
 
         return (
           <div
@@ -110,7 +120,10 @@ export default function CashierManagementCard({
                   Guests: <span className="font-semibold">{totalGuests}</span>
                 </span>
                 <span>
-                  Total: <span className="font-bold">{totalAmount} ETB</span>
+                  Total:{" "}
+                  <span className="font-bold">
+                    {totalAmount.toLocaleString()} ETB
+                  </span>
                 </span>
               </div>
               <Badge variant="outline" className="capitalize">
@@ -125,7 +138,7 @@ export default function CashierManagementCard({
                 <div className="text-sm font-medium">
                   Taken by:{" "}
                   <span className="font-semibold">
-                    {orders[0]?.user?.name || "Unknown"}
+                    {filteredOrders[0]?.user?.name || "Unknown"}
                   </span>
                 </div>
                 <div className="text-xs text-muted-foreground">
@@ -139,7 +152,7 @@ export default function CashierManagementCard({
 
               {/* Middle: Orders & Items */}
               <div className="space-y-4 text-sm overflow-auto max-h-56 pr-2 border-l pl-4">
-                {orders.map((order) => (
+                {filteredOrders.map((order) => (
                   <div
                     key={order.id}
                     className="pb-2 border-b last:border-0 space-y-2"
@@ -184,7 +197,8 @@ export default function CashierManagementCard({
                       {order.items?.map((item) => (
                         <div key={item.id} className="pl-2">
                           <div className="font-medium">
-                            {item.name} × {item.quantity}
+                            {item.name} × {item.quantity} : {item.totalPrice.toLocaleString()}
+                            birr
                           </div>
                           {item.note && (
                             <div className="text-xs text-yellow-700">
@@ -226,7 +240,6 @@ export default function CashierManagementCard({
               </div>
 
               {/* Right: Guests, Total & Release */}
-
               <div className="flex flex-col justify-center text-sm gap-2">
                 <div className="flex justify-between items-center mb-4">
                   <div>
@@ -235,7 +248,7 @@ export default function CashierManagementCard({
                   </div>
                   <div>
                     <span className="font-medium">Total:</span>{" "}
-                    <span className="font-bold">{totalAmount} ETB</span>
+                    <span className="font-bold">{totalAmount.toLocaleString()} ETB</span>
                   </div>
                 </div>
                 {visit.status === "active" || visit.status === "billing" ? (
@@ -243,7 +256,7 @@ export default function CashierManagementCard({
                     triggerLabel="Mark as Paid"
                     onConfirm={(paymentType) =>
                       onMarkAsPaid(visit, paymentType)
-                    } 
+                    }
                   />
                 ) : visit.status === "paid" ? (
                   <Button

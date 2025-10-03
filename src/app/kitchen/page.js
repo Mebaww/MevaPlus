@@ -28,7 +28,11 @@ export default function KitchenClientPage() {
     setLoading(true);
     try {
       const response = await axios.get("/api/kitchen/[id]");
-      setOrders(response.data || []);
+      // Filter out cancelled orders on initial load
+      const activeOrders = (response.data || []).filter(
+        order => order.status !== "cancelled"
+      );
+      setOrders(activeOrders);
     } catch (err) {
       console.error("Failed to fetch kitchen orders", err);
       setOrders([]);
@@ -40,7 +44,16 @@ export default function KitchenClientPage() {
   // Update order state
   const handleOrderUpdate = useCallback((payload) => {
     const updatedOrder = payload.order;
-    // console.log("Received order update via socket:", updatedOrder);
+    
+    // If order is cancelled, remove it from kitchen display
+    if (updatedOrder.status === "cancelled") {
+      setOrders((prevOrders) =>
+        prevOrders.filter((order) => order.id !== updatedOrder.id)
+      );
+      return;
+    }
+
+    // Handle regular status updates
     setOrders((prevOrders) => {
       const orderIndex = prevOrders.findIndex(
         (order) => order.id === updatedOrder.id
@@ -50,16 +63,28 @@ export default function KitchenClientPage() {
         newOrders[orderIndex] = updatedOrder;
         return newOrders;
       } else {
-        return [...prevOrders, updatedOrder];
+        // Only add new order if it's not cancelled
+        if (updatedOrder.status !== "cancelled") {
+          return [...prevOrders, updatedOrder];
+        }
+        return prevOrders;
       }
     });
-  }, []); // empty deps, function reference stays stable
+  }, []);
 
-  // Remove order when status changes
+  // Remove order when served or cancelled
   const handleOrderRemoval = useCallback((payload) => {
     const removedOrderId = payload.order.id;
     setOrders((prevOrders) =>
       prevOrders.filter((order) => order.id !== removedOrderId)
+    );
+  }, []);
+
+  // Handle cancelled orders specifically
+  const handleOrderCancelled = useCallback((payload) => {
+    const cancelledOrder = payload.order;
+    setOrders((prevOrders) =>
+      prevOrders.filter((order) => order.id !== cancelledOrder.id)
     );
   }, []);
 
@@ -70,28 +95,30 @@ export default function KitchenClientPage() {
     }
   }, [status, restaurantId, fetchOrders]);
 
-  // Socket listeners
+  // Socket listeners - UPDATED
   useEffect(() => {
     if (!socket || !isConnected) return;
 
     socket.on("order-status-update", handleOrderUpdate);
     socket.on("order-placed", handleOrderUpdate);
     socket.on("order-served", handleOrderRemoval);
-    socket.on("order-cancelled", handleOrderRemoval);
+    socket.on("order-cancelled", handleOrderCancelled); // Use specific handler
 
     return () => {
       socket.off("order-status-update", handleOrderUpdate);
       socket.off("order-placed", handleOrderUpdate);
       socket.off("order-served", handleOrderRemoval);
-      socket.off("order-cancelled", handleOrderRemoval);
+      socket.off("order-cancelled", handleOrderCancelled);
     };
-  }, [socket, isConnected, handleOrderUpdate, handleOrderRemoval]);
+  }, [socket, isConnected, handleOrderUpdate, handleOrderRemoval, handleOrderCancelled]);
 
-  // Group orders
+  // Group orders - automatically excludes cancelled orders
   const grouped = { ordered: [], preparing: [], ready: [] };
   if (orders) {
     for (const order of orders) {
-      if (grouped[order.status]) grouped[order.status].push(order);
+      if (grouped[order.status] && order.status !== "cancelled") {
+        grouped[order.status].push(order);
+      }
     }
   }
 
@@ -146,6 +173,9 @@ export default function KitchenClientPage() {
               <CardHeader>
                 <CardTitle>
                   {status[0].toUpperCase() + status.slice(1)} Orders
+                  <span className="ml-2 text-sm font-normal text-muted-foreground">
+                    ({grouped[status].length})
+                  </span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 max-h-[calc(100vh-180px)] overflow-y-auto">

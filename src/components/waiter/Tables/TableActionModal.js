@@ -18,7 +18,13 @@ import AddOnModal from "../../shared/Cart/addOnModal";
 import ViewOrderDialog from "./ViewOrderDialog";
 import { useCartStore } from "@/lib/store/cart";
 
-export default function TableActionDialog({ open, onClose, tableId, tableName, visits = [] }) {
+export default function TableActionDialog({
+  open,
+  onClose,
+  tableId,
+  tableName,
+  visits = [],
+}) {
   const router = useRouter();
   const { data: session } = useSession();
   const restaurantId = session?.user?.restaurantId;
@@ -42,17 +48,20 @@ export default function TableActionDialog({ open, onClose, tableId, tableName, v
   }, [visits, selectedVisit]);
 
   // Orders inside selected visit
-  const visitOrders = useMemo(() => selectedVisit?.orders || [], [selectedVisit]);
-  
+  const visitOrders = useMemo(
+    () => selectedVisit?.orders || [],
+    [selectedVisit]
+  );
+
   // Collect all unique AVAILABLE add-ons from all dishes in the visit's orders
   const allAvailableAddOns = useMemo(() => {
     if (!selectedVisit) return [];
     const uniqueAddOnMap = new Map();
 
-    selectedVisit.orders.forEach(order => {
-      order.items.forEach(item => {
+    selectedVisit.orders.forEach((order) => {
+      order.items.forEach((item) => {
         // Iterate through the dish's *available* add-ons
-        item.dish?.addOns?.forEach(dishAddOn => {
+        item.dish?.addOns?.forEach((dishAddOn) => {
           const addOn = dishAddOn.addOn;
           if (!uniqueAddOnMap.has(addOn.id)) {
             uniqueAddOnMap.set(addOn.id, addOn);
@@ -69,9 +78,9 @@ export default function TableActionDialog({ open, onClose, tableId, tableName, v
     if (!selectedVisit) return {};
     const selectedAddOns = {};
 
-    selectedVisit.orders.forEach(order => {
-      order.items.forEach(item => {
-        item.addOns?.forEach(selectedAddOn => {
+    selectedVisit.orders.forEach((order) => {
+      order.items.forEach((item) => {
+        item.addOns?.forEach((selectedAddOn) => {
           const addOnId = selectedAddOn.addOnId;
           const quantity = selectedAddOn.quantity;
           // Sum up quantities if the same add-on is selected for multiple items/orders
@@ -86,7 +95,7 @@ export default function TableActionDialog({ open, onClose, tableId, tableName, v
   //  Find a valid dishId to use as a placeholder for the new add-ons order item (required by Prisma)
   const placeholderDishId = useMemo(() => {
     if (!selectedVisit) return null;
-    
+
     // Iterate through all orders and their items to find the first valid dishId
     for (const order of selectedVisit.orders) {
       // Ensure the items are present and have a dish object (as needed for initial load)
@@ -98,7 +107,9 @@ export default function TableActionDialog({ open, onClose, tableId, tableName, v
     return null; // Return null if no orders or items exist
   }, [selectedVisit]);
 
-  const canOverrideStatus = ["owner", "manager", "cashier"].includes(session?.user?.role);
+  const canOverrideStatus = ["owner", "manager", "cashier"].includes(
+    session?.user?.role
+  );
 
   // 🔹 Assign new order
   const handleAssignNewOrder = () => {
@@ -106,11 +117,10 @@ export default function TableActionDialog({ open, onClose, tableId, tableName, v
     assigntable({ id: tableId, name: tableName });
   };
 
-
   // 🔹 Cancel order (from cancel dialog)
   const handleCancelOrder = async (orderId) => {
-    const order = visitOrders.find(o => o.id === orderId);
-    
+    const order = visitOrders.find((o) => o.id === orderId);
+
     // Check if order is already being prepared
     if (order && ["preparing", "ready", "served"].includes(order.status)) {
       toast.error("Order is already being prepared and cannot be canceled");
@@ -119,10 +129,15 @@ export default function TableActionDialog({ open, onClose, tableId, tableName, v
 
     setLoading(true);
     try {
-      const { data: updatedOrder } = await axios.post("/api/order/cancel", { orderId });
+      const { data: updatedOrder } = await axios.post("/api/order/cancel", {
+        orderId,
+      });
 
       if (socket && isConnected) {
-        socket.emit("order-cancelled", { order: updatedOrder, room: restaurantId });
+        socket.emit("order-cancelled", {
+          order: updatedOrder,
+          room: restaurantId,
+        });
       }
 
       toast.success(`Order #${updatedOrder.id} canceled.`);
@@ -135,38 +150,38 @@ export default function TableActionDialog({ open, onClose, tableId, tableName, v
     }
   };
 
-const handleReleaseTable = async () => {
-  if (!selectedVisit) return;
-  setLoading(true);
-  try {
-    // Check if visit is paid (unless user can override)
-    if (!canOverrideStatus && selectedVisit.status !== "paid") {
-      toast.error("Visit must be marked as paid before releasing table");
-      return;
-    }
+  const handleReleaseTable = async () => {
+    if (!selectedVisit) return;
+    setLoading(true);
+    try {
+      // Check if visit is paid (unless user can override)
+      if (!canOverrideStatus && selectedVisit.status !== "paid") {
+        toast.error("Visit must be marked as paid before releasing table");
+        return;
+      }
 
-    // Use the order/complete API to handle both order completion and visit closing
-    const { data } = await axios.post("/api/order/complete", { 
-      visitId: selectedVisit.id 
-    });
-
-    if (socket && isConnected) {
-      //  Send the full visit object
-      socket.emit("visit-closed", { 
-        visit: selectedVisit, // Send the complete visit object
-        room: restaurantId 
+      // Use the order/complete API to handle both order completion and visit closing
+      const { data } = await axios.post("/api/order/complete", {
+        visitId: selectedVisit.id,
       });
-      // console.log(" Emitted visit-closed with full visit:", selectedVisit);
+
+      if (socket && isConnected) {
+        //  Send the full visit object
+        socket.emit("visit-closed", {
+          visit: selectedVisit, // Send the complete visit object
+          room: restaurantId,
+        });
+        // console.log(" Emitted visit-closed with full visit:", selectedVisit);
+      }
+      toast.success("Table released successfully!");
+      onClose();
+    } catch (err) {
+      console.error("Release table failed", err);
+      toast.error(err?.response?.data?.error || "Failed to release table");
+    } finally {
+      if (isMounted.current) setLoading(false);
     }
-    toast.success("Table released successfully!");
-    onClose();
-  } catch (err) {
-    console.error("Release table failed", err);
-    toast.error(err?.response?.data?.error || "Failed to release table");
-  } finally {
-    if (isMounted.current) setLoading(false);
-  }
-};
+  };
 
   // Reset state on close
   useEffect(() => {
@@ -192,21 +207,27 @@ const handleReleaseTable = async () => {
             {visits.length === 0 ? (
               <p className="text-sm text-gray-500">No active visits.</p>
             ) : visits.length === 1 ? (
-              <div className="text-sm p-2 bg-accent rounded-lg">
-                <p className="font-medium">Visit #{visits[0].id}</p>
-                <p className="text-muted-foreground capitalize">{visits[0].status} • {visits[0].orders.length} orders</p>
+              <div className="text-sm p-2 bg-sidebar-accent rounded-lg">
+                
+                <p className="text-foreground capitalize">
+                  {visits[0].status} • {visits[0].orders.length} orders
+                </p>
               </div>
             ) : (
               <select
                 className="w-full rounded-xl px-2 py-3 bg-card border"
                 value={selectedVisit?.id || ""}
-                onChange={e => {
-                  const v = visits.find(v => v.id === parseInt(e.target.value));
+                onChange={(e) => {
+                  const v = visits.find(
+                    (v) => v.id === parseInt(e.target.value)
+                  );
                   setSelectedVisit(v || null);
                 }}
               >
-                <option value="" disabled>-- Select Visit --</option>
-                {visits.map(v => (
+                <option value="" disabled>
+                  -- Select Visit --
+                </option>
+                {visits.map((v) => (
                   <option key={v.id} value={v.id}>
                     Visit #{v.id} - {v.status} - {v.orders.length} orders
                   </option>
@@ -218,24 +239,45 @@ const handleReleaseTable = async () => {
           {/* Actions */}
           {selectedVisit && (
             <div className="grid grid-cols-2 gap-3">
-              <ActionButton label="New Order" icon={<Plus />} onClick={handleAssignNewOrder} disabled={loading} className="bg-primary hover:bg-primary/90" />
-              <ActionButton 
-                label="Add-ons" 
-                icon={<Utensils />} 
-                onClick={() => setShowAddOnModal(true)} 
-                disabled={loading || visitOrders.length === 0 || allAvailableAddOns.length === 0} 
-                className="bg-yellow-500 hover:bg-yellow-600" 
+              <ActionButton
+                label="New Order"
+                icon={<Plus />}
+                onClick={handleAssignNewOrder}
+                disabled={loading}
+                className="bg-primary hover:bg-primary/90"
               />
-              <ActionButton label="Release Table" icon={<Check />} onClick={handleReleaseTable} disabled={loading || visitOrders.length === 0} className="bg-green-600 hover:bg-green-700" />
-              <ActionButton label="Cancel Orders" icon={<Trash2 />} onClick={() => setShowCancelDialog(true)} disabled={loading || visitOrders.length === 0} className="bg-red-600 hover:bg-red-700" />
-              <Button 
-                variant="outline" 
-                onClick={() => setShowViewOrder(true)} 
+              <ActionButton
+                label="Add-ons"
+                icon={<Utensils />}
+                onClick={() => setShowAddOnModal(true)}
+                disabled={
+                  loading ||
+                  visitOrders.length === 0 ||
+                  allAvailableAddOns.length === 0
+                }
+                className="bg-yellow-500 hover:bg-yellow-600"
+              />
+              <ActionButton
+                label="Release Table"
+                icon={<Check />}
+                onClick={handleReleaseTable}
+                disabled={loading || visitOrders.length === 0}
+                className="bg-green-600 hover:bg-green-700"
+              />
+              <ActionButton
+                label="Cancel Orders"
+                icon={<Trash2 />}
+                onClick={() => setShowCancelDialog(true)}
+                disabled={loading || visitOrders.length === 0}
+                className="bg-red-600 hover:bg-red-700"
+              />
+              <Button
+                variant="outline"
+                onClick={() => setShowViewOrder(true)}
                 className="col-span-2 flex items-center justify-center gap-2 mt-1 py-2.5 rounded-xl text-sm"
               >
                 <Eye size={16} /> View Orders
               </Button>
-              
             </div>
           )}
         </DialogContent>
@@ -243,21 +285,20 @@ const handleReleaseTable = async () => {
 
       {/* Add-on Modal (visit-level) */}
       {showAddOnModal && selectedVisit && (
-        <AddOnModal 
+        <AddOnModal
           visitId={selectedVisit.id}
           placeholderDishId={placeholderDishId}
           allAvailableAddOns={allAvailableAddOns}
           initialSelectedAddOns={initialSelectedAddOns}
-          onClose={() => setShowAddOnModal(false)} 
+          onClose={() => setShowAddOnModal(false)}
         />
       )}
-      
+
       {/* View Orders Dialog - Fixed with proper open/close handling */}
-      <ViewOrderDialog 
-        open={showViewOrder} 
-        onClose={() => setShowViewOrder(false)} 
-        visit={selectedVisit} 
-        
+      <ViewOrderDialog
+        open={showViewOrder}
+        onClose={() => setShowViewOrder(false)}
+        visit={selectedVisit}
       />
 
       {/* Cancel Orders Dialog */}
@@ -265,30 +306,64 @@ const handleReleaseTable = async () => {
         <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
           <DialogContent className="max-w-md">
             <DialogHeader>
-              <DialogTitle>Cancel Orders - Visit #{selectedVisit.id}</DialogTitle>
+              <DialogTitle>
+                Cancel Orders - Visit #{selectedVisit.id}
+              </DialogTitle>
             </DialogHeader>
             <div className="space-y-2">
-              {visitOrders.map(order => (
-                <div key={order.id} className="flex items-center justify-between border p-2 rounded-md">
-                  <div>
-                    <p className="text-sm font-medium">Order #{order.id}</p>
-                    <p className="text-xs text-gray-500 capitalize">
-                      {order.status} • {order.items.length} items
-                      {["preparing", "ready", "served"].includes(order.status) && (
-                        <span className="text-orange-600 ml-1">(Being prepared)</span>
-                      )}
-                    </p>
-                  </div>
-                  <Button 
-                    size="sm" 
-                    variant="destructive" 
-                    onClick={() => handleCancelOrder(order.id)} 
-                    disabled={loading || ["preparing", "ready", "served", "completed", "cancelled"].includes(order.status)}
-                  >
-                    {["preparing", "ready", "served"].includes(order.status) ? "Cannot Cancel" : "Cancel"}
-                  </Button>
-                </div>
-              ))}
+              {visitOrders.map(
+                (order) => (
+                  console.log(order),
+                  (
+                    <div
+                      key={order.id}
+                      className="flex items-center justify-between border p-2 rounded-md"
+                    >
+                      <div>
+                        <p className="text-sm font-medium">
+                          Order:
+                          <br />
+                          {order.items.map((item, i) => (
+                            <span key={i}>
+                              {item.name}
+                              <br />
+                            </span>
+                          ))}
+                        </p>
+                        <p className="text-xs text-gray-500 capitalize">
+                          {order.status} • {order.items.length} items
+                          {["preparing", "ready", "served"].includes(
+                            order.status
+                          ) && (
+                            <span className="text-orange-600 ml-1">
+                              (Being prepared)
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => handleCancelOrder(order.id)}
+                        disabled={
+                          loading ||
+                          [
+                            "preparing",
+                            "ready",
+                            "served",
+                            "completed",
+                            "cancelled",
+                          ].includes(order.status)
+                        }
+                      >
+                        {["preparing", "ready", "served"].includes(order.status)
+                          ? "Cannot Cancel"
+                          : "Cancel"}
+                      </Button>
+                    </div>
+                  )
+                )
+              )}
             </div>
           </DialogContent>
         </Dialog>
@@ -299,9 +374,9 @@ const handleReleaseTable = async () => {
 
 function ActionButton({ label, icon, onClick, disabled, className }) {
   return (
-    <button 
-      onClick={onClick} 
-      disabled={disabled} 
+    <button
+      onClick={onClick}
+      disabled={disabled}
       className={`flex flex-col items-center justify-center p-3 text-white rounded-xl disabled:opacity-50 transition-colors ${className}`}
     >
       {icon}

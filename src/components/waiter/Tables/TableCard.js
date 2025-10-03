@@ -57,26 +57,33 @@ export default function TableCard({
       ? "In Use"
       : localStatus.charAt(0).toUpperCase() + localStatus.slice(1);
 
-  // Calculate active orders from localVisits
+  // Calculate active orders from localVisits - UPDATED to filter cancelled orders
   const totalActiveOrders = localVisits.reduce((acc, visit) => {
     // Only count orders from active visits (endedAt is null)
     if (visit.endedAt) return acc;
     
     const activeOrdersInVisit = visit.orders?.filter(
-      (order) => order.status !== "completed" && order.status !== "cancelled"
+      (order) => 
+        order.status !== "completed" && 
+        order.status !== "cancelled" && // Explicitly exclude cancelled orders
+        !order.offline // Also exclude offline orders if needed
     );
     return acc + (activeOrdersInVisit?.length || 0);
   }, 0);
 
-  // Listen for visit-closed events for this specific table
-  useEffect(() => {
-    if (!onVisitClosed) return;
 
-  }, [onVisitClosed]);
-
-  // Update status based on active visits
   useEffect(() => {
-    const hasActiveVisit = localVisits.some(visit => !visit.endedAt);
+    const hasActiveVisit = localVisits.some(visit => {
+
+      if (visit.endedAt) return false;
+      
+      const hasActiveOrders = visit.orders?.some(
+        order => order.status !== "cancelled" && !order.offline
+      );
+      
+      return hasActiveOrders;
+    });
+    
     const newStatus = hasActiveVisit ? "on_dine" : "available";
     
     if (newStatus !== localStatus) {

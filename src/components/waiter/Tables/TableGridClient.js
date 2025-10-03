@@ -57,17 +57,14 @@ export default function TableGridClient({ tables, visits }) {
     );
   }, [mergedVisits]);
 
-  // Socket events - UPDATED VERSION
+  // Socket events - SIMPLIFIED VERSION
   useEffect(() => {
     if (!isConnected || !socket) return;
-
-    // console.log("Setting up socket listeners for TableGridClient");
 
     const onOrderPlaced = (data) => {
       const newOrder = data?.order;
       if (!newOrder) return;
 
-      // console.log("Order placed event received:", newOrder);
       setLocalVisits((prev) => {
         const visitExists = prev.find((v) => v.id === newOrder.visitId);
         if (visitExists) {
@@ -91,20 +88,33 @@ export default function TableGridClient({ tables, visits }) {
     };
 
     const onOrderStatusUpdate = (data) => {
-      // console.log("Order status update event received via socket", data);
       const updatedOrder = data?.order;
-      // console.log(updatedOrder)
       if (!updatedOrder) return;
-
+      
       setLocalVisits((prev) =>
         prev.map((v) => {
           if (v.id === updatedOrder.visitId) {
-            const updatedOrders = v.orders.map((o) =>
-              o.id === updatedOrder.id ? updatedOrder : o
-            );
-
-            // Do NOT mark table available yet; table depends on visit.endedAt
-            return { ...v, orders: updatedOrders };
+            // If order is cancelled, remove it from the visit
+            if (updatedOrder.status === "cancelled") {
+              const filteredOrders = v.orders.filter(
+                (o) => o.id !== updatedOrder.id
+              );
+              
+              // If no orders left after cancellation, mark visit as ended
+              const updatedVisit = {
+                ...v,
+                orders: filteredOrders,
+                ...(filteredOrders.length === 0 && { endedAt: new Date().toISOString() })
+              };
+              
+              return updatedVisit;
+            } else {
+              // Regular status update
+              const updatedOrders = v.orders.map((o) =>
+                o.id === updatedOrder.id ? updatedOrder : o
+              );
+              return { ...v, orders: updatedOrders };
+            }
           }
           return v;
         })
@@ -112,17 +122,8 @@ export default function TableGridClient({ tables, visits }) {
     };
 
     const onVisitClosed = (data) => {
-      // console.log("Received visit-closed event:", data);
-
-      //  Handle both visitId and full visit object
       const visitId = data?.visitId || data?.visit?.id;
-
-      if (!visitId) {
-        console.error(" No visitId found in visit-closed event:", data);
-        return;
-      }
-
-      // console.log(`Processing visit-closed for visitId: ${visitId}`);
+      if (!visitId) return;
 
       // Update the visit to mark it as ended
       setLocalVisits((prev) =>
@@ -130,33 +131,11 @@ export default function TableGridClient({ tables, visits }) {
           v.id === visitId ? { ...v, endedAt: new Date().toISOString() } : v
         )
       );
-
-      // Update table status immediately
-      setLocalTables((prevTables) =>
-        prevTables.map((table) => {
-          const hasThisVisit = mergedVisits.some(
-            (v) => v.id === visitId && v.tableId === table.id
-          );
-          if (hasThisVisit) {
-            console.log(` Marking table ${table.id} as available`);
-            return { ...table, status: "available" };
-          }
-          return table;
-        })
-      );
     };
 
-    // Handle visit-paid events
     const onVisitPaid = (data) => {
-      // console.log(" Received visit-paid event:", data);
-      
       const visit = data?.visit;
-      if (!visit?.id) {
-        console.error("❌ No visit found in visit-paid event:", data);
-        return;
-      }
-
-      // console.log(` Processing visit-paid for visitId: ${visit.id}`);
+      if (!visit?.id) return;
 
       // Update the visit status to paid
       setLocalVisits((prev) =>
@@ -164,24 +143,20 @@ export default function TableGridClient({ tables, visits }) {
           v.id === visit.id ? { ...v, ...visit, status: "paid" } : v
         )
       );
-
-      // console.log(` Updated visit ${visit.id} status to paid`);
     };
 
     // Register all event listeners
     socket.on("order-placed", onOrderPlaced);
     socket.on("order-status-update", onOrderStatusUpdate);
-    socket.on("order-cancelled")
     socket.on("visit-closed", onVisitClosed);
-    socket.on("visit-paid", onVisitPaid); //  Register the new listener
+    socket.on("visit-paid", onVisitPaid);
 
     // Cleanup function
     return () => {
-     
       socket.off("order-placed", onOrderPlaced);
       socket.off("order-status-update", onOrderStatusUpdate);
       socket.off("visit-closed", onVisitClosed);
-      socket.off("visit-paid", onVisitPaid); // Clean up the new listener
+      socket.off("visit-paid", onVisitPaid);
     };
   }, [isConnected, socket, mergedVisits]);
 

@@ -17,7 +17,9 @@ export default function ViewOrderDialog({ open, onClose, visit }) {
       <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            Visit #{visit.id} — {visit.orders.length} Orders
+            {visit.orders.length > 0
+              ? `${visit.orders.length} order${visit.orders.length > 1 ? "s" : ""}`
+              : "1 order"}
           </DialogTitle>
         </DialogHeader>
 
@@ -31,9 +33,7 @@ export default function ViewOrderDialog({ open, onClose, visit }) {
               >
                 <div className="flex justify-between items-start mb-3">
                   <div>
-                    <h3 className="font-semibold text-lg">
-                      Order #{order.id}
-                    </h3>
+                    <h3 className="font-semibold text-lg">Order #{order.id}</h3>
                     <p className="text-sm text-muted-foreground capitalize">
                       Taken by:{" "}
                       <span className="font-medium">
@@ -53,8 +53,8 @@ export default function ViewOrderDialog({ open, onClose, visit }) {
                         order.status === "completed"
                           ? "bg-green-100 text-green-800"
                           : order.status === "canceled"
-                          ? "bg-red-100 text-red-800"
-                          : "bg-blue-100 text-blue-800"
+                            ? "bg-red-100 text-red-800"
+                            : "bg-blue-100 text-blue-800"
                       }`}
                     >
                       {order.status}
@@ -97,8 +97,7 @@ export default function ViewOrderDialog({ open, onClose, visit }) {
                             Add-ons:{" "}
                             {item.addOns
                               .map(
-                                (addon) =>
-                                  `${addon.name} (${addon.quantity}x)`
+                                (addon) => `${addon.name} (${addon.quantity}x)`
                               )
                               .join(", ")}
                           </div>
@@ -114,7 +113,7 @@ export default function ViewOrderDialog({ open, onClose, visit }) {
           {/* Visit total summary */}
           <div className="border-t pt-4 text-right">
             <p className="text-lg font-semibold">
-              Visit Total:{" "}
+              Total:{" "}
               {visitTotal.toLocaleString("en-US", {
                 style: "currency",
                 currency: "ETB",
