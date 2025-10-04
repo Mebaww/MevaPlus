@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import axios from "axios";
 import { useSession } from "next-auth/react";
+import { Badge } from "../ui/badge";
 
 export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
   const [order, setOrder] = useState(initialOrder);
@@ -60,10 +61,10 @@ export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
     <div className="border rounded-xl p-4 shadow-sm bg-background space-y-3">
       {/* Header: Table + Time */}
       <div className="flex justify-between items-center text-sm font-medium">
-        <span>
-          Table <span className="font-bold">{order.table?.name || "N/A"}</span>{" "}
+      
+           <Badge variant={'outline'}>{order.table?.name || "Delivery"}</Badge>{" "}
           · Guests {order.guests}
-        </span>
+       
         <span className="text-muted-foreground">{timeWaiting}</span>
       </div>
 

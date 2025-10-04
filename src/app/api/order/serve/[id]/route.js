@@ -27,8 +27,7 @@ export async function PATCH(req, { params }) {
       return new Response("Order not found", { status: 404 });
     }
 
-    const newStatus =
-      existingOrder.type === "delivery" ? "completed" : "served";
+    const newStatus = "served"
 
     const updatedOrder = await prisma.order.update({
       where: { id },

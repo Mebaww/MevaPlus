@@ -53,7 +53,7 @@ const CashierCard = ({ visits, onApproveVisit, onCancelOrder }) => {
             <CardHeader>
               <CardTitle className="flex justify-between items-center text-lg">
                 <span className="font-semibold text-popover-foreground">
-                  {visit.table?.name || "Walk-in"}
+                  {visit.table?.name || "Delivery"}
                 </span>
                 <Badge variant="outline" className="capitalize text-xs px-2 py-1">
                   {visit.status}
@@ -110,7 +110,7 @@ const CashierCard = ({ visits, onApproveVisit, onCancelOrder }) => {
               {visit.orders && (
                 <p className="text-xs text-muted-foreground">
                   <span className="font-semibold">Server:</span>{" "}
-                  {visit.orders[0].user.name}
+                  {visit.orders[0]?.user?.name}
                 </p>
               )}
             </CardContent>

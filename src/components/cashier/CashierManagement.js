@@ -118,15 +118,10 @@ export default function CashierManagementCard({
             {/* --- Visit Header --- */}
             <div className="flex flex-wrap justify-between items-center px-4 py-2 bg-muted/40 border-b">
               <div className="flex gap-4 text-sm font-medium">
-                <span>
-                  Table:{" "}
-                  <span className="font-bold">
-                    {visit.table?.name || "N/A"}
-                  </span>
-                </span>
-                <span>
-                  Type : <Badge variant={"outline"}>{visit.type}</Badge>
-                </span>
+                <Badge variant={'outline'}>
+                  {visit.table?.name || "Delivery"}
+                </Badge>
+
                 <span>
                   Total:{" "}
                   <span className="font-bold">

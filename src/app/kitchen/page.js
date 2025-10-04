@@ -8,7 +8,7 @@ import { useSocket } from "@/hooks/use-socket";
 import axios from "axios";
 import KitchenSkeleton from "@/components/kitchen/kitchenSkeleton";
 import { Button } from "@/components/ui/button";
-import { Settings, Monitor, Wifi } from "lucide-react";
+import { Settings, Monitor } from "lucide-react";
 import { ModeToggle } from "@/components/mode-toggle";
 import Link from "next/link";
 
@@ -21,18 +21,14 @@ export default function KitchenClientPage() {
   const { socket, isConnected } = useSocket(restaurantId);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  // Fetch orders
+  // Fetch orders (API should already exclude cancelled/served)
   const fetchOrders = useCallback(async () => {
     if (status !== "authenticated" || !restaurantId) return;
 
     setLoading(true);
     try {
-      const response = await axios.get("/api/kitchen/[id]");
-      // Filter out cancelled orders on initial load
-      const activeOrders = (response.data || []).filter(
-        order => order.status !== "cancelled"
-      );
-      setOrders(activeOrders);
+      const response = await axios.get(`/api/kitchen/${restaurantId}`);
+      setOrders(response.data || []);
     } catch (err) {
       console.error("Failed to fetch kitchen orders", err);
       setOrders([]);
@@ -44,16 +40,16 @@ export default function KitchenClientPage() {
   // Update order state
   const handleOrderUpdate = useCallback((payload) => {
     const updatedOrder = payload.order;
-    
-    // If order is cancelled, remove it from kitchen display
-    if (updatedOrder.status === "cancelled") {
+
+    // Remove if order is cancelled or served
+    if (["cancelled", "served"].includes(updatedOrder.status)) {
       setOrders((prevOrders) =>
         prevOrders.filter((order) => order.id !== updatedOrder.id)
       );
       return;
     }
 
-    // Handle regular status updates
+    // Otherwise, update or add order
     setOrders((prevOrders) => {
       const orderIndex = prevOrders.findIndex(
         (order) => order.id === updatedOrder.id
@@ -62,30 +58,9 @@ export default function KitchenClientPage() {
         const newOrders = [...prevOrders];
         newOrders[orderIndex] = updatedOrder;
         return newOrders;
-      } else {
-        // Only add new order if it's not cancelled
-        if (updatedOrder.status !== "cancelled") {
-          return [...prevOrders, updatedOrder];
-        }
-        return prevOrders;
       }
+      return [...prevOrders, updatedOrder];
     });
-  }, []);
-
-  // Remove order when served or cancelled
-  const handleOrderRemoval = useCallback((payload) => {
-    const removedOrderId = payload.order.id;
-    setOrders((prevOrders) =>
-      prevOrders.filter((order) => order.id !== removedOrderId)
-    );
-  }, []);
-
-  // Handle cancelled orders specifically
-  const handleOrderCancelled = useCallback((payload) => {
-    const cancelledOrder = payload.order;
-    setOrders((prevOrders) =>
-      prevOrders.filter((order) => order.id !== cancelledOrder.id)
-    );
   }, []);
 
   // Initial fetch
@@ -95,30 +70,28 @@ export default function KitchenClientPage() {
     }
   }, [status, restaurantId, fetchOrders]);
 
-  // Socket listeners - UPDATED
+  // Socket listeners
   useEffect(() => {
     if (!socket || !isConnected) return;
 
     socket.on("order-status-update", handleOrderUpdate);
     socket.on("order-placed", handleOrderUpdate);
-    socket.on("order-served", handleOrderRemoval);
-    socket.on("order-cancelled", handleOrderCancelled); // Use specific handler
+    socket.on("order-served", handleOrderUpdate);
+    socket.on("order-cancelled", handleOrderUpdate);
 
     return () => {
       socket.off("order-status-update", handleOrderUpdate);
       socket.off("order-placed", handleOrderUpdate);
-      socket.off("order-served", handleOrderRemoval);
-      socket.off("order-cancelled", handleOrderCancelled);
+      socket.off("order-served", handleOrderUpdate);
+      socket.off("order-cancelled", handleOrderUpdate);
     };
-  }, [socket, isConnected, handleOrderUpdate, handleOrderRemoval, handleOrderCancelled]);
+  }, [socket, isConnected, handleOrderUpdate]);
 
-  // Group orders - automatically excludes cancelled orders
+  // Group orders (exclude cancelled automatically)
   const grouped = { ordered: [], preparing: [], ready: [] };
-  if (orders) {
-    for (const order of orders) {
-      if (grouped[order.status] && order.status !== "cancelled") {
-        grouped[order.status].push(order);
-      }
+  for (const order of orders) {
+    if (grouped[order.status]) {
+      grouped[order.status].push(order);
     }
   }
 

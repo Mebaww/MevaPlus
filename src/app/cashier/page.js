@@ -211,12 +211,20 @@ const onMarkAsPaid = async (visit, paymentType) => {
         )
       );
 
-      // Emit socket event
+      // Emit socket events
       if (socket && restaurantId) {
         socket.emit("visit-paid", { 
           visit: data.visit,
           room: restaurantId 
         });
+
+        // 🔑 Emit visit-closed if backend said so
+        if (data.visitClosed) {
+          socket.emit("visit-closed", {
+            visit: data.visit,
+            room: restaurantId
+          });
+        }
       }
     } else {
       toast.error("Failed to mark visit as paid");
@@ -226,6 +234,7 @@ const onMarkAsPaid = async (visit, paymentType) => {
     toast.error(err?.response?.data?.error || "Failed to mark visit as paid");
   }
 };
+
   
   // --- Release table after payment ---
   const handleReleaseTable = async (visit) => {

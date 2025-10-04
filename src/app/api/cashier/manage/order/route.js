@@ -64,7 +64,7 @@ export async function PATCH(req) {
       });
 
       const hasActiveOrders = remainingOrders.some(
-        (o) => o.status !== "cancelled" && o.status !== "completed"
+        (o) => o.status !== "cancelled" && o.status !== "completed" 
       );
 
       // If no active orders remain → close visit + free table

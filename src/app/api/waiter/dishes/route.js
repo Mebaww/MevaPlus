@@ -20,7 +20,7 @@ export async function GET(req) {
   }
 
   try {
-    const [dishes, categories, orders, globalAddOns] = await Promise.all([
+    const [dishes, categories, orders] = await Promise.all([
      
       prisma.dish.findMany({
         where: {
@@ -88,6 +88,7 @@ export async function GET(req) {
       prisma.order.findMany({
         where: {
           restaurantId,
+          type: "dine_in" ,
           status: { notIn: ["completed", "cancelled", "served"] },
           items: {
             some: {
