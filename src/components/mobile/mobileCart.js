@@ -305,10 +305,10 @@ export default function MobileCart() {
                         {item.name}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {item.quantity} × {item.price.toFixed(2)} Br
+                        {item.quantity} × {item.price.toFixed(2)} ETB
                       </p>
                       <p className="font-semibold text-popover-foreground">
-                        {totalPrice.toFixed(2)} Br
+                        {totalPrice.toFixed(2)} ETB
                       </p>
                       {item.note && (
                         <p className="text-[11px] text-muted-foreground italic mt-1">

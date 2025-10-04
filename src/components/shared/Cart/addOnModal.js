@@ -23,7 +23,7 @@ function AddOnSection({ title, addons, currentAddOns, updateQty, loading }) {
   return (
     <Card className="rounded-2xl p-4 shadow-sm">
       <h3 className="text-base font-semibold mb-3">{title}</h3>
-      <ScrollArea className="h-40 pr-2">
+      <ScrollArea className="pr-2">
         <div className="space-y-3">
           {addons.map((addon) => (
             <div
@@ -135,7 +135,7 @@ export default function AddOnModal({ visitId, placeholderDishId, allAvailableAdd
         toast.success("Add-ons updated for visit");
 
         if (socket && isConnected) {
-          socket.emit("order-status-change", { order: res.data.order, room: restaurantId });
+          socket.emit("order-status-update", { order: res.data.order, room: restaurantId });
           console.log("Socket emitted",res.data.order)
         }
         onClose();
@@ -161,13 +161,9 @@ export default function AddOnModal({ visitId, placeholderDishId, allAvailableAdd
           </DialogTitle>
         </DialogHeader>
 
-        {/* Beta banner - kept as-is, which is relevant for visit-wide add-ons */}
-        <div className="mb-3 rounded-lg bg-amber-100 text-amber-800 text-sm px-3 py-2">
-          ⚠️ Note: Add-ons selected here will be consolidated into a **new separate order** for the visit.
-        </div>
 
         {/* Add-on lists */}
-        <div className="space-y-4 max-h-96 overflow-y-auto pr-1">
+        <div className="space-y-4   pr-1">
           {allAddOns.length > 0 ? (
             <AddOnSection
               title="Available Add-ons"

@@ -257,10 +257,10 @@ const CartDrawer = () => {
                     )}
                   </div>
                   <div className="text-right text-sm font-semibold text-popover-foreground whitespace-nowrap">
-                    <p>{totalPrice.toLocaleString("en-US")} Br</p>
+                    <p>{totalPrice.toLocaleString("en-US")} ETB</p>
                     {(addOnsTotal > 0 || modifiersTotal > 0) && (
                       <p className="text-xs text-secondary font-medium">
-                        + {(addOnsTotal + modifiersTotal).toFixed(2)} Br
+                        + {(addOnsTotal + modifiersTotal).toFixed(2)} ETB
                       </p>
                     )}
                   </div>
