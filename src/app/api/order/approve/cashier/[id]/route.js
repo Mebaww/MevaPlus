@@ -76,60 +76,68 @@ export async function PATCH(req, { params }) {
     let visitClosed = false;
 
     // Delivery orders → mark as paid + close immediately
-    if (visit.type === "delivery") {
-      const updatedVisit = await prisma.visit.update({
-        where: { id: visitId },
-        data: {
-          status: "closed",
-          paidAt: new Date(),
-          endedAt: new Date(),
-          transactions: {
-            create: {
-              restaurantId: visit.restaurantId,
-              amount: totalAmount,
-              paymentType,
-            },
-          },
+ if (visit.type === "delivery") {
+  // Mark visit as closed
+  const updatedVisit = await prisma.visit.update({
+    where: { id: visitId },
+    data: {
+      status: "closed",
+      paidAt: new Date(),
+      endedAt: new Date(),
+      transactions: {
+        create: {
+          restaurantId: visit.restaurantId,
+          amount: totalAmount,
+          paymentType,
         },
+      },
+    },
+    include: {
+      table: { select: { id: true, name: true, status: true } },
+      orders: {
+        where: { status: { not: "cancelled" } },
         include: {
-          table: { select: { id: true, name: true, status: true } },
-          orders: {
-            where: { status: { not: "cancelled" } },
+          user: { select: { id: true, name: true, role: true } },
+          items: {
+            where: { isVoided: false },
             include: {
-              user: { select: { id: true, name: true, role: true } },
-              items: {
-                where: { isVoided: false },
+              dish: {
                 include: {
-                  dish: {
-                    include: {
-                      addOns: { include: { addOn: true } },
-                    },
-                  },
-                  addOns: true,
-                  modifierSelections: { include: { modifierOption: true } },
+                  addOns: { include: { addOn: true } },
                 },
               },
+              addOns: true,
+              modifierSelections: { include: { modifierOption: true } },
             },
           },
-          transactions: true,
         },
-      });
+      },
+      transactions: true,
+    },
+  });
 
-      // Free the table if exists
-      if (updatedVisit.table) {
-        await prisma.table.update({
-          where: { id: updatedVisit.table.id },
-          data: { status: "available" },
-        });
-      }
+  // Update all related orders → completed
+  await prisma.order.updateMany({
+    where: { visitId },
+    data: { status: "completed" },
+  });
 
-      visitClosed = true;
+  // Free the table if exists
+  if (updatedVisit.table) {
+    await prisma.table.update({
+      where: { id: updatedVisit.table.id },
+      data: { status: "available" },
+    });
+  }
 
-      return NextResponse.json(
-        { success: true, visit: updatedVisit, visitClosed },
-        { status: 200 }
-      );
-    }
+  visitClosed = true;
+
+  return NextResponse.json(
+    { success: true, visit: updatedVisit, visitClosed },
+    { status: 200 }
+  );
+}
+
 
     // Dine-in → mark as paid only (billing continues until closed)
     const updatedVisit = await prisma.visit.update({

@@ -186,7 +186,6 @@ export default function CashierClient() {
     [socket, isConnected, restaurantId, fetchAllOrders, removeCancelledOrder, mergeOrderIntoVisits]
   );
 
-  // --- Approve a billing visit (mark as paid) ---
 // --- Approve a billing visit (mark as paid) ---
 const onMarkAsPaid = async (visit, paymentType) => {
   if (!visit?.id) return;
