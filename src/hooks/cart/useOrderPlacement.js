@@ -92,7 +92,7 @@ const useOrderPlacement = (restaurantId, user, selectedTable, isDelivery, socket
           toast.success("Order placed successfully!", { duration: 2000 });
           if (isConnected) {
             socket.emit("order-placed", { order: data.order, room: restaurantId });
-            console.log("Socket emitted order-placed", data.order);
+         
           }
           clearCart();
           router.push("/waiter");

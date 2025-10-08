@@ -133,7 +133,7 @@ export default function TableActionDialog({
         orderId,
       });
 
-      // ALIGNED: Emit as order-status-update with cancelled status (what TableGridClient listens for)
+      //  Emit as order-status-update with cancelled status (what TableGridClient listens for)
       if (socket && isConnected) {
         socket.emit("order-status-update", {
           order: { ...updatedOrder, status: "cancelled" },
@@ -173,12 +173,13 @@ export default function TableActionDialog({
         visitId: selectedVisit.id,
       });
 
-      // ALIGNED: Emit visit-closed with visitId (what TableGridClient listens for)
+      // Emit visit-closed with visitId (what TableGridClient listens for)
       if (socket && isConnected) {
         socket.emit("visit-closed", {
-          visitId: selectedVisit.id, // TableGridClient expects visitId
+          visit: selectedVisit, // TableGridClient expects visitId
           room: restaurantId,
         });
+        
       }
       
       toast.success("Table released successfully!");

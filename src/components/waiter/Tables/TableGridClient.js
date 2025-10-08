@@ -122,7 +122,9 @@ export default function TableGridClient({ tables, visits }) {
     };
 
     const onVisitClosed = (data) => {
-      const visitId = data?.visitId || data?.visit?.id;
+     
+      const visitId = data?.visit.id 
+     
       if (!visitId) return;
 
       // Update the visit to mark it as ended
