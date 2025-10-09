@@ -3,50 +3,61 @@ import prisma from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 
-export async function GET(request) {
+export async function GET() {
   const session = await getServerSession(authOptions);
-  const tenantId = session?.user?.tenantId;
- const allowedRoles = ["cashier", "owner", "manager", "waiter"];
- 
-  if (!session) {
-  return new Response("Unauthorized", { status: 403 });
-}
-if (!allowedRoles.includes(session?.user?.role)) {
-  return new Response("Unauthorized", { status: 403 });
-}
+  const allowedRoles = ["cashier", "owner", "manager", "waiter"];
+
+  if (!session || !allowedRoles.includes(session.user.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+
+  const restaurantId = session.user.restaurantId;
 
   try {
-    const pendingOrders = await prisma.order.findMany({
-      where: { tenantId, status: "pending" },
+    // Ongoing visits: active or paid
+    const ongoingVisits = await prisma.visit.findMany({
+      where: { restaurantId, status: { in: ["active", "paid"] } },
       include: {
-        items: {
+        orders: {
+         where: {status: { in: ["ordered", "preparing", "served", "ready"] } },
           include: {
-            dish: true,
-            addOns: true,
-            modifierSelections: {
-              include: {
-                modifierOption: true,
-                modifierGroup: true,
-              },
+            items: {
+              where: {isVoided: false}
             },
+            user: { select: { name: true } },
           },
+          orderBy: { id: "desc" },
         },
         table: true,
-        user : {
-          select: {
-           id: true,
-           name: true,
-           phone: true,
-           role: true
-          }
-        }
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: { id: "desc" },
     });
 
-    return NextResponse.json(pendingOrders);
+    // Billing visits: billing
+    const billingVisits = await prisma.visit.findMany({
+      where: { restaurantId, status: "billing" },
+      include: {
+        orders: {
+          where: {status: { in: ["ordered", "preparing", "served", "ready"] } },
+          include: {
+            items: {
+              where: {isVoided: false, }
+            },
+            user: { select: { name: true } },
+          },
+          orderBy: { id: "desc" },
+        },
+        table: true,
+      },
+      orderBy: { id: "desc" },
+    });
+
+    return NextResponse.json({ ongoingVisits, billingVisits });
   } catch (err) {
     console.error(err);
-    return NextResponse.json({ error: "Failed to fetch pending orders" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to fetch visits" },
+      { status: 500 }
+    );
   }
 }

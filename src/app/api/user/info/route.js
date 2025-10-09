@@ -17,7 +17,7 @@ export async function GET(req) {
             id: true,
             name: true,
             email: true,
-            phone: true,
+            personalPhone: true,
             role: true,
           },
         },

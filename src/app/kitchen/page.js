@@ -8,26 +8,26 @@ import { useSocket } from "@/hooks/use-socket";
 import axios from "axios";
 import KitchenSkeleton from "@/components/kitchen/kitchenSkeleton";
 import { Button } from "@/components/ui/button";
-import { Settings, Monitor, Wifi } from "lucide-react";
+import { Settings, Monitor } from "lucide-react";
 import { ModeToggle } from "@/components/mode-toggle";
 import Link from "next/link";
 
 export default function KitchenClientPage() {
   const { data: session, status } = useSession();
-  const tenantId = session?.user.tenantId;
+  const restaurantId = session?.user.restaurantId;
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const { socket, isConnected } = useSocket(tenantId);
+  const { socket, isConnected } = useSocket(restaurantId);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  // Fetch orders
+  // Fetch orders (API should already exclude cancelled/served)
   const fetchOrders = useCallback(async () => {
-    if (status !== "authenticated" || !tenantId) return;
+    if (status !== "authenticated" || !restaurantId) return;
 
     setLoading(true);
     try {
-      const response = await axios.get("/api/kitchen/[id]");
+      const response = await axios.get(`/api/kitchen/${restaurantId}`);
       setOrders(response.data || []);
     } catch (err) {
       console.error("Failed to fetch kitchen orders", err);
@@ -35,11 +35,21 @@ export default function KitchenClientPage() {
     } finally {
       setLoading(false);
     }
-  }, [status, tenantId]);
+  }, [status, restaurantId]);
 
   // Update order state
   const handleOrderUpdate = useCallback((payload) => {
     const updatedOrder = payload.order;
+
+    // Remove if order is cancelled or served
+    if (["cancelled", "served"].includes(updatedOrder.status)) {
+      setOrders((prevOrders) =>
+        prevOrders.filter((order) => order.id !== updatedOrder.id)
+      );
+      return;
+    }
+
+    // Otherwise, update or add order
     setOrders((prevOrders) => {
       const orderIndex = prevOrders.findIndex(
         (order) => order.id === updatedOrder.id
@@ -48,50 +58,40 @@ export default function KitchenClientPage() {
         const newOrders = [...prevOrders];
         newOrders[orderIndex] = updatedOrder;
         return newOrders;
-      } else {
-        return [...prevOrders, updatedOrder];
       }
+      return [...prevOrders, updatedOrder];
     });
-  }, []);
-
-  // Remove order when status changes
-  const handleOrderRemoval = useCallback((payload) => {
-    const removedOrderId = payload.order.id;
-    setOrders((prevOrders) =>
-      prevOrders.filter((order) => order.id !== removedOrderId)
-    );
   }, []);
 
   // Initial fetch
   useEffect(() => {
-    if (status === "authenticated" && tenantId) {
+    if (status === "authenticated" && restaurantId) {
       fetchOrders();
     }
-  }, [status, tenantId, fetchOrders]);
+  }, [status, restaurantId, fetchOrders]);
 
   // Socket listeners
   useEffect(() => {
     if (!socket || !isConnected) return;
 
     socket.on("order-status-update", handleOrderUpdate);
-    socket.on("order-approved", handleOrderUpdate);
     socket.on("order-placed", handleOrderUpdate);
-    socket.on("order-served", handleOrderRemoval);
-    socket.on("order-cancelled", handleOrderRemoval);
+    socket.on("order-served", handleOrderUpdate);
+    socket.on("order-cancelled", handleOrderUpdate);
+
     return () => {
       socket.off("order-status-update", handleOrderUpdate);
-      socket.off("order-approved", handleOrderUpdate);
       socket.off("order-placed", handleOrderUpdate);
-      socket.off("order-served", handleOrderRemoval);
-      socket.off("order-cancelled", handleOrderRemoval);
+      socket.off("order-served", handleOrderUpdate);
+      socket.off("order-cancelled", handleOrderUpdate);
     };
-  }, [socket, isConnected, handleOrderUpdate, handleOrderRemoval]);
+  }, [socket, isConnected, handleOrderUpdate]);
 
-  // Group orders
-  const grouped = { confirmed: [], preparing: [], ready: [] };
-  if (orders) {
-    for (const order of orders) {
-      if (grouped[order.status]) grouped[order.status].push(order);
+  // Group orders (exclude cancelled automatically)
+  const grouped = { ordered: [], preparing: [], ready: [] };
+  for (const order of orders) {
+    if (grouped[order.status]) {
+      grouped[order.status].push(order);
     }
   }
 
@@ -131,7 +131,7 @@ export default function KitchenClientPage() {
               <Settings className="h-5 w-5" />
             </Button>
           </Link>
-          
+
           <Button variant="ghost" size="icon" onClick={toggleFullscreen}>
             <Monitor className="h-5 w-5" />
           </Button>
@@ -140,12 +140,15 @@ export default function KitchenClientPage() {
 
       {/* Orders grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 flex-1">
-        {["confirmed", "preparing", "ready"].map((status) => (
+        {["ordered", "preparing", "ready"].map((status) => (
           <section key={status}>
             <Card>
               <CardHeader>
                 <CardTitle>
                   {status[0].toUpperCase() + status.slice(1)} Orders
+                  <span className="ml-2 text-sm font-normal text-muted-foreground">
+                    ({grouped[status].length})
+                  </span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 max-h-[calc(100vh-180px)] overflow-y-auto">

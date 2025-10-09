@@ -9,7 +9,7 @@ export async function GET(req) {
 
   const { searchParams } = new URL(req.url);
   const timeRange = searchParams.get("timeRange") || "7d";
-  const tenantId = session?.user?.tenantId;
+  const restaurantId = session?.user?.restaurantId;
   const allowedRoles = ["owner", "manager"];
 
   if (!session) {
@@ -23,7 +23,7 @@ export async function GET(req) {
   try {
     const orders = await prisma.order.findMany({
       where: {
-        tenantId,
+        restaurantId,
         status: "completed",
         createdAt: { gte: start, lte: end },
       },

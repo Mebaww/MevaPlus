@@ -8,14 +8,16 @@ import InviteEmployeeEmail from "@/components/email/InviteEmployeeEmail";
 export async function POST(req) {
   const session = await getServerSession(authOptions);
 
-  const allowedRoles = ["owner"];
-
   if (!session) {
     return new Response("Unauthorized", { status: 403 });
   }
+
+  // Roles allowed to invite
+  const allowedRoles = ["owner", "manager"];
   if (!allowedRoles.includes(session?.user?.role)) {
     return new Response("Unauthorized", { status: 403 });
   }
+
   const { email, role } = await req.json();
 
   const validRoles = ["waiter", "kitchen", "manager", "cashier"];
@@ -23,9 +25,17 @@ export async function POST(req) {
     return NextResponse.json({ error: "Invalid role" }, { status: 400 });
   }
 
-  const tenantId = session.user.tenantId;
-  if (!tenantId) {
+  const restaurantId = session.user.restaurantId;
+  if (!restaurantId) {
     return NextResponse.json({ error: "Missing Business ID" }, { status: 400 });
+  }
+
+  // 🔒 Block managers from inviting other managers
+  if (session.user.role === "manager" && role === "manager") {
+    return NextResponse.json(
+      { error: "Managers cannot invite other managers." },
+      { status: 403 }
+    );
   }
 
   try {
@@ -38,7 +48,7 @@ export async function POST(req) {
     }
 
     const latestInvite = await prisma.invite.findFirst({
-      where: { email, tenantId },
+      where: { email, restaurantId },
       orderBy: { createdAt: "desc" },
     });
 
@@ -71,7 +81,7 @@ export async function POST(req) {
       data: {
         email,
         role,
-        tenantId,
+        restaurantId,
         expiresAt,
       },
     });
@@ -81,7 +91,7 @@ export async function POST(req) {
     const emailComponent = InviteEmployeeEmail({
       email,
       role,
-      restaurantName: session.user.tenantName || "Your Restaurant",
+      restaurantName: session.user.restaurantName || "Your Restaurant",
       inviteLink,
       logoUrl:
         session.user.logo ||

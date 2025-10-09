@@ -9,7 +9,7 @@ import {
 } from "date-fns";
 import prisma from "@/lib/prisma";
 
-export async function getOrderTypeAnalytics(tenantId, timeRange) {
+export async function getOrderTypeAnalytics(restaurantId, timeRange) {
   const now = new Date();
 
   let start, end = endOfDay(now);
@@ -37,7 +37,7 @@ export async function getOrderTypeAnalytics(tenantId, timeRange) {
     where: {
       createdAt: { gte: start, lte: end },
       order: {
-        tenantId,
+        restaurantId,
         status: "completed",
         createdAt: { gte: start, lte: end },
       },

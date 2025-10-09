@@ -38,8 +38,8 @@ const getStatusColor = (status) => {
       return "bg-blue-100 text-blue-800 border border-blue-200";
     case "ready":
       return "bg-purple-100 text-purple-800 border border-purple-200";
-    case "on_dine":
-      return "bg-primary/10 text-primary border border-primary/20";
+    case "served":
+      return "bg-primary/10 text-white border border-primary/20";
     default:
       return "bg-card text-card-foreground border border-gray-200";
   }
@@ -79,7 +79,7 @@ export default function OngoingOrders({ orders, onServe }) {
 
   return (
     <>
-      <div className="px-4 py-2">
+      <div className="px-3">
         <h1 className="text-lg font-semibold text-foreground mb-2">
           Ongoing Orders
         </h1>
@@ -165,7 +165,7 @@ export default function OngoingOrders({ orders, onServe }) {
                   <span className="font-semibold text-popover-foreground">
                     Order Total:
                   </span>
-                  <span className="font-bold">ETB {selectedOrder.total}</span>
+                  <span className="font-bold">ETB {selectedOrder.total.toLocaleString("en-US", { minimumFractionDigits: 2 })}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1 text-muted-foreground">
@@ -190,7 +190,7 @@ export default function OngoingOrders({ orders, onServe }) {
                         <span>
                           {item.name} x {item.quantity}
                         </span>
-                        <span>ETB {item.totalPrice}</span>
+                        <span>ETB {item.totalPrice.toLocaleString("en-US", { minimumFractionDigits: 2 })}</span>
                       </div>
                       {item.addOns?.length > 0 && (
                         <div className="text-xs text-muted-foreground mt-1 ml-2">

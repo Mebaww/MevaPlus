@@ -12,7 +12,11 @@ export default function Menu({ categories, allDishes }) {
     let dishes = allDishes;
 
     if (activeCategory !== "All") {
-      dishes = dishes.filter((dish) => dish.category?.name === activeCategory);
+      dishes = dishes.filter((dish) =>
+        activeCategory === "Uncategorized"
+          ? !dish.category
+          : dish.category?.name === activeCategory
+      );
     }
 
     if (search.trim()) {
@@ -26,7 +30,7 @@ export default function Menu({ categories, allDishes }) {
   }, [activeCategory, search, allDishes]);
 
   return (
-    <div className="px-2 pb-[80px]">
+    <div className="px-3 pb-[80px]">
       <CategorySelector
         categories={categories}
         active={activeCategory}
@@ -45,8 +49,8 @@ export default function Menu({ categories, allDishes }) {
               description={item.description}
               image={item.image}
               price={item.price}
-              modifierGroups={item.ModifierGroup}
-              directAddOns={item.directAddOns}
+              modifierGroups={item.modifierGroups}
+              AddOns={item.addOns}
               category={item.category?.name ?? "Uncategorized"}
             />
           ))}

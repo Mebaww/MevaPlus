@@ -13,15 +13,15 @@ export const useOfflineCartStore = create(
       ordersQueue: [],
       socket: null,
       isConnected: false,
-      tenantId: null,
+      restaurantId: null,
       isSyncing: false,
       lastSyncTime: null,
 
       // ========== SOCKET ACTIONS ==========
-      setSocket: (socket, tenantId) => set({
+      setSocket: (socket, restaurantId) => set({
         socket,
         isConnected: !!socket,
-        tenantId
+        restaurantId
       }),
 
       // ========== OFFLINE ORDERS MANAGEMENT ==========
@@ -200,14 +200,14 @@ export const useOfflineCartStore = create(
             if (offlineOrder.actionType === 'create') {
               get().socket.emit('order-placed', {
                 order: realOrder,
-                room: get().tenantId,
+                room: get().restaurantId,
               });
               console.log("✅ Emitted order-placed event for synced order:", realOrder.id);
             } else {
               // For status updates, use the appropriate event type
               get().socket.emit(eventType, {
                 order: realOrder,
-                room: get().tenantId,
+                room: get().restaurantId,
               });
               console.log(`✅ Emitted ${eventType} event for synced order:`, realOrder.id);
             }

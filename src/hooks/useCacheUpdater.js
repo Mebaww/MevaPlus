@@ -12,8 +12,8 @@ import {
 
 export const useCacheUpdater = () => {
   const { data: session } = useSession();
-  const tenantId = session?.user?.tenantId;
-  const { socket, isConnected } = useSocket(tenantId);
+  const restaurantId = session?.user?.restaurantId;
+  const { socket, isConnected } = useSocket(restaurantId);
 
   useEffect(() => {
     if (!socket || !isConnected) return;

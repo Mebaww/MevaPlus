@@ -14,7 +14,7 @@ import {
 import { MailPlus } from "lucide-react";
 import axios from "axios";
 
-export default function InviteMembersForm() {
+export default function InviteMembersForm({ userRole }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("");
   const [loading, setLoading] = useState(false);
@@ -39,11 +39,10 @@ export default function InviteMembersForm() {
       setRole("");
     } catch (err) {
       if (err.response?.data?.error) {
-  toast.error(err.response.data.error);
-} else {
-  toast.error(err.message || "Something went wrong");
-}
-
+        toast.error(err.response.data.error);
+      } else {
+        toast.error(err.message || "Something went wrong");
+      }
     } finally {
       setLoading(false);
     }
@@ -67,7 +66,10 @@ export default function InviteMembersForm() {
             <SelectValue placeholder="Select role" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="manager">Manager</SelectItem>
+            {/* Show "Manager" option only if current user is the owner */}
+            {userRole === "owner" && (
+              <SelectItem value="manager">Manager</SelectItem>
+            )}
             <SelectItem value="cashier">Cashier</SelectItem>
             <SelectItem value="waiter">Waiter</SelectItem>
             <SelectItem value="kitchen">Kitchen</SelectItem>
@@ -80,7 +82,7 @@ export default function InviteMembersForm() {
           className="bg-[#03513e] hover:bg-[#03513ecc] text-white"
         >
           <MailPlus className="w-4 h-4 mr-2" />
-          Invite
+          {loading ? "Sending an Invite..." : "Invite"}
         </Button>
       </div>
     </form>

@@ -20,7 +20,7 @@ const iconMap = {
   "Habesha Dishes": Utensils,
   "Main Dishes": Drumstick,
 };
-
+const EmptyIcon = () => <div />;
 export default function CategorySelector({
   categories = [],
   active,
@@ -48,15 +48,14 @@ export default function CategorySelector({
   };
 
   return (
-    <section className="mt-2">
-      <div className="flex justify-between my-2  items-center">
-        <h1 className="text-xl font-semibold text-foreground mb-3">Menu</h1>
-
-        <div className="flex gap-2  items-center">
+    <section className="">
+      <div className="flex justify-between pt-1 pb-3 items-center">
+        <h1 className="text-xl font-semibold text-foreground">Menu</h1>
+        <div className="flex gap-2   items-center">
           <div
             className={`relative transition-all duration-300 ${searchOpen ? "w-52" : "w-10"} overflow-hidden`}
           >
-            <div className="flex items-center  ">
+            <div className="flex items-center   ">
               {searchOpen && (
                 <div className=" rounded-full bg-card px-2 py-1 overflow-hidden flex items-center">
                   <input
@@ -85,7 +84,7 @@ export default function CategorySelector({
           >
             {searchOpen ? <X size={25} /> : <Search size={25} />}
           </Button>
-          <Button variant={'outline'} size={'icon'} className={'rounded-full shadow-lg cursor-pointer bg-card text-card-foreground  transition'}>
+          <Button variant={'outline'} size={'icon'} className={'rounded-full shadow-lg cursor-pointer bg-card text-card-foreground   transition'}>
             <Settings2
               size={31}
               className="cursor-pointer rounded-full shadow-lg bg-card transition"
@@ -96,7 +95,7 @@ export default function CategorySelector({
 
       <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-1">
         {allCategories.map(({ name }) => {
-          const Icon = iconMap[name] || LayoutGrid;
+          const Icon = iconMap[name] || EmptyIcon;
           const isActive = active === name;
 
           return (
@@ -104,12 +103,12 @@ export default function CategorySelector({
               key={name}
               onClick={() => onChange(name)}
               className={`flex items-center gap-2 px-4 py-2 rounded-full whitespace-nowrap transition text-sm font-medium shadow-sm
-                ${
-                  isActive
-                    ? "bg-primary text-white"
-                    : "bg-card text-card-foreground  hover:bg-primary/25 hover:text-foreground cursor-pointer"
-                }
-              `}
+                  ${
+                    isActive
+                      ? "bg-primary text-white"
+                      : "bg-card text-card-foreground   hover:bg-primary/25 hover:text-foreground cursor-pointer"
+                  }
+                `}
             >
               <Icon
                 className={`w-4 h-4 ${isActive ? "text-white" : "text-primary"}`}

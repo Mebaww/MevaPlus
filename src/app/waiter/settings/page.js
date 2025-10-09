@@ -141,7 +141,7 @@ export default function ProfilePage() {
                 <AvatarInitials name={user?.name} size={70} />
                 <div className="text-center space-y-1">
                   <CardTitle className="text-xl font-semibold text-foreground">
-                    {user?.name || "Guest User"}
+                    {user?.name || "Loading..."}
                   </CardTitle>
                   <CardDescription className="text-sm text-muted-foreground">
                     {user?.email || "No email available"}

@@ -14,13 +14,13 @@ export default function CashierLayout({ children }) {
   const { data: session } = useSession();
 
   useEffect(() => {
-    if (session?.user?.tenantId) {
+    if (session?.user?.restaurantId) {
       // Pre-cache all waiter data when layout loads
-      preCacheWaiterData(session.user.tenantId);
+      preCacheWaiterData(session.user.restaurantId);
     }
   }, [session]);
 
-  const preCacheWaiterData = async (tenantId) => {
+  const preCacheWaiterData = async (restaurantId) => {
     try {
       console.log('🔄 Pre-caching waiter data...');
       

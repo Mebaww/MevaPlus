@@ -14,11 +14,12 @@ import axios from "axios";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 
-export default function CreateTableDialog({ onCreated }) {
+export default function CreateTableDialog() {
   const [name, setName] = useState("");
   const [seats, setSeats] = useState("");
   const [shape, setShape] = useState("square");
   const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false); // Add this state to control the dialog
   const router = useRouter();
 
   const handleSubmit = async (e) => {
@@ -27,14 +28,14 @@ export default function CreateTableDialog({ onCreated }) {
 
     setLoading(true);
     try {
-      const res = await axios.post("/api/admin/menu/tables/[id]", {
+      const res = await axios.post("/api/admin/setup/tables/[id]", {
         name,
         seats: parseInt(seats),
         shape,
       });
       toast.success("Table created");
-      router.refresh()
-      onCreated?.();
+      router.refresh();
+      setOpen(false); 
     } catch (err) {
       toast.error("Failed to create table");
     } finally {
@@ -43,7 +44,7 @@ export default function CreateTableDialog({ onCreated }) {
   };
 
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline">
           Add Table
@@ -78,9 +79,6 @@ export default function CreateTableDialog({ onCreated }) {
             <option value="square">Square</option>
             <option value="round">Round</option>
           </select>
-          <DialogClose asChild>
-            
-          </DialogClose>
           <Button type="submit" disabled={loading} className={'text-white'}>
             {loading ? "Creating..." : "Create"}
           </Button>

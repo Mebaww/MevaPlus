@@ -13,12 +13,13 @@ import {
 } from "@/components/ui/table";
 import { EditDishDialog } from "./crud/EditDishDialog";
 import { DeleteDishDialog } from "./crud/DeleteDishDialog";
+import { useRouter } from "next/navigation";
 
 export default function FoodsTable({ foods, categories }) {
   const [selected, setSelected] = useState([]);
-
+  const router = useRouter()
   const isSelected = (id) => selected.includes(id);
-
+  
   const toggleSelect = (id) => {
     setSelected((prev) =>
       prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
@@ -126,13 +127,13 @@ export default function FoodsTable({ foods, categories }) {
                       dish={food}
                       categories={categories} // ✅ categories must be passed into FoodsTable
                       onUpdate={() => {
-                        // ✅ Optional: re-fetch data or show a toast
+                       router.refresh()
                       }}
                     />
                     <DeleteDishDialog
                       dishId={food.id}
                       onDelete={() => {
-                        // ✅ Optional: re-fetch data or show a toast
+                    router.refresh()
                       }}
                     />
                   </div>

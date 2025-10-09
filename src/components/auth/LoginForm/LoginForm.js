@@ -65,7 +65,7 @@ const LoginForm = () => {
         <p className="text-muted-foreground text-center">
           Login to your account
         </p>
-        <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
+        <form className="space-y-5" onSubmit={handleSubmit(onSubmit)}>
           <div>
             <label
               htmlFor="email"

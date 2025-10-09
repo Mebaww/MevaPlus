@@ -1,72 +1,86 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
+import { NextResponse } from "next/server";
 
 export async function GET(req) {
   const session = await getServerSession(authOptions);
-  const tenantId = session?.user?.tenantId;
- const allowedRoles = ["cashier", "owner", "manager", "waiter"];
- 
+  const restaurantId = session?.user?.restaurantId;
+  const allowedRoles = ["cashier", "owner", "manager", "waiter"];
+
   if (!session) {
-  return new Response("Unauthorized", { status: 403 });
-}
-if (!allowedRoles.includes(session?.user?.role)) {
-  return new Response("Unauthorized", { status: 403 });
-}
-  if (!tenantId) {
-    return Response.json({ tables: [], visits: [] }, { status: 401 });
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!restaurantId) {
+    return NextResponse.json({ tables: [], visits: [] }, { status: 401 });
   }
 
   try {
-    const tables = await prisma.table.findMany({
-      where: { tenantId },
-      orderBy: { id: "asc" },
-      select: {
-        id: true,
-        name: true,
-        seats: true,
-        shape: true,
-        status: true,
-      },
-    });
-
-    const visits = await prisma.visit.findMany({
-      where: {
-        tenantId,
-        endedAt: null,
-      },
-      orderBy: { startedAt: "desc" },
-      include: {
-        table: true,
-        orders: {
-          select: {
-            id: true,
-            user: true,
-            total: true,
-            createdAt: true,
-            status: true,
-            items: {
-              include: {
-                modifierSelections: {
-                  include: {
-                    modifierOption: {
-                      include: {
-                        modifierGroup: true,
+    const [tables, visits] = await Promise.all([
+      prisma.table.findMany({
+        where: { restaurantId, isDeleted: false },
+        orderBy: { id: "asc" },
+        include: {
+          section: {
+            where: { isDeleted: false },
+            select: { id: true, name: true },
+          },
+        },
+      }),
+      // Fetch all active visits
+      prisma.visit.findMany({
+        where: {
+          restaurantId,
+          endedAt: null,
+        },
+        orderBy: { startedAt: "desc" },
+        include: {
+          table: true,
+          orders: {
+            where: {status: { in: ["ordered", "preparing", "served", "ready"] } },
+            select: {
+              id: true,
+              user: {
+                select: {
+                  id: true,
+                  name: true,
+                },
+              },
+              total: true,
+              createdAt: true,
+              status: true,
+              items: {
+                include: {
+                  modifierSelections: {
+                    include: {
+                      modifierOption: {
+                        include: {
+                          modifierGroup: true,
+                        },
                       },
+                      modifierGroup: true,
                     },
-                    modifierGroup: true,
                   },
-                },
-                addOns: {
-                  include: {
-                    addOn: true,
+                  addOns: {
+                    include: {
+                      addOn: true,
+                    },
                   },
-                },
-                dish: {
-                  include: {
-                    directAddOns: true,
-                    ModifierGroup: {
-                      include: { options: true },
+                  dish: {
+                    include: {
+                      addOns: {
+                        where: { addOn: { isDeleted: false } },
+                        include: { addOn: true },
+                      },
+                      modifierGroups: {
+                        where: { modifierGroup: { isDeleted: false } },
+                        include: {
+                          modifierGroup: { include: { options: true } },
+                        },
+                      },
                     },
                   },
                 },
@@ -74,11 +88,12 @@ if (!allowedRoles.includes(session?.user?.role)) {
             },
           },
         },
-      },
-    });
+      }),
+    ]);
 
-    return Response.json({ tables, visits });
+    return NextResponse.json({ tables, visits });
   } catch (error) {
-    return Response.json({ tables: [], visits: [] }, { status: 500 });
+    console.error("Error fetching data:", error);
+    return NextResponse.json({ tables: [], visits: [] }, { status: 500 });
   }
 }

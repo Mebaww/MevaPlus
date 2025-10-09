@@ -10,38 +10,41 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useEffect, useState } from "react";
+import { Label } from "@/components/ui/label";
+import { useEffect, useState, useMemo } from "react";
 import { useSession } from "next-auth/react";
 import toast from "react-hot-toast";
 import axios from "axios";
+import { useRouter } from "next/navigation";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { SearchIcon } from "lucide-react";
 
-export function AddModifierGroupDialog({ children, dishes = [], existingGroup = null }) {
+export function AddModifierGroupDialog({
+  children,
+  dishes = [],
+  existingGroup = null,
+}) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [formData, setFormData] = useState({
     name: "",
-    selectedDishId: "global",
     required: false,
     minSelect: 0,
     maxSelect: 1,
     options: [{ name: "", price: "" }],
   });
-
+  const [selectedDishIds, setSelectedDishIds] = useState([]);
   const { data: session } = useSession();
-  const tenantId = session?.user?.tenantId;
+
+  const restaurantId = session?.user?.restaurantId;
 
   useEffect(() => {
     if (open && existingGroup) {
       setFormData({
         name: existingGroup.name || "",
-        selectedDishId: existingGroup.dishId?.toString() || "global",
         required: existingGroup.required || false,
         minSelect: existingGroup.minSelect || 0,
         maxSelect: existingGroup.maxSelect || 1,
@@ -53,17 +56,34 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
             }))
           : [{ name: "", price: "" }],
       });
+      // Correctly initialize selectedDishIds from the many-to-many relationship
+      if (existingGroup.dishes && Array.isArray(existingGroup.dishes)) {
+        setSelectedDishIds(existingGroup.dishes.map((d) => d.dishId));
+      } else {
+        setSelectedDishIds([]);
+      }
     } else if (!open && !existingGroup) {
       setFormData({
         name: "",
-        selectedDishId: "global",
         required: false,
         minSelect: 0,
         maxSelect: 1,
         options: [{ name: "", price: "" }],
       });
+      setSelectedDishIds([]);
     }
   }, [open, existingGroup]);
+
+  // Memoize filtered dishes for search functionality
+  const filteredDishes = useMemo(() => {
+    if (!searchQuery.trim()) {
+      return dishes;
+    }
+    const lowercasedQuery = searchQuery.toLowerCase();
+    return dishes.filter((dish) =>
+      dish.name.toLowerCase().includes(lowercasedQuery)
+    );
+  }, [dishes, searchQuery]);
 
   const updateOption = (index, field, value) => {
     const newOptions = [...formData.options];
@@ -72,21 +92,54 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
   };
 
   const addOption = () => {
-    setFormData({ ...formData, options: [...formData.options, { name: "", price: "" }] });
+    setFormData({
+      ...formData,
+      options: [...formData.options, { name: "", price: "" }],
+    });
+  };
+
+  const handleDishChange = (dishId, isChecked) => {
+    setSelectedDishIds((prevIds) => {
+      if (isChecked) {
+        return [...prevIds, dishId];
+      } else {
+        return prevIds.filter((id) => id !== dishId);
+      }
+    });
   };
 
   const handleSubmit = async () => {
-    const url = existingGroup ? `/api/admin/menu/modifiers/${existingGroup.id}` : `/api/admin/menu/modifiers/[id]`;
+    if (!formData.name.trim()) {
+      toast.error("Group name is required.");
+      return;
+    }
+
+    const hasValidOptions = formData.options.some((opt) => opt.name.trim());
+    if (!hasValidOptions) {
+      toast.error("Please add at least one option with a name.");
+      return;
+    }
+
+    const min = Number(formData.minSelect);
+    const max = Number(formData.maxSelect);
+    if (min > max) {
+      toast.error("Min select cannot be greater than max select.");
+      return;
+    }
+
+    const url = existingGroup
+      ? `/api/admin/setup/modifiers/${existingGroup.id}`
+      : `/api/admin/setup/modifiers/[id]`; 
     const method = existingGroup ? axios.patch : axios.post;
 
     try {
+      setIsLoading(true);
       const payload = {
-        id: existingGroup?.id,
         name: formData.name.trim(),
-        dishId: formData.selectedDishId === "global" ? null : parseInt(formData.selectedDishId),
         required: formData.required,
         minSelect: Number(formData.minSelect),
         maxSelect: Number(formData.maxSelect),
+        dishIds: selectedDishIds, // Pass the array of selected dish IDs
         options: formData.options
           .filter((o) => o.name.trim())
           .map((o) => ({
@@ -94,27 +147,33 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
             price: parseFloat(o.price || "0"),
             ...(o.id && { id: o.id }),
           })),
+        restaurantId, // Added restaurantId for the POST request
       };
 
       await method(url, payload);
-      toast.success(existingGroup ? "Modifier group updated" : "Modifier group created");
+      toast.success(
+        existingGroup ? "Modifier group updated" : "Modifier group created"
+      );
       setOpen(false);
+      router.refresh();
     } catch (err) {
       console.error(err);
       toast.error("Failed to save modifier group");
+    } finally {
+      setIsLoading(false);
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="bg-card">
+      <DialogContent className="sm:max-w-[600px] bg-card">
         <DialogHeader>
-          <DialogTitle className="text-primary">
+          <DialogTitle className="text-popover-foreground">
             {existingGroup ? "Edit Modifier Group" : "Add Modifier Group"}
           </DialogTitle>
         </DialogHeader>
-        <div className="space-y-3">
+        <div className="space-y-5">
           <Input
             className="bg-card"
             placeholder="Group Name"
@@ -122,28 +181,47 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
           />
 
-          <Select
-            value={formData.selectedDishId}
-            onValueChange={(value) => setFormData({ ...formData, selectedDishId: value })}
-          >
-            <SelectTrigger className="bg-card">
-              <SelectValue placeholder="Attach to dish (optional)" />
-            </SelectTrigger>
-            <SelectContent className="bg-card">
-              <SelectItem value="global">Global (All Dishes)</SelectItem>
-              {dishes.map((dish) => (
-                <SelectItem key={dish.id} value={dish.id.toString()}>
-                  {dish.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {/* Dish Selection Section with Search and Checkboxes */}
+          <div className="space-y-2">
+            <h3 className="font-medium text-sm text-popover-foreground">
+              Attach to Dishes 
+            </h3>
+            <div className="relative">
+              <SearchIcon className="absolute left-2.5 top-3 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search dishes..."
+                className="pl-8"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+            <ScrollArea className="h-40 border rounded-md p-4">
+              <div className="grid grid-cols-2 gap-4">
+                {filteredDishes.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center col-span-2 mt-4">No dishes found.</p>
+                ) : (
+                  filteredDishes.map((dish) => (
+                    <div key={dish.id} className="flex items-center space-x-2">
+                      <Checkbox
+                        id={`dish-${dish.id}`}
+                        checked={selectedDishIds.includes(dish.id)}
+                        onCheckedChange={(checked) => handleDishChange(dish.id, checked)}
+                      />
+                      <Label htmlFor={`dish-${dish.id}`}>{dish.name}</Label>
+                    </div>
+                  ))
+                )}
+              </div>
+            </ScrollArea>
+          </div>
 
           <div className="flex items-center space-x-2">
             <Checkbox
               className="bg-card"
               checked={formData.required}
-              onCheckedChange={(checked) => setFormData({ ...formData, required: checked })}
+              onCheckedChange={(checked) =>
+                setFormData({ ...formData, required: checked })
+              }
             />
             <span className="text-sm">Required</span>
           </div>
@@ -155,7 +233,9 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
               placeholder="Min Select"
               min={0}
               value={formData.minSelect}
-              onChange={(e) => setFormData({ ...formData, minSelect: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, minSelect: e.target.value })
+              }
             />
             <Input
               type="number"
@@ -163,7 +243,9 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
               placeholder="Max Select"
               min={1}
               value={formData.maxSelect}
-              onChange={(e) => setFormData({ ...formData, maxSelect: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, maxSelect: e.target.value })
+              }
             />
           </div>
 
@@ -187,22 +269,22 @@ export function AddModifierGroupDialog({ children, dishes = [], existingGroup = 
             ))}
             <Button
               variant="outline"
-              className="w-full  hover:bg-primary/10"
+              className="w-full hover:bg-primary/10"
               onClick={addOption}
             >
               Add Option
             </Button>
           </div>
-
-          <DialogFooter>
-            <Button
-              className="bg-primary text-white w-full hover:bg-primary/90"
-              onClick={handleSubmit}
-            >
-              {existingGroup ? "Update" : "Create"} Modifier Group
-            </Button>
-          </DialogFooter>
         </div>
+        <DialogFooter>
+          <Button
+            className="bg-primary text-white w-full hover:bg-primary/90"
+            onClick={handleSubmit}
+            disabled={isLoading}
+          >
+            {existingGroup ? "Update" : "Create"} Modifier Group
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

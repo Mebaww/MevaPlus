@@ -7,9 +7,9 @@ import { NextResponse } from "next/server";
 
 export async function GET(req) {
   const session = await getServerSession(authOptions);
-  const tenantId = session?.user?.tenantId;
+  const restaurantId = session?.user?.restaurantId;
 
- const allowedRoles = ["cashier", "owner", "manager", "waiter"];
+ const allowedRoles = ["cashier", "owner", "manager", "waiter", "kitchen"];
  
   if (!session) {
   return new Response("Unauthorized", { status: 403 });
@@ -21,8 +21,8 @@ if (!allowedRoles.includes(session?.user?.role)) {
   try{
       const kitchenOrders = await prisma.order.findMany({
     where: {
-      tenantId,
-      status: { in: ["confirmed", "preparing", "ready"] },
+      restaurantId,
+      status: { in: ["ordered", "preparing", "ready"] },
     },
     include: {
       items: {
@@ -46,11 +46,10 @@ if (!allowedRoles.includes(session?.user?.role)) {
 } catch (error) {
   return NextResponse.json({ error: "Failed to fetch order" }, { status: 500 });
 }
-
 }
 export async function PATCH(request, { params }) {
   const session = await getServerSession(authOptions);
-  const tenantId = session?.user?.tenantId;
+  const restaurantId = session?.user?.restaurantId;
   const { status } = await request.json();
   const orderId = parseInt(params.id);
 
@@ -88,7 +87,7 @@ if (!allowedRoles.includes(session?.user?.role)) {
         user: {
             select: {
                 name: true,
-                phone: true,
+                personalPhone: true,
                 role: true
             }
         },

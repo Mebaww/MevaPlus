@@ -12,11 +12,11 @@ export const useCartStore = create(
       // Socket for real-time updates (online only)
       socket: null,
       isConnected: false,
-      tenantId: null,
+      restaurantId: null,
 
       // ========== SOCKET ACTIONS ==========
-      setSocket: (socket, tenantId) =>
-        set({ socket, isConnected: !!socket, tenantId }),
+      setSocket: (socket, restaurantId) =>
+        set({ socket, isConnected: !!socket, restaurantId }),
 
       // ========== CART ACTIONS ==========
       addToCart: (item) =>
@@ -45,7 +45,7 @@ export const useCartStore = create(
             };
           }
 
-          const initializedDirectAddOns = (item.directAddOns || []).map((a) => ({
+          const initializedAddons = (item.AddOns || []).map((a) => ({
             ...a,
             quantity: 0,
           }));
@@ -71,7 +71,7 @@ export const useCartStore = create(
               [item.name]: {
                 ...item,
                 quantity: 1,
-                directAddOns: initializedDirectAddOns,
+                AddOns: initializedAddons,
                 modifierGroups: initializedModifierGroups,
               },
             },
@@ -153,14 +153,14 @@ export const useCartStore = create(
           const cartEntry = state.cart[itemName];
           if (!cartEntry) return state;
 
-          const updatedDirectAddOns = (cartEntry.directAddOns || []).map((addon) =>
+          const updatedAddOns = (cartEntry.AddOns || []).map((addon) =>
             addon.id === addonId ? { ...addon, quantity } : addon
           );
 
           return {
             cart: {
               ...state.cart,
-              [itemName]: { ...cartEntry, directAddOns: updatedDirectAddOns },
+              [itemName]: { ...cartEntry, AddOns: updatedAddOns },
             },
           };
         }),

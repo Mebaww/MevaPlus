@@ -4,7 +4,7 @@ const useCartCalculations = (items) => {
   const total = useMemo(() => {
     return items.reduce((sum, item) => {
       const basePrice = item.price * item.quantity;
-      const addOnsTotal = (item.directAddOns || []).reduce(
+      const addOnsTotal = (item.AddOns || []).reduce(
         (acc, addon) => acc + addon.price * (addon.quantity || 0),
         0
       );

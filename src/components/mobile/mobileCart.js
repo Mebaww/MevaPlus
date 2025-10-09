@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useCartStore } from "@/lib/store/cart";
 import {
   X,
@@ -10,6 +10,7 @@ import {
   Trash,
   StickyNote,
   ChevronDown,
+  AlertCircle,
 } from "lucide-react";
 import Modal from "../shared/Cart/Modal";
 import { useRouter, usePathname } from "next/navigation";
@@ -18,7 +19,7 @@ import AddonControl from "../shared/Cart/addOnControl";
 import ModifierOptionRadio from "../shared/Cart/modifiersRadio";
 import { useSocket } from "@/hooks/use-socket";
 import { Button } from "../ui/button";
-
+import toast from "react-hot-toast";
 
 import useCartCalculations from "@/hooks/cart/useCartCalculation";
 import useOrderPlacement from "@/hooks/cart/useOrderPlacement";
@@ -27,6 +28,11 @@ export default function MobileCart() {
   const [isExpanded, setIsExpanded] = useState(false);
   const [noteTargetItem, setNoteTargetItem] = useState(null);
   const [expandedItems, setExpandedItems] = useState({});
+  const [showWarning, setShowWarning] = useState(false);
+  const prevCartItemsCount = useRef(0);
+  const hasAutoExpanded = useRef({});
+  const isOnTablesPage = useRef(false);
+
   const {
     cart,
     addToCart,
@@ -37,21 +43,20 @@ export default function MobileCart() {
     updateAddOnQuantity,
     selectedTable,
   } = useCartStore();
-  
+
   const router = useRouter();
   const pathname = usePathname();
   const isDelivery = pathname === "/waiter/delivery";
 
   const { data: session } = useSession();
   const user = session?.user;
-  const tenantId = session?.user.tenantId;
-  const { socket, isConnected } = useSocket(tenantId);
+  const restaurantId = session?.user.restaurantId;
+  const { socket, isConnected } = useSocket(restaurantId);
   const cartItems = Object.values(cart);
-
 
   const { total } = useCartCalculations(cartItems);
   const { placeOrder, loading } = useOrderPlacement(
-    tenantId,
+    restaurantId,
     user,
     selectedTable,
     isDelivery,
@@ -59,11 +64,81 @@ export default function MobileCart() {
     isConnected
   );
 
+  // Calculate total item count (sum of all quantities)
+  const totalItemCount = cartItems.reduce((total, item) => total + item.quantity, 0);
+
+  // Track if we're on the tables page
+  useEffect(() => {
+    isOnTablesPage.current = pathname === "/waiter/tables";
+  }, [pathname]);
+
   useEffect(() => {
     if (socket) {
-      useCartStore.getState().setSocket(socket, tenantId);
+      useCartStore.getState().setSocket(socket, restaurantId);
     }
-  }, [socket, tenantId]);
+  }, [socket, restaurantId]);
+
+  useEffect(() => {
+    const currentCartItemsCount = cartItems.length;
+    
+    // Don't auto-expand when on tables page
+    if (isOnTablesPage.current) {
+      prevCartItemsCount.current = currentCartItemsCount;
+      return;
+    }
+    
+    if (currentCartItemsCount > prevCartItemsCount.current) {
+      const newExpandedItems = { ...expandedItems };
+      let shouldExpandCart = false;
+
+      // Find the newly added item(s)
+      const currentCart = useCartStore.getState().cart;
+      const previousItemCount = prevCartItemsCount.current;
+      
+      // Simple approach: if we have more items now, we added something
+      if (currentCartItemsCount > previousItemCount) {
+        const newItemNames = Object.keys(currentCart).filter(itemName => 
+          !hasAutoExpanded.current[itemName]
+        );
+
+        for (const itemName of newItemNames) {
+          const item = currentCart[itemName];
+          const hasModifierGroups = item.modifierGroups && item.modifierGroups.length > 0;
+          
+          if (hasModifierGroups) {
+            // Mark this item for auto-expansion
+            newExpandedItems[itemName] = true;
+            hasAutoExpanded.current[itemName] = true;
+            shouldExpandCart = true;
+
+            // Auto-select first option for required radio button groups
+            item.modifierGroups.forEach((group) => {
+              if (group.required && group.options && group.options.length > 0) {
+                if (!group.selectedOptions || group.selectedOptions.length === 0) {
+                  const firstOption = group.options[0];
+                  selectModifierOption(itemName, group.name, firstOption.id);
+                }
+              }
+            });
+          }
+        }
+
+        if (shouldExpandCart && !isExpanded) {
+          setIsExpanded(true);
+        }
+
+        if (shouldExpandCart) {
+          setExpandedItems(newExpandedItems);
+          setShowWarning(true);
+
+          const timer = setTimeout(() => setShowWarning(false), 5000);
+          return () => clearTimeout(timer);
+        }
+      }
+    }
+
+    prevCartItemsCount.current = currentCartItemsCount;
+  }, [cartItems, isExpanded, selectModifierOption, pathname]);
 
   const toggleExpand = (itemName) => {
     setExpandedItems((prev) => ({
@@ -73,15 +148,43 @@ export default function MobileCart() {
   };
 
   const validateRequiredModifiers = () => {
+    let isValid = true;
+    const itemsWithMissingModifiers = [];
+
     for (const item of cartItems) {
       for (const group of item.modifierGroups || []) {
-        if (group.required && (!group.selectedOptions || group.selectedOptions.length === 0)) {
-          toast.error(`Please select a required modifier for "${item.name}".`);
-          return false;
+        if (
+          group.required &&
+          (!group.selectedOptions || group.selectedOptions.length === 0)
+        ) {
+          itemsWithMissingModifiers.push({
+            itemName: item.name,
+            groupName: group.name,
+          });
+          isValid = false;
+
+          setExpandedItems((prev) => ({
+            ...prev,
+            [item.name]: true,
+          }));
         }
       }
     }
-    return true;
+
+    if (itemsWithMissingModifiers.length > 0) {
+      if (itemsWithMissingModifiers.length === 1) {
+        toast.error(
+          `Please select a required modifier for "${itemsWithMissingModifiers[0].itemName}" - ${itemsWithMissingModifiers[0].groupName}.`
+        );
+      } else {
+        toast.error(
+          `Please select required modifiers for ${itemsWithMissingModifiers.length} items. Expand each item to see options.`
+        );
+      }
+      setShowWarning(true);
+    }
+
+    return isValid;
   };
 
   const handlePlaceOrder = () => {
@@ -106,9 +209,7 @@ export default function MobileCart() {
           aria-label="Open cart"
         >
           <ShoppingCart className="w-5 h-5" />
-          <span className="text-sm font-semibold">
-            {total.toFixed(2)} Br
-          </span>
+          <span className="text-sm font-semibold">{totalItemCount} items</span>
         </Button>
       )}
 
@@ -124,6 +225,26 @@ export default function MobileCart() {
               <X className="w-6 h-6 text-popover-foreground" />
             </Button>
           </div>
+
+          {showWarning && (
+            <div className="bg-amber-50 border border-amber-200 px-3 py-2 mx-2 my-2 rounded-lg">
+              <div className="flex items-center justify-between text-amber-700">
+                <div className="flex items-center gap-1.5">
+                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                  <p className="text-xs font-medium">
+                    Required options need selection
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowWarning(false)}
+                  className="text-amber-600 hover:text-amber-800 hover:bg-amber-100 rounded-full p-0.5 transition-colors"
+                  aria-label="Dismiss warning"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+          )}
           {noteTargetItem && (
             <Modal
               title={`Note for ${noteTargetItem.name}`}
@@ -139,7 +260,7 @@ export default function MobileCart() {
           <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
             {cartItems.map((item) => {
               const basePriceTotal = item.price * item.quantity;
-              const selectedAddons = (item.directAddOns || []).filter(
+              const selectedAddons = (item.AddOns || []).filter(
                 (a) => a.quantity > 0
               );
               const selectedModifiers = (item.modifierGroups || []).flatMap(
@@ -158,28 +279,47 @@ export default function MobileCart() {
               );
               const totalPrice = basePriceTotal + addOnsTotal + modifiersTotal;
 
+              const hasUnselectedRequiredModifiers = item.modifierGroups?.some(
+                (group) =>
+                  group.required &&
+                  (!group.selectedOptions || group.selectedOptions.length === 0)
+              );
+
+              const hasModifierGroups = item.modifierGroups && item.modifierGroups.length > 0;
+              const hasAddons = item.AddOns && item.AddOns.length > 0;
+
               return (
                 <div
                   key={item.name}
-                  className="bg-card rounded-xl p-3 shadow-sm space-y-2"
+                  className={`bg-card rounded-xl p-3 shadow-sm space-y-2 ${
+                    hasUnselectedRequiredModifiers
+                      ? "border-2 border-amber-400"
+                      : "border"
+                  }`}
                   role="region"
                   aria-label={`Cart item: ${item.name}`}
                 >
                   <div className="flex justify-between items-center">
-                    <div>
+                    <div className="flex-1">
                       <p className="font-medium text-card-foreground">
                         {item.name}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {item.quantity} × {item.price.toFixed(2)} Br
+                        {item.quantity} × {item.price.toFixed(2)} ETB
                       </p>
                       <p className="font-semibold text-popover-foreground">
-                        {totalPrice.toFixed(2)} Br
+                        {totalPrice.toFixed(2)} ETB
                       </p>
                       {item.note && (
                         <p className="text-[11px] text-muted-foreground italic mt-1">
                           📝 {item.note}
                         </p>
+                      )}
+                      {hasUnselectedRequiredModifiers && (
+                        <div className="flex items-center gap-1 mt-1 text-amber-600 text-xs font-semibold bg-amber-50 px-2 py-1 rounded">
+                          <AlertCircle size={12} />
+                          <span>REQUIRED: Please select options below</span>
+                        </div>
                       )}
                     </div>
                     <div className="flex items-center gap-2">
@@ -262,8 +402,7 @@ export default function MobileCart() {
                       <StickyNote size={14} />
                       Add Note
                     </Button>
-                    {(item.directAddOns?.length > 0 ||
-                      item.modifierGroups?.length > 0) && (
+                    {(hasAddons || hasModifierGroups) && (
                       <Button
                         variant={"outline"}
                         onClick={() => toggleExpand(item.name)}
@@ -282,7 +421,7 @@ export default function MobileCart() {
 
                   {expandedItems[item.name] && (
                     <div className="mt-2 space-y-2 border-t pt-2">
-                      {item.modifierGroups?.length > 0 && (
+                      {hasModifierGroups && (
                         <div>
                           <p className="font-semibold text-sm mb-1">
                             Modifiers
@@ -291,6 +430,11 @@ export default function MobileCart() {
                             <div key={group.id} className="mb-2">
                               <p className="font-normal text-sm text-muted-foreground">
                                 {group.name}
+                                {group.required && (
+                                  <span className="text-red-500 ml-1">
+                                    * REQUIRED
+                                  </span>
+                                )}
                               </p>
                               {(group.options || []).map((opt) => {
                                 const isSelected = (
@@ -303,6 +447,7 @@ export default function MobileCart() {
                                     groupName={group.name}
                                     option={opt}
                                     isSelected={isSelected}
+                                    required={group.required}
                                     onSelect={() =>
                                       selectModifierOption(
                                         item.name,
@@ -318,10 +463,10 @@ export default function MobileCart() {
                         </div>
                       )}
 
-                      {item.directAddOns?.length > 0 && (
+                      {hasAddons && (
                         <div className="mt-2">
                           <p className="font-semibold text-sm">Add-ons</p>
-                          {item.directAddOns.map((addon) => (
+                          {item.AddOns.map((addon) => (
                             <AddonControl
                               key={addon.id}
                               itemName={item.name}
@@ -342,7 +487,7 @@ export default function MobileCart() {
 
           <div className="border-t px-4 py-4 bg-card shadow-inner">
             <div className="flex justify-between text-sm font-semibold mb-3">
-              <span>Total</span>
+              <span>Total ({totalItemCount} items)</span>
               <span>{total.toFixed(2)} Br</span>
             </div>
             <Button
@@ -357,10 +502,10 @@ export default function MobileCart() {
               {loading
                 ? "Placing Order..."
                 : isDelivery
-                ? "Place Order"
-                : selectedTable
-                ? `Submit Order for Table: ${selectedTable.name}`
-                : "Assign Table"}
+                  ? "Place Order"
+                  : selectedTable
+                    ? `Submit Order for Table: ${selectedTable.name}`
+                    : "Assign Table"}
             </Button>
           </div>
         </div>

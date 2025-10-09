@@ -7,6 +7,7 @@ import axios from "axios";
 import { Skeleton } from "@/components/ui/skeleton";
 import { deliveryCache } from "@/components/indexeddb";
 import { useCacheUpdater } from "@/hooks/useCacheUpdater";
+import { Frown } from "lucide-react";
 
 export default function DeliveryPage() {
   const [categories, setCategories] = useState([]);
@@ -14,40 +15,61 @@ export default function DeliveryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useCacheUpdater(); 
+  useCacheUpdater();
 
   useEffect(() => {
     async function fetchData() {
       setLoading(true);
       setError(null);
 
-      // First try to load cached delivery menu
+      let fetchedData = null;
+
+      // First, try to load cached delivery menu for immediate display
       try {
         const cached = await deliveryCache.get();
         if (cached) {
           setCategories(cached.categories || []);
           setAllDishes(cached.allDishes || []);
           console.log('📦 Using cached delivery data');
+          fetchedData = cached;
         }
       } catch (cacheError) {
         console.warn('Cache read failed:', cacheError);
       }
 
-      // Then try to fetch fresh data if online
+      // Then, try to fetch fresh data if online
       if (navigator.onLine) {
         try {
           const response = await axios.get("/api/waiter/delivery");
           const data = response.data;
+
+          // Create a map for quick category lookup
+          const categoryMap = new Map();
+          data.categories.forEach(cat => {
+            categoryMap.set(cat.id, cat);
+          });
+
+          // Combine dishes with their full category objects
+          const dishesWithCategories = data.allDishes.map(dish => ({
+            ...dish,
+            category: categoryMap.get(dish.categoryId) || null
+          }));
+
           setCategories(data.categories);
-          setAllDishes(data.allDishes);
-          await deliveryCache.set(data);
+          setAllDishes(dishesWithCategories);
+
+          await deliveryCache.set({
+            categories: data.categories,
+            allDishes: dishesWithCategories
+          });
+
           console.log('✅ Fresh delivery data loaded and cached');
-        } catch (error) {
-          console.error('❌ Online fetch failed:', error);
+        } catch (onlineError) {
+          console.error('❌ Online fetch failed:', onlineError);
           setError('Failed to fetch fresh data');
-          
+
           // If no cached data was available, set empty state
-          if (categories.length === 0) {
+          if (!fetchedData) {
             setCategories([]);
             setAllDishes([]);
           }
@@ -86,6 +108,26 @@ export default function DeliveryPage() {
     );
   }
 
+  // If loading is complete but no data is available
+  if (categories.length === 0 && !loading) {
+    return (
+      <ResponsiveLayout>
+        <div className="flex flex-col items-center justify-center h-[calc(100vh-200px)] text-center text-muted-foreground">
+          <Frown className="h-16 w-16 mb-4" />
+          <h2 className="text-xl font-semibold">No Menu Items Found</h2>
+          <p className="mt-2 text-sm max-w-sm">
+            There are no dishes available for delivery at the moment. Please check back later or add menu items from the dashboard.
+          </p>
+          {error && (
+            <div className="mt-4 p-2 text-xs bg-amber-100 border border-amber-300 rounded-lg text-amber-800">
+              {error}
+            </div>
+          )}
+        </div>
+      </ResponsiveLayout>
+    );
+  }
+
   return (
     <ResponsiveLayout>
       {error && (
@@ -93,7 +135,11 @@ export default function DeliveryPage() {
           ⚡ {error}
         </div>
       )}
-      <Menu categories={categories} allDishes={allDishes} />
+      <div className=" py-5 ">
+        
+        <Menu categories={categories} allDishes={allDishes} />
+      </div>
+      
     </ResponsiveLayout>
   );
 }

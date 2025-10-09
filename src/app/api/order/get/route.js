@@ -4,7 +4,7 @@ import { getServerSession } from "next-auth";
 
 export async function GET(req) {
   const session = await getServerSession(authOptions);
-  const tenantId = session?.user?.tenantId;
+  const restaurantId = session?.user?.restaurantId;
   const allowedRoles = ["cashier", "owner", "manager", "waiter"];
 
   if (!session) {
@@ -17,9 +17,9 @@ export async function GET(req) {
   try {
     const orders = await prisma.order.findMany({
       where: {
-        tenantId,
+        restaurantId,
         status: {
-          notIn: ["completed", "cancelled", "on_dine"],
+          notIn: ["completed", "cancelled", "served"],
         },
       },
       orderBy: {
@@ -55,6 +55,7 @@ export async function GET(req) {
             status: true,
           },
         },
+        visit: true
 
       },
     });

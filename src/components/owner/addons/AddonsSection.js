@@ -4,32 +4,24 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { PlusIcon } from "lucide-react";
-import { AddonCard } from "./card/AddOnCard";
+import { PlusIcon, InfoIcon } from "lucide-react";
 import { AddonDialog } from "./Dialog/AddonDialog";
+import { useRouter } from "next/navigation";
+import { AddonCard } from "./card/AddOnCard";
 
 export function AddonSection({ addons, dishes }) {
   const [search, setSearch] = useState("");
+  const router = useRouter();
 
-  const groupedAddons = useMemo(() => {
-    const groups = {};
-    for (const addon of addons) {
-      const dishName = addon.dish?.name || "for all dishes";
-      if (!groups[dishName]) groups[dishName] = [];
-      groups[dishName].push(addon);
+  const filteredAddons = useMemo(() => {
+    if (!search.trim()) {
+      return addons;
     }
-
-    if (!search.trim()) return groups;
-
-    const filtered = {};
-    for (const [dish, items] of Object.entries(groups)) {
-      const matches = items.filter((a) =>
-        a.name.toLowerCase().includes(search.toLowerCase())
-      );
-      if (matches.length > 0) filtered[dish] = matches;
-    }
-
-    return filtered;
+    const lowercasedSearch = search.toLowerCase();
+    return addons.filter(addon => 
+      addon.name.toLowerCase().includes(lowercasedSearch) ||
+      addon.dishes.some(d => d.dish.name.toLowerCase().includes(lowercasedSearch))
+    );
   }, [addons, search]);
 
   return (
@@ -38,12 +30,11 @@ export function AddonSection({ addons, dishes }) {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 sticky top-0 z-10 pb-2">
         <div className="flex flex-col">
           <h2 className="text-xl font-semibold text-foreground">Manage Add-ons</h2>
-          <p className="text-sm text-muted-foreground">Grouped by dish</p>
+          <p className="text-sm text-muted-foreground">Grouped by add-on</p>
         </div>
-
         <div className="flex items-center gap-2 w-full md:w-auto">
           <Input
-            placeholder="Search addons..."
+            placeholder="Search addons or dishes..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="bg-background md:w-[250px]"
@@ -57,27 +48,44 @@ export function AddonSection({ addons, dishes }) {
         </div>
       </div>
 
-      {/* Addon Groups */}
-      {Object.keys(groupedAddons).length === 0 ? (
-        <p className="text-sm text-muted-foreground text-center mt-10">No add-ons found.</p>
+      <hr className="my-4" />
+
+      {/* Addon Items */}
+      {filteredAddons.length === 0 ? (
+        <p className="text-sm text-muted-foreground text-center mt-10">No add-ons found matching your search.</p>
       ) : (
         <Accordion type="multiple" className="space-y-3">
-          {Object.entries(groupedAddons).map(([dishName, group]) => (
-            <AccordionItem key={dishName} value={dishName}>
+          {filteredAddons.map((addon) => (
+            <AccordionItem key={addon.id} value={String(addon.id)}>
               <AccordionTrigger className="text-card-foreground text-base">
-                <div className="flex justify-between w-full">
-                  <span>{dishName}</span>
-                  <span className="text-xs bg-accent text-muted-foreground text-center px-2 py-0.5 rounded-full">
-                    {group.length} addon{group.length > 1 && "s"}
-                  </span>
+                <div className="flex flex-col sm:flex-row sm:items-center w-full justify-between pr-8 sm:pr-0">
+                  <div className="font-semibold text-lg flex items-center">
+                    <span>{addon.name}</span>
+                    <span className="text-xs font-normal text-muted-foreground ml-2">
+                       ({addon.price.toFixed(2)} Birr)
+                    </span>
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-1 sm:mt-0">
+                    {addon.dishes.length > 0 ? (
+                      <>
+                        <span className="font-medium">Applies to:</span> {addon.dishes.map(d => d.dish.name).join(", ")}
+                      </>
+                    ) : (
+                      <span className="text-yellow-600 dark:text-yellow-400 font-medium">
+                         <InfoIcon className="inline-block w-3 h-3 mr-1" /> No dishes associated
+                      </span>
+                    )}
+                  </div>
                 </div>
               </AccordionTrigger>
               <AccordionContent>
-                <div className="grid gap-4 grid-cols-1 sm:grid-cols-3 xl:grid-cols-3">
-                  {group.map((addon) => (
-                    <AddonCard key={addon.id} addon={addon} dishName={dishName} dishes={dishes} />
-                  ))}
-                </div>
+                {/* Now the AddonCard can be placed here, as it represents a single addon */}
+                <AddonCard
+                  addon={addon}
+                  dishes={dishes}
+                  onDelete={() => router.refresh()}
+                  onUpdate={() => router.refresh()}
+                />
               </AccordionContent>
             </AccordionItem>
           ))}

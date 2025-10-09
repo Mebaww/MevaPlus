@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import {
   Card,
@@ -8,6 +8,7 @@ import {
   CardTitle,
   CardContent,
   CardDescription,
+  CardFooter,
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
@@ -22,43 +23,142 @@ import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import toast from "react-hot-toast";
+import Image from "next/image";
+import { AvatarInitials } from "@/components/shared/avatar-initials";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 export default function TenantSettingsPage() {
-  const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [uploadFile, setUploadFile] = useState(null);
+  const [logoPreview, setLogoPreview] = useState(null);
   const [error, setError] = useState(null);
-  const [changedFields, setChangedFields] = useState({});
 
+  const [restaurantProfile, setRestaurantProfile] = useState({
+    name: "",
+    logo: "",
+    primaryPhone: "",
+    secondaryPhone: "",
+    address: "",
+    owner: { name: "" },
+  });
+
+  const [settings, setSettings] = useState({
+    taxRate: 0,
+    currencyCode: "ETB",
+    lowStockNotificationsEnabled: false,
+  });
+
+  const [changedProfileFields, setChangedProfileFields] = useState({});
+  const [changedSettings, setChangedSettings] = useState({});
+
+  const fileInputRef = useRef(null);
+
+  // Fetch restaurant profile & settings
   useEffect(() => {
-    const fetchSettings = async () => {
+    const fetchData = async () => {
       try {
-        const response = await axios.get("/api/admin/tenantSettings");
-        setSettings(response.data);
+        const [profileRes, settingsRes] = await Promise.all([
+          axios.get("/api/admin/restaurant/profile"),
+          axios.get("/api/admin/restaurant/settings"),
+        ]);
+
+        setRestaurantProfile(profileRes.data);
+        setLogoPreview(profileRes.data.logo);
+        setSettings(settingsRes.data);
       } catch (err) {
-        console.error("Failed to fetch tenant settings:", err);
-        setError("Failed to load settings. Please try again later.");
+        console.error(err);
+        setError("Failed to load settings. Please try again.");
       } finally {
         setLoading(false);
       }
     };
-    fetchSettings();
+    fetchData();
   }, []);
 
-  const handleChange = (field, value) => {
-    setSettings((prev) => ({ ...prev, [field]: value }));
-    setChangedFields((prev) => ({ ...prev, [field]: value }));
+  const handleChangeProfile = (field, value) => {
+    setRestaurantProfile((prev) => ({ ...prev, [field]: value }));
+    setChangedProfileFields((prev) => ({ ...prev, [field]: value }));
   };
-  const handleSave = async () => {
-    setSaving(true);
+
+  const handleChangeSettings = (field, value) => {
+    setSettings((prev) => ({ ...prev, [field]: value }));
+    setChangedSettings((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleSelectLogo = (file) => {
+    if (!file) return;
+    setUploadFile(file);
+    setLogoPreview(URL.createObjectURL(file));
+  };
+
+  // Drag & drop handlers
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const file = e.dataTransfer.files[0];
+    handleSelectLogo(file);
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleSaveProfile = async () => {
+    setSavingProfile(true);
     try {
-      await axios.patch("/api/admin/tenantSettings", changedFields);
+      const formData = new FormData();
+
+      Object.entries(changedProfileFields).forEach(([key, value]) => {
+        formData.append(key, value);
+      });
+
+      if (uploadFile) {
+        formData.append("logo", uploadFile);
+      }
+
+      const res = await axios.patch("/api/admin/restaurant/profile", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+
+      setRestaurantProfile(res.data);
+      setLogoPreview(res.data.logo);
+      setChangedProfileFields({});
+      setUploadFile(null);
+      toast.success("Profile updated successfully!");
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to update profile.");
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleSaveSettings = async () => {
+    setSavingSettings(true);
+    try {
+      const res = await axios.patch(
+        "/api/admin/restaurant/settings",
+        changedSettings
+      );
+      setSettings(res.data);
+      setChangedSettings({});
       toast.success("Settings updated successfully!");
     } catch (err) {
-      console.error("Failed to update tenant settings:", err);
-      setError("Failed to save settings. Please try again.");
+      console.error(err);
+      toast.error("Failed to update settings.");
     } finally {
-      setSaving(false);
+      setSavingSettings(false);
     }
   };
 
@@ -80,114 +180,273 @@ export default function TenantSettingsPage() {
   }
 
   return (
-    <div className="m bg-background p-2 pb-24">
-      <div className="max-w-4xl mx-auto space-y-6">
-        <div className="right-0 mb-4 flex justify-end">
-          
-          <Button onClick={handleSave} disabled={saving}>
-            {saving ? (
-              <>
-                <Loader2 className="h-5 w-5 animate-spin mr-2" />
-                Saving...
-              </>
-            ) : (
-              "Save Changes"
-            )}
-          </Button>
-        </div>
-
-        {/* Financial Settings */}
-
-        <Card className="shadow-xl">
-          <CardHeader>
-            <CardTitle className="text-2xl font-bold">
-              💰 Financial Settings
+    <div className="bg-background p-4 lg:p-8 pb-24">
+      <div className="max-w-4xl mx-auto space-y-10">
+        {/* Restaurant Profile */}
+        <Card className="shadow-sm border border-border">
+          <CardHeader className="pb-4">
+            <CardTitle className="text-xl font-semibold flex items-center gap-2">
+              🏠 Restaurant Profile
             </CardTitle>
             <CardDescription>
-              Configure financial rules and currency preferences for your
-              restaurant.
+              Update your restaurant’s branding and contact details.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            {/* Tax Rate */}
-            <div className="space-y-2">
-              <Label htmlFor="taxRate">Tax Rate (%)</Label>
-              <Input
-                id="taxRate"
-                type="number"
-                value={settings.taxRate}
-                onChange={(e) =>
-                  handleChange("taxRate", parseFloat(e.target.value.toString()))
-                }
-              />
-              <p className="text-sm text-muted-foreground">
-                This percentage will be applied to all customer bills.
-              </p>
-            </div>
-
-            {/* Currency */}
-            <div className="space-y-2">
-              <Label htmlFor="currencyCode">Currency</Label>
-              <Select
-                value={settings.currencyCode}
-                onValueChange={(value) => handleChange("currencyCode", value)}
+            <div className="flex items-center gap-6">
+              <div
+                className="h-20 w-20 rounded-full border border-dashed flex items-center justify-center overflow-hidden cursor-pointer relative"
+                onClick={() => fileInputRef.current.click()}
+                onDrop={handleDrop}
+                onDragOver={handleDragOver}
               >
-                <SelectTrigger id="currencyCode">
-                  <SelectValue placeholder="Select currency" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ETB">ETB (Birr)</SelectItem>
-                  <SelectItem value="USD">USD ($)</SelectItem>
-                  <SelectItem value="EUR">EUR (€)</SelectItem>
-                  <SelectItem value="GBP">GBP (£)</SelectItem>
-                </SelectContent>
-              </Select>
-              <p className="text-sm text-muted-foreground">
-                All financial records will be displayed in the selected
-                currency.
-              </p>
+                {logoPreview ? (
+                  <Image
+                    src={logoPreview}
+                    width={100}
+                    height={100}
+                    alt="Restaurant Logo"
+                    className="object-cover h-full w-full rounded-full"
+                  />
+                ) : (
+                  <AvatarInitials name={restaurantProfile.name} />
+                )}
+                <div className="absolute inset-0 bg-black bg-opacity-20 flex items-center justify-center text-white font-semibold opacity-0 hover:opacity-100 transition-opacity rounded-full">
+                  Change
+                </div>
+              </div>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                ref={fileInputRef}
+                onChange={(e) => handleSelectLogo(e.target.files[0])}
+              />
+
+              <div>
+                <h1 className="font-medium">{restaurantProfile.name}</h1>
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <Button variant="secondary" size="sm">
+                      Edit Profile
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-w-lg">
+                    <DialogHeader>
+                      <DialogTitle>Edit Restaurant Profile</DialogTitle>
+                      <DialogDescription>
+                        Update your restaurant’s details below.
+                      </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="space-y-6 py-2">
+                      {/* Logo Upload */}
+                      <div
+                        className="h-32 w-32 mx-auto rounded-full border border-dashed flex items-center justify-center overflow-hidden cursor-pointer relative"
+                        onClick={() => fileInputRef.current.click()}
+                        onDrop={handleDrop}
+                        onDragOver={handleDragOver}
+                      >
+                        {logoPreview ? (
+                          <Image
+                            src={logoPreview}
+                            width={128}
+                            height={128}
+                            alt="Restaurant Logo"
+                            className="object-cover h-full w-full rounded-full"
+                          />
+                        ) : (
+                          <AvatarInitials
+                            name={restaurantProfile?.name}
+                            size={32}
+                          />
+                        )}
+                        <div className="absolute inset-0 bg-black bg-opacity-20 flex items-center justify-center text-white font-semibold opacity-0 hover:opacity-100 transition-opacity rounded-full">
+                          Drag or Click
+                        </div>
+                      </div>
+
+                      {/* Name */}
+                      <div className="space-y-2">
+                        <Label htmlFor="restaurantName">Restaurant Name</Label>
+                        <Input
+                          id="restaurantName"
+                          value={restaurantProfile?.name || ""}
+                          onChange={(e) =>
+                            handleChangeProfile("name", e.target.value)
+                          }
+                        />
+                      </div>
+
+                      {/* Address */}
+                      <div className="space-y-2">
+                        <Label htmlFor="address">Address</Label>
+                        <Input
+                          id="address"
+                          value={restaurantProfile?.address || ""}
+                          onChange={(e) =>
+                            handleChangeProfile("address", e.target.value)
+                          }
+                        />
+                      </div>
+
+                      {/* Phones */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="space-y-2">
+                          <Label htmlFor="primaryPhone">Primary Phone</Label>
+                          <Input
+                            id="primaryPhone"
+                            value={restaurantProfile?.primaryPhone || ""}
+                            onChange={(e) =>
+                              handleChangeProfile(
+                                "primaryPhone",
+                                e.target.value
+                              )
+                            }
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="secondaryPhone">
+                            Secondary Phone
+                          </Label>
+                          <Input
+                            id="secondaryPhone"
+                            value={restaurantProfile?.secondaryPhone || ""}
+                            onChange={(e) =>
+                              handleChangeProfile(
+                                "secondaryPhone",
+                                e.target.value
+                              )
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      {/* Owner (read-only) */}
+                      <div className="space-y-2">
+                        <Label htmlFor="ownerName">Owner Name</Label>
+                        <Input
+                          id="ownerName"
+                          value={restaurantProfile?.owner?.name || ""}
+                          readOnly
+                          className="bg-gray-100 dark:bg-gray-800 cursor-not-allowed"
+                        />
+                        <p className="text-sm text-muted-foreground">
+                          This field cannot be changed.
+                        </p>
+                      </div>
+                    </div>
+
+                    <DialogFooter>
+                      <Button
+                        onClick={handleSaveProfile}
+                        disabled={savingProfile}
+                      >
+                        {savingProfile ? (
+                          <>
+                            <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                            Saving...
+                          </>
+                        ) : (
+                          "Save Profile"
+                        )}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </div>
             </div>
+            <p className="text-sm text-muted-foreground">
+              Drag & drop or click the logo circle to select a new image.
+            </p>
           </CardContent>
         </Card>
 
-        {/* Operational Settings */}
-        <Card>
+        {/* Restaurant Settings */}
+        <Card className="shadow-sm border border-border">
           <CardHeader>
-            <CardTitle>⚙️ Operational Settings</CardTitle>
+            <CardTitle className="text-xl font-semibold flex items-center gap-2">
+              ⚙️ Restaurant Settings
+            </CardTitle>
+            <CardDescription>
+              Manage financial and operational rules here.
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6">
-            {/* Upfront Payment */}
-            <div className="flex items-start justify-between">
-              <div>
-                <Label htmlFor="upfrontPayment">Require Upfront Payment</Label>
-                <p className="text-sm text-muted-foreground">
-                  Customers must pay before their order is confirmed.
-                </p>
+          <CardContent className="space-y-8">
+            {/* Financial */}
+            <div className="space-y-6">
+              <h3 className="text-lg font-semibold">💰 Financial Settings</h3>
+              <div className="space-y-2">
+                <Label htmlFor="taxRate">Tax Rate (%)</Label>
+                <Input
+                  id="taxRate"
+                  type="number"
+                  value={settings.taxRate ?? 0}
+                  onChange={(e) =>
+                    handleChangeSettings(
+                      "taxRate",
+                      parseFloat(e.target.value) || 0
+                    )
+                  }
+                />
               </div>
-              <Switch
-                id="upfrontPayment"
-                checked={settings.upfrontPaymentRequired}
-                onCheckedChange={(checked) =>
-                  handleChange("upfrontPaymentRequired", checked)
-                }
-              />
+
+              <div className="space-y-2">
+                <Label htmlFor="currencyCode">Currency</Label>
+                <Select
+                  value={settings.currencyCode ?? "ETB"}
+                  onValueChange={(value) =>
+                    handleChangeSettings("currencyCode", value)
+                  }
+                >
+                  <SelectTrigger id="currencyCode">
+                    <SelectValue placeholder="Select currency" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ETB">ETB (Birr)</SelectItem>
+                    <SelectItem value="USD">USD ($)</SelectItem>
+                    <SelectItem value="EUR">EUR (€)</SelectItem>
+                    <SelectItem value="GBP">GBP (£)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
-            {/* Low Stock Notifications */}
-            <div className="flex items-start justify-between">
-              <div>
-                <Label htmlFor="lowStock">Low Stock Notifications</Label>
-                <p className="text-sm text-muted-foreground">
-                  Get alerts when inventory reaches low levels.
-                </p>
+            {/* Operational */}
+            <div className="space-y-6">
+              <h3 className="text-lg font-semibold">🛠 Operational Settings</h3>
+              <div className="flex items-start justify-between">
+                <div>
+                  <Label htmlFor="lowStock">Low Stock Notifications</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Alerts when inventory reaches low levels.
+                  </p>
+                </div>
+                <Switch
+                  id="lowStock"
+                  checked={settings.lowStockNotificationsEnabled ?? false}
+                  onCheckedChange={(checked) =>
+                    handleChangeSettings(
+                      "lowStockNotificationsEnabled",
+                      checked
+                    )
+                  }
+                />
               </div>
-              <Switch
-                id="lowStock"
-                checked={settings.lowStockNotificationsEnabled}
-                onCheckedChange={(checked) =>
-                  handleChange("lowStockNotificationsEnabled", checked)
-                }
-              />
+            </div>
+
+            {/* Save All */}
+            <div className="flex justify-end">
+              <Button onClick={handleSaveSettings} disabled={savingSettings}>
+                {savingSettings ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save All Settings"
+                )}
+              </Button>
             </div>
           </CardContent>
         </Card>

@@ -1,56 +1,75 @@
 "use client";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import axios from "axios";
 import { toast } from "react-hot-toast";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogHeader,
+  AlertDialogTrigger,
+  AlertDialogTitle,
+  AlertDialogFooter,
+} from "@/components/ui/alert-dialog";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Trash2 } from "lucide-react";
 
-export function DeleteCategoryDialog({ categoryId, onDelete }) {
+export function DeleteCategoryDialog({ categoryId }) {
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
-  const router = useRouter()
+  const router = useRouter();
+
   const handleDelete = async () => {
     setLoading(true);
     try {
-      await axios.delete(`/api/admin/menu/categories/${categoryId}`);
+      await axios.delete(`/api/admin/setup/categories/${categoryId}`);
       toast.success("Category deleted");
-      setOpen(false);  
-      router.refresh()
+      setOpen(false);
+      router.refresh();
+    
     } catch (err) {
       toast.error(err?.response?.data?.error || err.message || "Delete failed");
     } finally {
       setLoading(false);
     }
   };
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm" variant="destructive">Delete</Button>
-      </DialogTrigger>
-      <DialogContent className="bg-card space-y-4">
-        <DialogHeader>
-          <DialogTitle>Confirm Delete</DialogTitle>
-        </DialogHeader>
-        <p>Are you sure you want to delete this category?</p>
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-          <Button
-            variant="destructive"
+ <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger asChild>
+        <Button size="sm" variant="destructive">
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete Category</AlertDialogTitle>
+          <AlertDialogDescription>
+            <Alert variant="destructive">
+              <AlertDescription>
+                Are you sure you want to delete this category? This action cannot be undone.
+              </AlertDescription>
+            </Alert>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel asChild>
+            <Button variant="outline">Cancel</Button>
+          </AlertDialogCancel>
+          <AlertDialogAction
+          variant={'destructive'}
             onClick={handleDelete}
             disabled={loading}
           >
             {loading ? "Deleting..." : "Delete"}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

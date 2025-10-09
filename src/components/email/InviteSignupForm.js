@@ -26,7 +26,7 @@ export default function InviteSignupForm({ invite }) {
       phone: "",
       password: "",
       confirmPassword: "",
-      pinCode: "",
+      pinCode: null,
       confirmInfo: false,
     },
   });
@@ -138,20 +138,24 @@ export default function InviteSignupForm({ invite }) {
             </div>
           </div>
           {/* PIN Code */}
-          <div className="py-1">
-            <Input
-              type={"number"}
-              max={9999}
-              {...register("pinCode")}
-              placeholder="Enter your 4-digit PIN"
-            
-            />
-            {errors.pinCode && (
-              <p className="text-sm text-red-500 mt-1">
-                {errors.pinCode.message}
-              </p>
-            )}
-          </div>
+          {invite.role !== "manager" && (
+            <>
+              <div className="py-1">
+                <Input
+                  type={"number"}
+                  max={9999}
+                  {...register("pinCode")}
+                  placeholder="Enter your 4-digit PIN"
+                />
+                {errors.pinCode && (
+                  <p className="text-sm text-red-500 mt-1">
+                    {errors.pinCode.message}
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+
           {/* Checkbox */}
           <div className="flex items-center space-x-2 pt-2 mx-1 text-sm text-foreground">
             <input

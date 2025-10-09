@@ -115,7 +115,7 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
     }
     console.log("Data to send", dataToSend);
     try {
-      await axios.patch(`/api/admin/menu/dishes/${dish.id}`, dataToSend);
+      await axios.patch(`/api/admin/setup/dishes/${dish.id}`, dataToSend);
       toast.success("Dish updated!");
       router.refresh();
       onUpdate?.();

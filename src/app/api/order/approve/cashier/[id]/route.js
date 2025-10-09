@@ -1,55 +1,193 @@
 import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
 import { getServerSession } from "next-auth";
-
+import { NextResponse } from "next/server";
 
 export async function PATCH(req, { params }) {
-  const id = await parseInt(params.id);
   const session = await getServerSession(authOptions);
-  const allowedRoles = ["cashier", "owner", "manager", "waiter"];
- 
-  if (!session) {
-  return new Response("Unauthorized", { status: 403 });
-}
-if (!allowedRoles.includes(session?.user?.role)) {
-  return new Response("Unauthorized", { status: 403 });
-}
-  if (!id) {
-    return new Response("Missing orderId", { status: 400 });
+  const allowedRoles = ["cashier", "owner", "manager"];
+
+  if (!session || !allowedRoles.includes(session?.user?.role)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 
   try {
-    const order = await prisma.order.update({
-      where: { id },
-      data: { status: "confirmed" },
+    const visitId = parseInt(params.id, 10);
+
+    if (!visitId || isNaN(visitId)) {
+      return NextResponse.json(
+        { error: "Missing or invalid visitId" },
+        { status: 400 }
+      );
+    }
+
+    const { paymentType } = await req.json();
+
+    const validPaymentTypes = ["cash", "card", "mobile_money", "other"];
+    if (!paymentType || !validPaymentTypes.includes(paymentType)) {
+      return NextResponse.json(
+        { error: "Invalid or missing payment type" },
+        { status: 400 }
+      );
+    }
+
+    const visit = await prisma.visit.findUnique({
+      where: { id: visitId },
       include: {
-        items: {
+        orders: {
+          where: { status: { not: "cancelled" } },
           include: {
-            dish: true,
-            modifierSelections: {
+            items: {
+              where: { isVoided: false },
               include: {
-                modifierOption: true,
+                dish: {
+                  include: {
+                    addOns: { include: { addOn: true } },
+                  },
+                },
+                addOns: true,
+                modifierSelections: { include: { modifierOption: true } },
               },
             },
-            addOns: true,
+            user: { select: { id: true, name: true, role: true } },
           },
         },
         table: true,
-        user: {
-          select: {
-            id: true,
-            name: true,
-            role: true
-          }
-        },
       },
     });
 
+    if (!visit) {
+      return NextResponse.json({ error: "Visit not found" }, { status: 404 });
+    }
+
+    if (["paid", "closed"].includes(visit.status)) {
+      return NextResponse.json(
+        { error: `Visit is already ${visit.status}` },
+        { status: 400 }
+      );
+    }
+
+    // Compute total
+    const totalAmount = visit.orders.reduce(
+      (sum, order) => sum + order.total,
+      0
+    );
+
+    let visitClosed = false;
+
+    // Delivery orders → mark as paid + close immediately
+ if (visit.type === "delivery") {
+  // Mark visit as closed
+  const updatedVisit = await prisma.visit.update({
+    where: { id: visitId },
+    data: {
+      status: "closed",
+      paidAt: new Date(),
+      endedAt: new Date(),
+      transactions: {
+        create: {
+          restaurantId: visit.restaurantId,
+          amount: totalAmount,
+          paymentType,
+        },
+      },
+    },
+    include: {
+      table: { select: { id: true, name: true, status: true } },
+      orders: {
+        where: { status: { not: "cancelled" } },
+        include: {
+          user: { select: { id: true, name: true, role: true } },
+          items: {
+            where: { isVoided: false },
+            include: {
+              dish: {
+                include: {
+                  addOns: { include: { addOn: true } },
+                },
+              },
+              addOns: true,
+              modifierSelections: { include: { modifierOption: true } },
+            },
+          },
+        },
+      },
+      transactions: true,
+    },
+  });
+
+  // Update all related orders → completed
+  await prisma.order.updateMany({
+    where: { visitId },
+    data: { status: "completed" },
+  });
+
+  // Free the table if exists
+  if (updatedVisit.table) {
+    await prisma.table.update({
+      where: { id: updatedVisit.table.id },
+      data: { status: "available" },
+    });
+  }
+
+  visitClosed = true;
+
+  return NextResponse.json(
+    { success: true, visit: updatedVisit, visitClosed },
+    { status: 200 }
+  );
+}
 
 
-    return new Response(JSON.stringify(order), { status: 200 });
+    // Dine-in → mark as paid only (billing continues until closed)
+    const updatedVisit = await prisma.visit.update({
+      where: { id: visitId },
+      data: {
+        status: "paid",
+        paidAt: new Date(),
+        transactions: {
+          create: {
+            restaurantId: visit.restaurantId,
+            amount: totalAmount,
+            paymentType,
+          },
+        },
+      },
+      include: {
+        table: { select: { id: true, name: true, status: true } },
+        orders: {
+          where: { status: { not: "cancelled" } },
+          include: {
+            user: { select: { id: true, name: true, role: true } },
+            items: {
+              where: { isVoided: false },
+              include: {
+                dish: {
+                  include: {
+                    addOns: { include: { addOn: true } },
+                  },
+                },
+                addOns: true,
+                modifierSelections: { include: { modifierOption: true } },
+              },
+            },
+          },
+        },
+        transactions: true,
+      },
+    });
+
+    return NextResponse.json(
+      { success: true, visit: updatedVisit, visitClosed },
+      { status: 200 }
+    );
   } catch (error) {
-    console.error("Failed to update order status", error);
-    return new Response("Failed to update order", { status: 500 });
+    console.error("Failed to approve visit:", error);
+
+    if (error.code === "P2025") {
+      return NextResponse.json({ error: "Visit not found" }, { status: 404 });
+    }
+
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

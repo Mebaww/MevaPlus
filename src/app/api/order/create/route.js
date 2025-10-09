@@ -7,189 +7,177 @@ export async function POST(req) {
   const session = await getServerSession(authOptions);
   const allowedRoles = ["cashier", "owner", "manager", "waiter"];
 
-  if (!session) {
+  if (!session || !allowedRoles.includes(session.user.role)) {
     return new Response("Unauthorized", { status: 403 });
   }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
+
   try {
     const body = await req.json();
-    const {
-      type,
-      status = "pending",
-      tableId,
-      tenantId,
-      guests,
-      createdAt,
-      items,
-      userId,
-    } = body;
+    const { type, tableId, restaurantId, guests, createdAt, items, userId } =
+      body;
 
-    if (!userId) {
+    if (!userId)
       return NextResponse.json(
         { success: false, error: "User ID is required" },
         { status: 400 }
       );
-    }
-
-    if (!tenantId) {
+    if (!restaurantId)
       return NextResponse.json(
-        { success: false, error: "Business ID is required" },
+        { success: false, error: "Restaurant ID is required" },
         { status: 400 }
       );
-    }
-
-    if (!items || !Array.isArray(items) || items.length === 0) {
+    if (!items || !Array.isArray(items) || items.length === 0)
       return NextResponse.json(
         { success: false, error: "Order items are required" },
         { status: 400 }
       );
-    }
 
-    // Recalculate total for security, including modifiers
+    // Determine initial order status
+    const initialStatus = "ordered";
+
+    // Calculate total order price (all items, add-ons, modifiers)
     const total = items.reduce((sum, item) => {
-      const price = typeof item.basePrice === "number" ? item.basePrice : 0;
-      const quantity = typeof item.quantity === "number" ? item.quantity : 0;
-      const itemBasePrice = price * quantity;
-
-      const addOnsTotal = (item.addOns || []).reduce((acc, addon) => {
-        const addonPrice = typeof addon.price === "number" ? addon.price : 0;
-        const addonQty =
-          typeof addon.quantity === "number" ? addon.quantity : 0;
-        return acc + addonPrice * addonQty;
-      }, 0);
-
-      const modifiersTotal = (item.modifiers || []).reduce((modSum, group) => {
-        const groupSum = (group.options || []).reduce((optSum, opt) => {
-          const optPrice = typeof opt.price === "number" ? opt.price : 0;
-          const optQty = typeof opt.quantity === "number" ? opt.quantity : 0;
-          return optSum + optPrice * optQty;
-        }, 0);
+      const itemBase = (item.basePrice ?? 0) * (item.quantity ?? 0);
+      const addOnsTotal = (item.addOns ?? []).reduce(
+        (acc, addon) => acc + (addon.price ?? 0) * (addon.quantity ?? 1),
+        0
+      );
+      const modifiersTotal = (item.modifiers ?? []).reduce((modSum, group) => {
+        const groupSum = (group.options ?? []).reduce(
+          (optSum, opt) => optSum + (opt.price ?? 0) * (opt.quantity ?? 1),
+          0
+        );
         return modSum + groupSum;
       }, 0);
-
-      return sum + itemBasePrice + addOnsTotal + modifiersTotal;
+      return sum + itemBase + addOnsTotal + modifiersTotal;
     }, 0);
 
     const newOrder = await prisma.$transaction(
       async (tx) => {
         let visitId = null;
 
+        // Always create/attach to a Visit
         if (type === "dine_in" && tableId) {
+          // For dine-in: attach to table’s active visit or create new one
           const existingVisit = await tx.visit.findFirst({
-            where: {
-              tableId,
-              tenantId,
-              endedAt: null,
-            },
+            where: { tableId, restaurantId, endedAt: null },
           });
 
           if (existingVisit) {
             visitId = existingVisit.id;
           } else {
             const newVisit = await tx.visit.create({
-              data: {
-                tableId,
-                tenantId,
-                startedAt: new Date(),
-              },
+              data: { tableId, restaurantId, startedAt: new Date() },
             });
             visitId = newVisit.id;
-            // When a new visit is created, update the table status.
+
             await tx.table.update({
               where: { id: tableId },
               data: { status: "on_dine" },
             });
           }
+        } else {
+          // For delivery/takeaway: just create a new visit
+          const newVisit = await tx.visit.create({
+            data: { restaurantId, startedAt: new Date(), type },
+          });
+          visitId = newVisit.id;
         }
 
+        // Create the order with items
         const createdOrder = await tx.order.create({
           data: {
             type,
-            status,
-            ...(createdAt && { createdAt: new Date(createdAt) }),
+            status: initialStatus,
             guests,
             total,
+            ...(createdAt && { createdAt: new Date(createdAt) }),
             ...(tableId && { table: { connect: { id: tableId } } }),
-            ...(visitId && { visit: { connect: { id: visitId } } }),
-            user: {
-              connect: { id: userId },
-            },
-            tenant: {
-              connect: { id: tenantId },
-            },
+            visit: { connect: { id: visitId } },
+            user: { connect: { id: userId } },
+            restaurant: { connect: { id: restaurantId } },
             items: {
-              create: items.map((item) => ({
-                dishId: item.dishId,
-                name: item.name,
-                quantity: typeof item.quantity === "number" ? item.quantity : 0,
-                basePrice:
-                  typeof item.basePrice === "number" ? item.basePrice : 0,
-                addOnsTotal:
-                  typeof item.addOnsTotal === "number" ? item.addOnsTotal : 0,
-                totalPrice:
-                  typeof item.totalPrice === "number" ? item.totalPrice : 0,
-                note: item.note || null,
-                addOns: {
-                  create: (item.addOns || []).map((addon) => ({
-                    addOnId: addon.addOnId ?? addon.id,
-                    quantity: addon.quantity ?? 1,
-                    name: addon.name,
-                    price: addon.price,
-                  })),
-                },
-                modifierSelections: {
-                  create: (item.modifiers || []).flatMap((group) =>
-                    (group.options || []).map((opt) => ({
-                      modifierOption: {
-                        connect: { id: opt.modifierOptionId ?? opt.id },
-                      },
-                      quantity: opt.quantity ?? 1,
-                      modifierGroup: {
-                        connect: { id: group.groupId },
-                      },
-                    }))
-                  ),
-                },
-              })),
+              create: items.map((item) => {
+                const itemBase = (item.basePrice ?? 0) * (item.quantity ?? 0);
+                const addOnsTotal = (item.addOns ?? []).reduce(
+                  (acc, addon) =>
+                    acc + (addon.price ?? 0) * (addon.quantity ?? 1),
+                  0
+                );
+                const modifiersTotal = (item.modifiers ?? []).reduce(
+                  (modSum, group) => {
+                    const groupSum = (group.options ?? []).reduce(
+                      (optSum, opt) =>
+                        optSum + (opt.price ?? 0) * (opt.quantity ?? 1),
+                      0
+                    );
+                    return modSum + groupSum;
+                  },
+                  0
+                );
+
+                const itemTotal = itemBase + addOnsTotal + modifiersTotal;
+
+                return {
+                  dishId: item.dishId,
+                  name: item.name,
+                  quantity: item.quantity ?? 0,
+                  basePrice: item.basePrice ?? 0,
+                  addOnsTotal,
+                  totalPrice: itemTotal, // ✅ always recalculated here
+                  note: item.note ?? null,
+                  addOns: {
+                    create: (item.addOns ?? []).map((addon) => ({
+                      addOnId: addon.addOnId ?? addon.id,
+                      quantity: addon.quantity ?? 1,
+                      name: addon.name,
+                      price: addon.price,
+                    })),
+                  },
+                  modifierSelections: {
+                    create: (item.modifiers ?? []).flatMap((group) =>
+                      (group.options ?? []).map((opt) => ({
+                        modifierOption: {
+                          connect: { id: opt.modifierOptionId ?? opt.id },
+                        },
+                        quantity: opt.quantity ?? 1,
+                        modifierGroup: { connect: { id: group.groupId } },
+                      }))
+                    ),
+                  },
+                };
+              }),
             },
           },
           include: {
             items: {
               include: {
                 addOns: true,
-                modifierSelections: {
-                  include: {
-                    modifierOption: true,
-                  },
-                },
+                modifierSelections: { include: { modifierOption: true } },
               },
             },
             visit: true,
             table: true,
             user: {
-              select: {
-                id: true,
-                name: true,
-                phone: true,
-                role: true
-              }
-            }
+              select: { id: true, name: true, personalPhone: true, role: true },
+            },
           },
         });
 
-        await tx.table.update({
-          where: { id: tableId },
-          data: {
-            status: "on_dine",
-            orderId: createdOrder.id,
-          },
-        });
+        // Update table status if dine-in
+        if (type === "dine_in" && tableId) {
+          await tx.table.update({
+            where: { id: tableId },
+            data: { status: "on_dine" },
+          });
+        }
 
         return createdOrder;
       },
-      { timeout: 50000 }
+      {
+        timeout: 120_000, // max transaction time in ms (e.g., 2 minutes)
+        maxWait: 20_000, // max wait for a free connection before failing
+      }
     );
 
     return NextResponse.json({ success: true, order: newOrder });

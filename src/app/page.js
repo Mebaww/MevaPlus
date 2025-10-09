@@ -21,12 +21,11 @@ export default async function HomePage() {
     case "platform":
       redirect("/platform");
     case "manager":
-      redirect("/manager");
+      redirect("/manager/dashboard");
     case "cashier":
       redirect("/cashier");
     default:
-      // Redirect authenticated users with an unrecognized role to a default page
-      // that is not protected by the middleware
+    
       redirect("/login");
   }
 }

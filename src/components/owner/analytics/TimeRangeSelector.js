@@ -25,7 +25,7 @@ export default function TimeRangeSelector() {
 
   return (
     <nav
-      className="flex gap-2 mb-3 sticky top-0 z-20 bg-background py-2 flex-wrap"
+      className="flex gap-2 mb-3 mt-3 md:mt-0 sticky top-0 z-20 bg-background flex-wrap"
       role="tablist"
     >
       {timeRanges.map(({ label, value }) => (

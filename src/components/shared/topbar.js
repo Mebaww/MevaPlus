@@ -25,6 +25,7 @@ import { AvatarInitials } from "./avatar-initials";
 const TopBar = () => {
   const { data: session } = useSession();
   const user = session?.user;
+  const firstname = session?.user?.name?.split(" ")[0] || "Loading ...";
   const router = useRouter();
   const [currentTime, setCurrentTime] = useState(new Date());
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
@@ -95,8 +96,6 @@ const TopBar = () => {
     day: "numeric",
   });
 
- 
-
   if (!user) return null;
 
   return (
@@ -115,7 +114,7 @@ const TopBar = () => {
           )}
           <div className="text-card-foreground leading-tight">
             <p className="font-semibold text-xl">
-              {user.tenantName || "Business"}
+              {user.restaurantName || "Business"}
             </p>
             <p className="text-sm text-muted-foreground">
               {date} • {time}
@@ -143,12 +142,12 @@ const TopBar = () => {
               </div>
             ) : (
               <div className="rounded-full  flex items-center justify-center text-popover-foreground font-bold text-base shadow-sm">
-              <AvatarInitials name={user?.name} size={30} />
+                <AvatarInitials name={user?.name} size={30} />
               </div>
             )}
             <div className="text-sm leading-tight text-left hidden sm:block">
               <p className="font-medium text-foreground line-clamp-1 max-w-[120px]">
-                {user.name || "User"}
+                {firstname || "User"}
               </p>
               <p className="text-xs text-muted-foreground capitalize">
                 {user.role || "Employee"}
@@ -178,7 +177,7 @@ const TopBar = () => {
                 )}
                 <div>
                   <p className="font-semibold text-foreground truncate">
-                    {user.name || "User"}
+                    {user.name}
                   </p>
                   <p className="text-xs text-muted-foreground truncate">
                     {user.email || "No Email"}

@@ -5,75 +5,124 @@ import { NextResponse } from "next/server";
 
 export async function POST(req) {
   const session = await getServerSession(authOptions);
-  const allowedRoles = ["cashier", "owner", "manager", "waiter"];
- 
-  if (!session) {
-  return new Response("Unauthorized", { status: 403 });
-}
-if (!allowedRoles.includes(session?.user?.role)) {
-  return new Response("Unauthorized", { status: 403 });
-}
+  const allowedRoles = ["cashier", "owner", "manager"];
+
+  if (!session || !allowedRoles.includes(session.user.role)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  }
 
   try {
-    const body = await req.json();
-    const { orderId } = body;
+    const { visitId } = await req.json();
 
-    if (!orderId) {
-      return NextResponse.json({ success: false, error: "Missing Order ID" }, { status: 400 });
+    if (!visitId) {
+      return NextResponse.json(
+        { error: "Missing visitId" },
+        { status: 400 }
+      );
     }
 
-    // Use a transaction to ensure all updates succeed or fail together
-    const updatedOrder = await prisma.$transaction(async (tx) => {
-      // Find the order to get its visitId and tableId
-      const orderToUpdate = await tx.order.findUnique({
-        where: { id: orderId },
-        select: { visitId: true, tableId: true },
-      });
-
-      if (!orderToUpdate?.visitId) {
-        throw new Error("Visit not found for the given order.");
-      }
-
-      const { visitId, tableId } = orderToUpdate;
-
-      // Update the status of the specific order that was passed in
-      const finalOrder = await tx.order.update({
-        where: { id: orderId },
-        data: { status: "completed" },
-      });
-
-      // Check if all other orders for this visit are now also completed or cancelled
-      const allOrdersInVisit = await tx.order.findMany({
-        where: { visitId },
-      });
-
-      const hasIncompleteOrders = allOrdersInVisit.some(
-        (order) => order.status !== "completed" && order.status !== "cancelled"
-      );
-
-      // If all orders are complete, update the table and visit
-      if (!hasIncompleteOrders) {
-        await tx.table.update({
-          where: { id: tableId },
-          data: {
-            status: "available",
-            orderId: null, // Clear the orderId
-          },
-        });
-
-        await tx.visit.update({
-          where: { id: visitId },
-          data: { endedAt: new Date() },
-        });
-      }
-
-      return finalOrder;
+    // Fetch the visit with necessary data
+    const visit = await prisma.visit.findUnique({
+      where: { id: visitId },
+      include: {
+        orders: {
+          where: {
+            status: { not: "cancelled" }
+          }
+        },
+        table: true,
+      },
     });
 
-    // Return the single updated order object
-    return NextResponse.json(updatedOrder, { status: 200 });
+    if (!visit) {
+      return NextResponse.json(
+        { error: "Visit not found" },
+        { status: 404 }
+      );
+    }
+
+    //  Validate visit status
+    if (visit.status === "closed") {
+      return NextResponse.json(
+        { error: "Visit is already closed" },
+        { status: 400 }
+      );
+    }
+
+    if (visit.status !== "paid") {
+      return NextResponse.json(
+        { error: "Visit must be marked as paid before closing" },
+        { status: 400 }
+      );
+    }
+
+    // Update orders (non-cancelled only)
+    if (visit.orders.length > 0) {
+      await prisma.order.updateMany({
+        where: { 
+          visitId,
+          status: { not: "cancelled" }
+        },
+        data: { status: "completed" },
+      });
+    }
+
+    //  Update visit status
+    const updatedVisit = await prisma.visit.update({
+      where: { id: visitId },
+      data: {
+        status: "closed",
+        endedAt: new Date(),
+      },
+      include: {
+        table: true,
+        orders: {
+          where: {
+            status: { not: "cancelled" }
+          },
+          include: {
+            items: {
+              where: { isVoided: false }
+            }
+          }
+        },
+      },
+    });
+
+    //  Free the table if it exists
+    if (visit.table) {
+      await prisma.table.update({
+        where: { id: visit.table.id }, // Fixed: use visit.table.id instead of visit.tableId
+        data: { status: "available" },
+      });
+    }
+
+    return NextResponse.json({ 
+      success: true, 
+      visit: updatedVisit 
+    }, { status: 200 });
+
   } catch (error) {
-    console.error("Order complete error:", error);
-    return NextResponse.json({ success: false, error: "Internal Server Error" }, { status: 500 });
+    console.error("Visit complete error:", error);
+    
+    // Handle specific Prisma errors
+    if (error.code === 'P2025') {
+      return NextResponse.json(
+        { error: "Visit not found" },
+        { status: 404 }
+      );
+    }
+    
+    if (error.message.includes("already closed") || error.message.includes("must be marked as paid")) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: 400 }
+      );
+    }
+
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 }
+    );
   }
 }

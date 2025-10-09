@@ -45,8 +45,8 @@ export default function POSDashboard() {
   });
   const [showNotificationPrompt, setShowNotificationPrompt] = useState(false);
 
-  const tenantId = session?.user?.tenantId;
-  const { socket, isConnected } = useSocket(tenantId);
+  const restaurantId = session?.user?.restaurantId;
+  const { socket, isConnected } = useSocket(restaurantId);
 
   useCacheUpdater()
 
@@ -66,7 +66,7 @@ export default function POSDashboard() {
           ongoingOrders: sortOrders(ongoing),
           completedOrders: completed
         });
-        console.log('📦 Using cached menu data');
+        console.log('Using cached menu data');
       }
 
       // Fetch fresh data if online
@@ -94,10 +94,10 @@ export default function POSDashboard() {
           orders: ordersRes.data
         });
         
-        console.log('✅ Fresh data loaded and cached');
+        console.log(' Fresh data loaded and cached');
       }
     } catch (error) {
-      console.error('❌ Data fetch failed:', error);
+      console.error(' Data fetch failed:', error);
       toast.error('Failed to load data');
       
       // Fallback to empty state if no cached data
@@ -203,7 +203,7 @@ export default function POSDashboard() {
     setData(prev => ({
       ...prev,
       ongoingOrders: prev.ongoingOrders.map(order =>
-        order.id === orderId ? { ...order, status: 'on_dine' } : order
+        order.id === orderId ? { ...order, status: 'served' } : order
       ),
     }));
 
@@ -211,14 +211,14 @@ export default function POSDashboard() {
       await axios.patch(`/api/order/serve/${orderId}`);
       toast.success(`Order #${orderId} served!`);
       if(socket && isConnected){
-        socket.emit("order-served", {
-          order: {...orderToServe, status: 'on_dine'},
-          room: tenantId
+        socket.emit("order-status-update", {
+          order: {...orderToServe, status: 'served'},
+          room: restaurantId
         })
-        console.log("Socket emitted", orderToServe)
+        // console.log("Socket emitted", {...orderToServe, status: 'served'});
       }
       // Update cache
-      updateCacheWithOrder({ ...orderToServe, status: 'on_dine' });
+      updateCacheWithOrder({ ...orderToServe, status: 'served' });
     } catch (error) {
       console.error('Serve order failed:', error);
       toast.error("Failed to serve order");
@@ -249,18 +249,18 @@ export default function POSDashboard() {
 
   // Effects
   useEffect(() => {
-    if (status === "authenticated" && tenantId) {
+    if (status === "authenticated" && restaurantId) {
       fetchData();
       
       const handleOnline = () => {
-        console.log("🌐 Online - refreshing data");
+        console.log(" Online - refreshing data");
         fetchData();
       };
       
       window.addEventListener("online", handleOnline);
       return () => window.removeEventListener("online", handleOnline);
     }
-  }, [status, tenantId, fetchData]);
+  }, [status, restaurantId, fetchData]);
 
   useEffect(() => {
     if (socket && isConnected) {
