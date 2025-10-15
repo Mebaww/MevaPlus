@@ -68,7 +68,7 @@ body {
 
 :root {
   --radius: 0.625rem;
-  --background: #fafafa;
+  --background: #f5f5f5;
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: #03513e;

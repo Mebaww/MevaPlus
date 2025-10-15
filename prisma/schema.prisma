@@ -473,18 +473,30 @@ model Unit {
   name         String
   symbol       String
   unitType     UnitType
+  
+  // Conversion fields
+  baseUnitId   Int?      
+  baseUnit     Unit?     @relation("UnitConversions", fields: [baseUnitId], references: [id])
+  conversionFactor Float? 
+  
   restaurantId Int
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
-
+  
+  // Auto-detection fields
+  isDefault    Boolean    @default(false)
+  isBaseUnit   Boolean    @default(false) // Mark base units for each type
+  priority     Int        @default(0)     // Sort order for suggestions
+  
   ingredients    Ingredient[]
   recipeItems    RecipeItem[]
   stockMovements StockMovement[]
   purchaseItems  PurchaseItem[]
-  isDeleted      Boolean         @default(false)
+  isDeleted      Boolean   @default(false)
   deletedAt      DateTime?
 
   @@unique([name, restaurantId, isDeleted])
   @@unique([symbol, restaurantId, isDeleted])
+  Unit Unit[] @relation("UnitConversions")
 }
 
 model Ingredient {

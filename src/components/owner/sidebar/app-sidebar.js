@@ -49,8 +49,8 @@ import { useSession, signOut } from "next-auth/react";
 import { ModeToggle } from "@/components/mode-toggle";
 import { MdPointOfSale } from "react-icons/md";
 import { AvatarInitials } from "@/components/shared/avatar-initials";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
-// Define routes for different roles
 const ROUTES = {
   owner: {
     dashboard: "/owner/dashboard",
@@ -61,6 +61,10 @@ const ROUTES = {
     teamMembers: "/owner/team/",
     teamPermissions: "/owner/team/permissions",
     inventory: "/owner/inventory",
+    inventoryIngredients: "/owner/inventory/ingredients",
+    inventoryUnits: "/owner/inventory/units",
+    inventoryRecipes: "/owner/inventory/recipes",
+    inventoryStocks: "/owner/inventory/stocks",
     settings: "/owner/settings",
   },
   manager: {
@@ -71,20 +75,25 @@ const ROUTES = {
     addons: "/manager/setup/addons",
     teamMembers: "/manager/setup/team/",
     inventory: "/manager/inventory",
-  }
+    inventoryIngredients: "/manager/inventory/ingredients",
+    inventoryUnits: "/manager/inventory/units",
+    inventoryRecipes: "/manager/inventory/recipes",
+    inventoryStocks: "/manager/inventory/stocks",
+  },
 };
 
-const activeClass = "bg-primary text-primary-foreground dark:bg-primary/80 dark:text-foreground";
+const activeClass =
+  "bg-primary text-primary-foreground dark:bg-primary/80 dark:text-foreground";
 const hoverClass = "hover:bg-accent";
 
 export function AppSidebar({ user }) {
   const pathname = usePathname();
   const mounted = useMounted();
   const router = useRouter();
-  
+
   const userRole = user?.role;
   const routes = ROUTES[userRole];
-  console.log("User Role:", userRole);
+
 
   const normalize = (path) => path.replace(/\/+$/, "");
   const isPathActive = (path) => {
@@ -100,16 +109,16 @@ export function AppSidebar({ user }) {
       // Menu collapsible logic
       setIsMenuOpen(
         isPathActive(routes.menu) ||
-        isPathActive(routes.menuCategories) ||
-        isPathActive(routes.menuTables) ||
-        isPathActive(routes.addons)
+          isPathActive(routes.menuCategories) ||
+          isPathActive(routes.menuTables) ||
+          isPathActive(routes.addons)
       );
-      
+
       // Team collapsible logic only for owner
-      if (userRole === 'owner') {
+      if (userRole === "owner") {
         setIsTeamOpen(
-          isPathActive(routes.teamMembers) || 
-          (routes.teamPermissions && isPathActive(routes.teamPermissions))
+          isPathActive(routes.teamMembers) ||
+            (routes.teamPermissions && isPathActive(routes.teamPermissions))
         );
       }
     }
@@ -125,128 +134,37 @@ export function AppSidebar({ user }) {
   };
 
   const firstname = user?.name?.split(" ")[0] || "Loading ...";
-  
+
   return (
     <Sidebar className="w-[10rem]">
       <SidebarHeader className="mx-4 flex items-center justify-between text-xl font-bold">
         <span>{user?.restaurantName}</span>
         <ModeToggle />
       </SidebarHeader>
-
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {/* Dashboard/Overview */}
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild>
-                  <Link
-                    href={routes.dashboard}
-                    className={cn(
-                      "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
-                      hoverClass,
-                      mounted && isPathActive(routes.dashboard) && activeClass
-                    )}
-                  >
-                    <LayoutDashboard className="h-4 w-4" />
-                    Overview
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-
-              {/* Menu Collapsible */}
-              <Collapsible open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+      <SidebarContent className="flex-1 p-0">
+        <ScrollArea className="h-[calc(100vh-9rem)]">
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {/* Dashboard/Overview */}
                 <SidebarMenuItem>
-                  <CollapsibleTrigger asChild>
-                    <SidebarMenuButton
+                  <SidebarMenuButton asChild>
+                    <Link
+                      href={routes.dashboard}
                       className={cn(
-                        "group flex w-full items-center justify-between gap-1 rounded-md px-2 py-1.5 transition",
+                        "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
                         hoverClass,
-                        mounted &&
-                          isParentActive(routes.menu, [
-                            routes.menu,
-                            routes.menuCategories,
-                            routes.menuTables,
-                            routes.addons,
-                          ]) &&
-                          activeClass
+                        mounted && isPathActive(routes.dashboard) && activeClass
                       )}
                     >
-                      <div className="flex items-center gap-2">
-                        <ChefHat className="h-4 w-4" />
-                        <span>{userRole === 'owner' ? 'Setup' : 'Menu'}</span>
-                      </div>
-                      <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <SidebarMenuSub>
-                      <SidebarMenuSubItem>
-                        <Link
-                          href={routes.menuCategories}
-                          className={cn(
-                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
-                            hoverClass,
-                            mounted &&
-                              isPathActive(routes.menuCategories) &&
-                              activeClass
-                          )}
-                        >
-                          Categories
-                        </Link>
-                      </SidebarMenuSubItem>
-                      <SidebarMenuSubItem>
-                        <Link
-                          href={routes.menu}
-                          className={cn(
-                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
-                            hoverClass,
-                            mounted && isPathActive(routes.menu) && activeClass
-                          )}
-                        >
-                          Dishes
-                        </Link>
-                      </SidebarMenuSubItem>
-
-                      <SidebarMenuSubItem>
-                        <Link
-                          href={routes.menuTables}
-                          className={cn(
-                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
-                            hoverClass,
-                            mounted &&
-                              isPathActive(routes.menuTables) &&
-                              activeClass
-                          )}
-                        >
-                          Tables
-                        </Link>
-                      </SidebarMenuSubItem>
-                      
-                      {/* Addons for both owner and manager */}
-                      <SidebarMenuSubItem>
-                        <Link
-                          href={routes.addons}
-                          className={cn(
-                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
-                            hoverClass,
-                            mounted &&
-                              isPathActive(routes.addons) &&
-                              activeClass
-                          )}
-                        >
-                          Addons
-                        </Link>
-                      </SidebarMenuSubItem>
-                    </SidebarMenuSub>
-                  </CollapsibleContent>
+                      <LayoutDashboard className="h-4 w-4" />
+                      Overview
+                    </Link>
+                  </SidebarMenuButton>
                 </SidebarMenuItem>
-              </Collapsible>
 
-              {/* Team Management */}
-              {userRole === 'owner' ? (
-                // Owner: Collapsible Team menu
-                <Collapsible open={isTeamOpen} onOpenChange={setIsTeamOpen}>
+                {/* Menu Collapsible */}
+                <Collapsible open={isMenuOpen} onOpenChange={setIsMenuOpen}>
                   <SidebarMenuItem>
                     <CollapsibleTrigger asChild>
                       <SidebarMenuButton
@@ -254,17 +172,18 @@ export function AppSidebar({ user }) {
                           "group flex w-full items-center justify-between gap-1 rounded-md px-2 py-1.5 transition",
                           hoverClass,
                           mounted &&
-                            isParentActive(routes.teamMembers, 
-                              routes.teamPermissions 
-                                ? [routes.teamMembers, routes.teamPermissions]
-                                : [routes.teamMembers]
-                            ) &&
+                            isParentActive(routes.menu, [
+                              routes.menu,
+                              routes.menuCategories,
+                              routes.menuTables,
+                              routes.addons,
+                            ]) &&
                             activeClass
                         )}
                       >
                         <div className="flex items-center gap-2">
-                          <Users className="h-4 w-4" />
-                          <span>Team</span>
+                          <ChefHat className="h-4 w-4" />
+                          <span>{userRole === "owner" ? "Setup" : "Menu"}</span>
                         </div>
                         <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
                       </SidebarMenuButton>
@@ -273,96 +192,285 @@ export function AppSidebar({ user }) {
                       <SidebarMenuSub>
                         <SidebarMenuSubItem>
                           <Link
-                            href={routes.teamMembers}
+                            href={routes.menuCategories}
                             className={cn(
                               "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
                               hoverClass,
                               mounted &&
-                                isPathActive(routes.teamMembers) &&
+                                isPathActive(routes.menuCategories) &&
                                 activeClass
                             )}
                           >
-                            Members
+                            Categories
                           </Link>
                         </SidebarMenuSubItem>
-                        {/* Permissions only for owner */}
-                        {routes.teamPermissions && (
-                          <SidebarMenuSubItem>
-                            <Link
-                              href={routes.teamPermissions}
-                              className={cn(
-                                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
-                                hoverClass,
-                                mounted &&
-                                  isPathActive(routes.teamPermissions) &&
-                                  activeClass
-                              )}
-                            >
-                              Permissions
-                            </Link>
-                          </SidebarMenuSubItem>
-                        )}
+                        <SidebarMenuSubItem>
+                          <Link
+                            href={routes.menu}
+                            className={cn(
+                              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                              hoverClass,
+                              mounted &&
+                                isPathActive(routes.menu) &&
+                                activeClass
+                            )}
+                          >
+                            Dishes
+                          </Link>
+                        </SidebarMenuSubItem>
+
+                        <SidebarMenuSubItem>
+                          <Link
+                            href={routes.menuTables}
+                            className={cn(
+                              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                              hoverClass,
+                              mounted &&
+                                isPathActive(routes.menuTables) &&
+                                activeClass
+                            )}
+                          >
+                            Tables
+                          </Link>
+                        </SidebarMenuSubItem>
+
+                        {/* Addons for both owner and manager */}
+                        <SidebarMenuSubItem>
+                          <Link
+                            href={routes.addons}
+                            className={cn(
+                              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                              hoverClass,
+                              mounted &&
+                                isPathActive(routes.addons) &&
+                                activeClass
+                            )}
+                          >
+                            Addons
+                          </Link>
+                        </SidebarMenuSubItem>
                       </SidebarMenuSub>
                     </CollapsibleContent>
                   </SidebarMenuItem>
                 </Collapsible>
-              ) : (
-                // Manager: Simple Team link
-                <SidebarMenuItem>
-                  <SidebarMenuButton asChild>
-                    <Link
-                      href={routes.teamMembers}
-                      className={cn(
-                        "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
-                        hoverClass,
-                        mounted && isPathActive(routes.teamMembers) && activeClass
-                      )}
-                    >
-                      <Users className="h-4 w-4" />
-                      Team
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              )}
 
-              {/* Inventory */}
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild>
-                  <Link
-                    href={routes.inventory}
-                    className={cn(
-                      "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
-                      hoverClass,
-                      mounted && isPathActive(routes.inventory) && activeClass
-                    )}
-                  >
-                    <Box className="h-4 w-4" />
-                    Inventory
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+                {/* Team Management */}
+                {userRole === "owner" ? (
+                  // Owner: Collapsible Team menu
+                  <Collapsible open={isTeamOpen} onOpenChange={setIsTeamOpen}>
+                    <SidebarMenuItem>
+                      <CollapsibleTrigger asChild>
+                        <SidebarMenuButton
+                          className={cn(
+                            "group flex w-full items-center justify-between gap-1 rounded-md px-2 py-1.5 transition",
+                            hoverClass,
+                            mounted &&
+                              isParentActive(
+                                routes.teamMembers,
+                                routes.teamPermissions
+                                  ? [routes.teamMembers, routes.teamPermissions]
+                                  : [routes.teamMembers]
+                              ) &&
+                              activeClass
+                          )}
+                        >
+                          <div className="flex items-center gap-2">
+                            <Users className="h-4 w-4" />
+                            <span>Team</span>
+                          </div>
+                          <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                        </SidebarMenuButton>
+                      </CollapsibleTrigger>
+                      <CollapsibleContent>
+                        <SidebarMenuSub>
+                          <SidebarMenuSubItem>
+                            <Link
+                              href={routes.teamMembers}
+                              className={cn(
+                                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                                hoverClass,
+                                mounted &&
+                                  isPathActive(routes.teamMembers) &&
+                                  activeClass
+                              )}
+                            >
+                              Members
+                            </Link>
+                          </SidebarMenuSubItem>
+                          {/* Permissions only for owner */}
+                          {routes.teamPermissions && (
+                            <SidebarMenuSubItem>
+                              <Link
+                                href={routes.teamPermissions}
+                                className={cn(
+                                  "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                                  hoverClass,
+                                  mounted &&
+                                    isPathActive(routes.teamPermissions) &&
+                                    activeClass
+                                )}
+                              >
+                                Permissions
+                              </Link>
+                            </SidebarMenuSubItem>
+                          )}
+                        </SidebarMenuSub>
+                      </CollapsibleContent>
+                    </SidebarMenuItem>
+                  </Collapsible>
+                ) : (
+                  // Manager: Simple Team link
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild>
+                      <Link
+                        href={routes.teamMembers}
+                        className={cn(
+                          "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                          hoverClass,
+                          mounted &&
+                            isPathActive(routes.teamMembers) &&
+                            activeClass
+                        )}
+                      >
+                        <Users className="h-4 w-4" />
+                        Team
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
 
-              {/* Settings - Only for owner */}
-              {userRole === 'owner' && routes.settings && (
-                <SidebarMenuItem>
-                  <SidebarMenuButton asChild>
-                    <Link
-                      href={routes.settings}
-                      className={cn(
-                        "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
-                        hoverClass,
-                        mounted && isPathActive(routes.settings) && activeClass
-                      )}
-                    >
-                      <Settings className="h-4 w-4" />
-                      Settings
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              )}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+                {/* Inventory */}
+                <Collapsible>
+                  <SidebarMenuItem>
+                    <CollapsibleTrigger asChild>
+                      <SidebarMenuButton
+                        className={cn(
+                          "group flex w-full items-center justify-between gap-1 rounded-md px-2 py-1.5 transition",
+                          hoverClass,
+                          mounted &&
+                            isParentActive(routes.inventory, [
+                              routes.inventoryIngredients,
+                              routes.inventoryUnits,
+
+                              routes.inventoryRecipes,
+                              routes.inventoryStocks,
+                            ]) &&
+                            activeClass
+                        )}
+                      >
+                        <div className="flex items-center gap-2">
+                          <Box className="h-4 w-4" />
+                          <span>Inventory</span>
+                        </div>
+                        <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                      </SidebarMenuButton>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <SidebarMenuSub>
+                        <SidebarMenuSubItem>
+                          <Link
+                            href={routes.inventory}
+                            className={cn(
+                              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                              hoverClass,
+                              mounted &&
+                                isPathActive(routes.inventory) &&
+                                activeClass
+                            )}
+                          >
+                            Overview
+                          </Link>
+                        </SidebarMenuSubItem>
+
+                        <SidebarMenuSubItem>
+                          <Link
+                            href={routes.inventoryIngredients}
+                            className={cn(
+                              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                              hoverClass,
+                              mounted &&
+                                isPathActive(routes.inventoryIngredients) &&
+                                activeClass
+                            )}
+                          >
+                            Ingredients
+                          </Link>
+                        </SidebarMenuSubItem>
+
+                        <SidebarMenuSubItem>
+                          <Link
+                            href={routes.inventoryUnits}
+                            className={cn(
+                              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                              hoverClass,
+                              mounted &&
+                                isPathActive(routes.inventoryUnits) &&
+                                activeClass
+                            )}
+                          >
+                            Units
+                          </Link>
+                        </SidebarMenuSubItem>
+
+                      
+                        <SidebarMenuSubItem>
+                          <Link
+                            href={routes.inventoryRecipes}
+                            className={cn(
+                              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                              hoverClass,
+                              mounted &&
+                                isPathActive(routes.inventoryRecipes) &&
+                                activeClass
+                            )}
+                          >
+                            Recipes
+                          </Link>
+                        </SidebarMenuSubItem>
+
+                        <SidebarMenuSubItem>
+                          <Link
+                            href={routes.inventoryStocks}
+                            className={cn(
+                              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                              hoverClass,
+                              mounted &&
+                                isPathActive(routes.inventoryStocks) &&
+                                activeClass
+                            )}
+                          >
+                            Stocks
+                          </Link>
+                        </SidebarMenuSubItem>
+                      </SidebarMenuSub>
+                    </CollapsibleContent>
+                  </SidebarMenuItem>
+                </Collapsible>
+
+                {/* Settings - Only for owner */}
+                {userRole === "owner" && routes.settings && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild>
+                      <Link
+                        href={routes.settings}
+                        className={cn(
+                          "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                          hoverClass,
+                          mounted &&
+                            isPathActive(routes.settings) &&
+                            activeClass
+                        )}
+                      >
+                        <Settings className="h-4 w-4" />
+                        Settings
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </ScrollArea>
       </SidebarContent>
 
       <SidebarFooter className="border-t p-2.5">

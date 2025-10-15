@@ -1,9 +1,12 @@
+import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
+import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 
 export async function GET(req) {
+  const session = getServerSession(authOptions);
 
-   const restaurantId = 5
+  const restaurantId = session?.user?.restaurantId;
   try {
     const movements = await prisma.stockMovement.findMany({
       where: {
@@ -33,9 +36,10 @@ export async function GET(req) {
 
 // CREATE stock movement (add/remove stock)
 export async function POST(req) {
+  const session = getServerSession(authOptions);
+  const userId = session?.user?.id;
 
-  const userId = 5
-  const restaurantId = 5
+  const restaurantId = session?.user?.restaurantId;
   try {
     const body = await req.json();
     const { ingredientId, movementType, quantity, unitId, cost, notes } = body;

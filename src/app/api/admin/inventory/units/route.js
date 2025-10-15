@@ -1,22 +1,28 @@
+import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
+import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 
 export async function GET(req) {
-  const restaurantId = 5;
+  const session = getServerSession(authOptions);
+
+  const restaurantId = session?.user?.restaurantId;
   try {
     const units = await prisma.unit.findMany({
       where: { isDeleted: false, restaurantId },
     });
 
-   return NextResponse.json({ units }, { status: 200 });
+    return NextResponse.json({ success: true, units });
   } catch (error) {
-   return NextResponse.json(error)
+    return NextResponse.json(error);
   }
 }
 
 export async function POST(req) {
+  const session = await getServerSession(authOptions);
+
+  const restaurantId = session.user.restaurantId
   try {
-    const restaurantId = 5;
     const body = await req.json();
     const { name, symbol, unitType } = body;
 
@@ -32,7 +38,7 @@ export async function POST(req) {
         name,
         symbol,
         unitType,
-        restaurantId,
+        restaurantId
       },
     });
 

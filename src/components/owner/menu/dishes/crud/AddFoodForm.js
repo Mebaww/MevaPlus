@@ -92,7 +92,7 @@ export default function AddFoodForm({ onClose, categories }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4 pr-2">
       {/* Name + Price */}
-      <div className="flex flex-col sm:flex-row gap-4">
+      <div className="flex flex-col sm:flex-row gap-n4">
         <div className="flex-1 mt-1">
           <label className="block text-sm font-medium my-1">Food Name</label>
           <Input

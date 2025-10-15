@@ -25,6 +25,7 @@ import axios from "axios";
 import { useRouter } from "next/navigation";
 import { updateFoodSchema } from "@/lib/schema/forms";
 import { ImagePickerModal } from "./ImagePicker";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 export function EditDishDialog({ dish, categories, onUpdate }) {
   const [name, setName] = useState(dish.name || "");
@@ -102,7 +103,6 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
       dataToSend.isFasting = parsedData.isFasting;
     }
 
-  
     if (parsedData.imageUrl !== (dish.image || "")) {
       dataToSend.imageUrl = parsedData.imageUrl;
     }
@@ -136,158 +136,164 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto bg-card p-6 sm:p-8">
-        <DialogHeader>
-          <DialogTitle className="text-2xl font-bold">Edit Dish</DialogTitle>
-        </DialogHeader>
+        <ScrollArea>
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-bold">Edit Dish</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5 mt-4">
+            <div className="flex flex-col space-y-1">
+              <label
+                htmlFor="name"
+                className="text-sm font-medium text-muted-foreground"
+              >
+                Name
+              </label>
+              <input
+                id="name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="bg-card  border border-gray-300 rounded-md px-3 py-2 text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              />
+            </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5 mt-4">
-          <div className="flex flex-col space-y-1">
-            <label htmlFor="name" className="text-sm font-medium text-muted-foreground">
-              Name
-            </label>
-            <input
-              id="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="bg-card  border border-gray-300 rounded-md px-3 py-2 text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-
-          <div className="flex flex-col space-y-1">
-            <label
-              htmlFor="price"
-              className="text-sm font-medium text-muted-foreground"
-            >
-              Price
-            </label>
-            <input
-              id="price"
-              type="number"
-              step="0.01"
-              value={price}
-              onChange={(e) => setPrice(parseFloat(e.target.value))}
-              className="bg-card border border-gray-300 rounded-md px-3 py-2 text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-
-          <div className="flex flex-col space-y-1 md:col-span-2">
-            <label
-              htmlFor="category"
-              className="text-sm font-medium text-muted-foreground"
-            >
-              Category
-            </label>
-            <Select
-              value={categoryIdString}
-              onValueChange={setCategoryIdString}
-            >
-              <SelectTrigger
-                id="category"
+            <div className="flex flex-col space-y-1">
+              <label
+                htmlFor="price"
+                className="text-sm font-medium text-muted-foreground"
+              >
+                Price
+              </label>
+              <input
+                id="price"
+                type="number"
+                step="0.01"
+                value={price}
+                onChange={(e) => setPrice(parseFloat(e.target.value))}
                 className="bg-card border border-gray-300 rounded-md px-3 py-2 text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              >
-                <SelectValue placeholder="Select category" />
-              </SelectTrigger>
-              <SelectContent className="bg-card border border-gray-300 rounded-md shadow-lg">
-                {categories.map((cat) => (
-                  <SelectItem key={cat.id} value={String(cat.id)}>
-                    {cat.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col md:flex-row md:items-center gap-4 md:col-span-2 mt-2">
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="isAvailable"
-                checked={isAvailable}
-                onCheckedChange={setIsAvailable}
-                className="border-gray-300"
               />
-              <label
-                htmlFor="isAvailable"
-                className="text-sm font-medium text-muted-foreground cursor-pointer"
-              >
-                Available
-              </label>
             </div>
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="isFasting"
-                checked={isFasting}
-                onCheckedChange={setIsFasting}
-                className="border-gray-300 bg-card"
-              />
+
+            <div className="flex flex-col space-y-1 md:col-span-2">
               <label
-                htmlFor="isFasting"
-                className="text-sm font-medium text-muted-foreground cursor-pointer"
+                htmlFor="category"
+                className="text-sm font-medium text-muted-foreground"
               >
-                Fasting
+                Category
               </label>
-            </div>
-          </div>
-
-          <div className="flex flex-col space-y-1 md:col-span-2">
-            <label
-              htmlFor="description"
-              className="text-sm font-medium text-muted-foreground"
-            >
-              Description
-            </label>
-            <textarea
-              id="description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full border border-gray-300 rounded-md p-3 bg-card text-card-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              rows={4}
-            />
-          </div>
-
-          {/* Image Picker Section */}
-          <div className="flex flex-col space-y-1 md:col-span-2">
-            <label className="text-sm font-medium text-muted-foreground">Image</label>
-            <div className="flex items-center gap-4">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsImageModalOpen(true)}
+              <Select
+                value={categoryIdString}
+                onValueChange={setCategoryIdString}
               >
-                Choose Image
-              </Button>
-              {imageUrl && (
-                <Image
-                  src={imageUrl}
-                  alt="Dish Preview"
-                  width={64}
-                  height={64}
-                  className="w-16 h-16 object-cover border rounded-md"
+                <SelectTrigger
+                  id="category"
+                  className="bg-card border border-gray-300 rounded-md px-3 py-2 text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <SelectValue placeholder="Select category" />
+                </SelectTrigger>
+                <SelectContent className="bg-card border border-gray-300 rounded-md shadow-lg">
+                  {categories.map((cat) => (
+                    <SelectItem key={cat.id} value={String(cat.id)}>
+                      {cat.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex flex-col md:flex-row md:items-center gap-4 md:col-span-2 mt-2">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="isAvailable"
+                  checked={isAvailable}
+                  onCheckedChange={setIsAvailable}
+                  className="border-gray-300"
                 />
-              )}
+                <label
+                  htmlFor="isAvailable"
+                  className="text-sm font-medium text-muted-foreground cursor-pointer"
+                >
+                  Available
+                </label>
+              </div>
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="isFasting"
+                  checked={isFasting}
+                  onCheckedChange={setIsFasting}
+                  className="border-gray-300 bg-card"
+                />
+                <label
+                  htmlFor="isFasting"
+                  className="text-sm font-medium text-muted-foreground cursor-pointer"
+                >
+                  Fasting
+                </label>
+              </div>
+            </div>
+
+            <div className="flex flex-col space-y-1 md:col-span-2">
+              <label
+                htmlFor="description"
+                className="text-sm font-medium text-muted-foreground"
+              >
+                Description
+              </label>
+              <textarea
+                id="description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="w-full border border-gray-300 rounded-md p-3 bg-card text-card-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                rows={4}
+              />
+            </div>
+
+            {/* Image Picker Section */}
+            <div className="flex flex-col space-y-1 md:col-span-2">
+              <label className="text-sm font-medium text-muted-foreground">
+                Image
+              </label>
+              <div className="flex items-center gap-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsImageModalOpen(true)}
+                >
+                  Choose Image
+                </Button>
+                {imageUrl && (
+                  <Image
+                    src={imageUrl}
+                    alt="Dish Preview"
+                    width={64}
+                    height={64}
+                    className="w-16 h-16 object-cover border rounded-md"
+                  />
+                )}
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="mt-6 flex justify-end">
-          <Button
-          variant={'secondary'}
-            onClick={handleUpdate}
-            disabled={loading}
-            className="px-6 py-2 text-base font-semibold rounded-md transition-colors duration-200 ease-in-out"
-          >
-            {loading ? "Updating..." : "Update Dish"}
-          </Button>
-        </div>
+          <div className="mt-6 flex justify-end">
+            <Button
+              variant={"secondary"}
+              onClick={handleUpdate}
+              disabled={loading}
+              className="px-6 py-2 text-base font-semibold rounded-md transition-colors duration-200 ease-in-out"
+            >
+              {loading ? "Updating..." : "Update Dish"}
+            </Button>
+          </div>
 
-        {/* Image Picker Modal */}
-        <ImagePickerModal
-          isOpen={isImageModalOpen}
-          onClose={() => setIsImageModalOpen(false)}
-          onSelect={(selectedUrl) => {
-            setImageUrl(selectedUrl);
-            setIsImageModalOpen(false);
-          }}
-        />
+          {/* Image Picker Modal */}
+          <ImagePickerModal
+            isOpen={isImageModalOpen}
+            onClose={() => setIsImageModalOpen(false)}
+            onSelect={(selectedUrl) => {
+              setImageUrl(selectedUrl);
+              setIsImageModalOpen(false);
+            }}
+          />
+        </ScrollArea>
       </DialogContent>
     </Dialog>
   );
