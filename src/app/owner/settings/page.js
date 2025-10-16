@@ -53,9 +53,9 @@ export default function TenantSettingsPage() {
   });
 
   const [settings, setSettings] = useState({
-    taxRate: 0,
-    currencyCode: "ETB",
     lowStockNotificationsEnabled: false,
+    trackIngredients: false
+
   });
 
   const [changedProfileFields, setChangedProfileFields] = useState({});
@@ -374,7 +374,7 @@ export default function TenantSettingsPage() {
           </CardHeader>
           <CardContent className="space-y-8">
             {/* Financial */}
-            <div className="space-y-6">
+            {/* <div className="space-y-6">
               <h3 className="text-lg font-semibold">💰 Financial Settings</h3>
               <div className="space-y-2">
                 <Label htmlFor="taxRate">Tax Rate (%)</Label>
@@ -410,15 +410,14 @@ export default function TenantSettingsPage() {
                   </SelectContent>
                 </Select>
               </div>
-            </div>
+            </div> */}
 
             {/* Operational */}
             <div className="space-y-6">
-              <h3 className="text-lg font-semibold">🛠 Operational Settings</h3>
               <div className="flex items-start justify-between">
-                <div>
+                <div className="">
                   <Label htmlFor="lowStock">Low Stock Notifications</Label>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Alerts when inventory reaches low levels.
                   </p>
                 </div>
@@ -434,7 +433,26 @@ export default function TenantSettingsPage() {
                 />
               </div>
             </div>
-
+        <div className="space-y-6">
+              <div className="flex items-start justify-between">
+                <div className="">
+                  <Label htmlFor="TrackIngredient">Track Ingredient Stock</Label>
+                  <p className="text-xs text-muted-foreground">
+                 Real time stock tracking when Dishes gets ordered for dine in and delivery
+                  </p>
+                </div>
+                <Switch
+                  id="Track Ingredient"
+                  checked={settings.trackIngredients ?? false}
+                  onCheckedChange={(checked) =>
+                    handleChangeSettings(
+                      "trackIngredients",
+                      checked
+                    )
+                  }
+                />
+              </div>
+            </div>
             {/* Save All */}
             <div className="flex justify-end">
               <Button onClick={handleSaveSettings} disabled={savingSettings}>

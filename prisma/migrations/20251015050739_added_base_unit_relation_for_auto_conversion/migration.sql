@@ -1,0 +1,9 @@
+-- AlterTable
+ALTER TABLE "Unit" ADD COLUMN     "baseUnitId" INTEGER,
+ADD COLUMN     "conversionFactor" DOUBLE PRECISION,
+ADD COLUMN     "isBaseUnit" BOOLEAN NOT NULL DEFAULT false,
+ADD COLUMN     "isDefault" BOOLEAN NOT NULL DEFAULT false,
+ADD COLUMN     "priority" INTEGER NOT NULL DEFAULT 0;
+
+-- AddForeignKey
+ALTER TABLE "Unit" ADD CONSTRAINT "Unit_baseUnitId_fkey" FOREIGN KEY ("baseUnitId") REFERENCES "Unit"("id") ON DELETE SET NULL ON UPDATE CASCADE;

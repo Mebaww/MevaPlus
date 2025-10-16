@@ -29,12 +29,16 @@ import {
   Search,
   ChevronDown,
   Table as TableIcon,
+  Plus,
 } from "lucide-react";
 import { format, subDays, startOfMonth, endOfMonth } from "date-fns";
 import { cn } from "@/lib/utils";
+import ManualStockAdjustmentDialog from "@/components/admin/shared/stock/StockAdjustment";
 
 export default function InventoryStocks() {
-  const [data, setData] = useState([]);
+  const [stockMovements, setStockMovements] = useState([]);
+  const [ingredients, setIngredients] = useState([]);
+  const [units, setUnits] = useState([]);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
@@ -46,16 +50,48 @@ export default function InventoryStocks() {
   const [viewMode, setViewMode] = useState("table");
   const [expandedRows, setExpandedRows] = useState(new Set());
   const [showFilters, setShowFilters] = useState(false);
+  const [adjustmentDialogOpen, setAdjustmentDialogOpen] = useState(false);
 
   const fetchData = async () => {
     setLoading(true);
     try {
       const res = await axios.get("/api/admin/inventory/stock-movements");
       if (res.status === 200) {
-        setData(res.data?.data || []);
+        const movements = res.data?.data || [];
+        setStockMovements(movements);
+
+        // Extract ingredients and units from the stock movements data
+        const extractedIngredients = [];
+        const extractedUnits = new Set();
+
+        movements.forEach((movement) => {
+          if (
+            movement.ingredient &&
+            !extractedIngredients.find((i) => i.id === movement.ingredient.id)
+          ) {
+            extractedIngredients.push(movement.ingredient);
+          }
+          if (
+            movement.unit &&
+            !Array.from(extractedUnits).find((u) => u.id === movement.unit.id)
+          ) {
+            extractedUnits.add(movement.unit);
+          }
+          if (
+            movement.ingredient?.unit &&
+            !Array.from(extractedUnits).find(
+              (u) => u.id === movement.ingredient.unit.id
+            )
+          ) {
+            extractedUnits.add(movement.ingredient.unit);
+          }
+        });
+
+        setIngredients(extractedIngredients);
+        setUnits(Array.from(extractedUnits));
       }
     } catch (error) {
-      console.error("Error fetching data:", error);
+      console.error("Error fetching stock movements:", error);
       toast.error("Failed to load stock movements");
     } finally {
       setLoading(false);
@@ -68,21 +104,24 @@ export default function InventoryStocks() {
 
   // Analytics calculations
   const analytics = useMemo(() => {
-    const totalMovements = data.length;
-    const totalValue = data.reduce((sum, item) => sum + (item.cost || 0), 0);
-    const purchaseValue = data
+    const totalMovements = stockMovements.length;
+    const totalValue = stockMovements.reduce(
+      (sum, item) => sum + (item.cost || 0),
+      0
+    );
+    const purchaseValue = stockMovements
       .filter((item) => item.movementType === "PURCHASE")
       .reduce((sum, item) => sum + (item.cost || 0), 0);
-    const consumptionValue = data
+    const consumptionValue = stockMovements
       .filter((item) => item.movementType === "CONSUMPTION")
       .reduce((sum, item) => sum + (item.cost || 0), 0);
 
-    const movementTypes = data.reduce((acc, item) => {
+    const movementTypes = stockMovements.reduce((acc, item) => {
       acc[item.movementType] = (acc[item.movementType] || 0) + 1;
       return acc;
     }, {});
 
-    const topIngredients = data.reduce((acc, item) => {
+    const topIngredients = stockMovements.reduce((acc, item) => {
       const ingredientName = item.ingredient?.name;
       if (ingredientName) {
         if (!acc[ingredientName]) {
@@ -111,10 +150,10 @@ export default function InventoryStocks() {
         .sort((a, b) => b.totalCost - a.totalCost)
         .slice(0, 10),
     };
-  }, [data]);
+  }, [stockMovements]);
 
   const filteredData = useMemo(() => {
-    return data.filter((item) => {
+    return stockMovements.filter((item) => {
       const matchesSearch = item.ingredient?.name
         ?.toLowerCase()
         .includes(search.toLowerCase());
@@ -132,17 +171,17 @@ export default function InventoryStocks() {
           movementDate <= new Date(dateRange.end + "T23:59:59"));
       return matchesSearch && matchesType && matchesCategory && matchesDate;
     });
-  }, [data, search, typeFilter, categoryFilter, dateRange]);
+  }, [stockMovements, search, typeFilter, categoryFilter, dateRange]);
 
   const categories = useMemo(() => {
     const cats = new Set();
-    data.forEach((item) => {
+    stockMovements.forEach((item) => {
       if (item.ingredient?.category) {
         cats.add(item.ingredient.category);
       }
     });
     return Array.from(cats);
-  }, [data]);
+  }, [stockMovements]);
 
   const toggleRowExpansion = (id) => {
     const newExpanded = new Set(expandedRows);
@@ -213,7 +252,31 @@ export default function InventoryStocks() {
   };
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
+    <div className="space-y-6 p-4 md:p-4">
+      <div className="flex justify-end">
+        <Button
+          variant="default"
+          size="sm"
+          onClick={() => setAdjustmentDialogOpen(true)}
+          className="flex items-center gap-2"
+        >
+          <Plus className="w-4 h-4" />
+          Adjust Stock
+        </Button>
+      </div>
+
+      {/* Manual Stock Adjustment Dialog */}
+      <ManualStockAdjustmentDialog
+        open={adjustmentDialogOpen}
+        onClose={() => setAdjustmentDialogOpen(false)}
+        ingredients={ingredients}
+        units={units}
+        onSuccess={() => {
+          fetchData(); // Refresh the data
+          toast.success("Stock adjustment completed!");
+        }}
+      />
+
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         <Card className="col-span-2 lg:col-span-1">
@@ -300,7 +363,7 @@ export default function InventoryStocks() {
             {/* Primary Actions */}
             <div className="flex items-center gap-2 flex-wrap">
               {/* View Toggle */}
-              <div className="flex border rounded-lg overflow-hidden">
+              <div className="flex border rounded-lg ">
                 <Button
                   variant={viewMode === "table" ? "default" : "ghost"}
                   size="sm"
@@ -662,7 +725,7 @@ export default function InventoryStocks() {
                           )}
                         </TableCell>
                         <TableCell>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1">
                             <span
                               className={cn(
                                 "text-sm",
@@ -708,9 +771,9 @@ export default function InventoryStocks() {
                             onClick={() => toggleRowExpansion(item.id)}
                           >
                             {expandedRows.has(item.id) ? (
-                              <EyeOff className="w-4 h-4" />
+                              <EyeOff className="w-3 h-3" />
                             ) : (
-                              <Eye className="w-4 h-4" />
+                              <Eye className="w-3 h-3" />
                             )}
                           </Button>
                         </TableCell>

@@ -12,7 +12,10 @@ export async function POST(req) {
     // Extract JSON fields
     const dataJson = formData.get("data");
     if (!dataJson) {
-      return NextResponse.json({ message: "Missing registration data" }, { status: 400 });
+      return NextResponse.json(
+        { message: "Missing registration data" },
+        { status: 400 }
+      );
     }
     const body = JSON.parse(dataJson);
 
@@ -39,7 +42,10 @@ export async function POST(req) {
 
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
-      return NextResponse.json({ message: "Email already exists" }, { status: 409 });
+      return NextResponse.json(
+        { message: "Email already exists" },
+        { status: 409 }
+      );
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -86,10 +92,215 @@ export async function POST(req) {
             owner: { connect: { id: newUser.id } },
           },
         });
+        // Weight units
+        const kg = await tx.unit.create({
+          data: {
+            name: "Kilogram",
+            symbol: "kg",
+            unitType: "WEIGHT",
+            isBaseUnit: true,
+            isDefault: true,
+            isSystem: true,
+            restaurantId: restaurant.id,
+          },
+        });
+        await tx.unit.createMany({
+          data: [
+            {
+              name: "Gram",
+              symbol: "g",
+              unitType: "WEIGHT",
+              baseUnitId: kg.id,
+              conversionFactor: 0.001,
+              isSystem: true,
+              restaurantId: restaurant.id,
+            },
+            {
+              name: "Milligram",
+              symbol: "mg",
+              unitType: "WEIGHT",
+              baseUnitId: kg.id,
+              conversionFactor: 0.000001,
+              isSystem: true,
+              restaurantId: restaurant.id,
+            },
+            {
+              name: "Pound",
+              symbol: "lb",
+              unitType: "WEIGHT",
+              baseUnitId: kg.id,
+              conversionFactor: 0.453592,
+              isSystem: true,
+              restaurantId: restaurant.id,
+            },
+            {
+              name: "Ounce",
+              symbol: "oz",
+              unitType: "WEIGHT",
+              baseUnitId: kg.id,
+              conversionFactor: 0.0283495,
+              isSystem: true,
+              restaurantId: restaurant.id,
+            },
+          ],
+        });
 
-        await tx.userSettings.create({ data: { user: { connect: { id: newUser.id } } } });
+        // Volume units
+        const liter = await tx.unit.create({
+          data: {
+            name: "Liter",
+            symbol: "L",
+            unitType: "VOLUME",
+            isBaseUnit: true,
+            isDefault: true,
+            isSystem: true,
+            restaurantId: restaurant.id,
+          },
+        });
+        await tx.unit.createMany({
+          data: [
+            {
+              name: "Milliliter",
+              symbol: "ml",
+              unitType: "VOLUME",
+              baseUnitId: liter.id,
+              conversionFactor: 0.001,
+              isSystem: true,
+              restaurantId: restaurant.id,
+            },
+            {
+              name: "Cup",
+              symbol: "cup",
+              unitType: "VOLUME",
+              baseUnitId: liter.id,
+              conversionFactor: 0.24,
+              isSystem: true,
+              restaurantId: restaurant.id,
+            },
+            {
+              name: "Tablespoon",
+              symbol: "tbsp",
+              unitType: "VOLUME",
+              baseUnitId: liter.id,
+              conversionFactor: 0.015,
+              isSystem: true,
+              restaurantId: restaurant.id,
+            },
+            {
+              name: "Teaspoon",
+              symbol: "tsp",
+              unitType: "VOLUME",
+              baseUnitId: liter.id,
+              conversionFactor: 0.005,
+              isSystem: true,
+              restaurantId: restaurant.id,
+            },
+          ],
+        });
 
-        await tx.restaurantSettings.create({ data: { restaurant: { connect: { id: restaurant.id } } } });
+        // Count units
+        const piece = await tx.unit.create({
+          data: {
+            name: "Piece",
+            symbol: "pc",
+            unitType: "COUNT",
+            isBaseUnit: true,
+            isDefault: true,
+            isSystem: true,
+            restaurantId: restaurant.id,
+          },
+        });
+        await tx.unit.createMany({
+          data: [
+            {
+              name: "Dozen",
+              symbol: "dz",
+              unitType: "COUNT",
+              baseUnitId: piece.id,
+              conversionFactor: 12,
+              isSystem: true,
+              restaurantId: restaurant.id,
+            },
+            {
+              name: "Pack",
+              symbol: "pk",
+              unitType: "COUNT",
+              baseUnitId: piece.id,
+              conversionFactor: 1,
+              isSystem: true,
+              restaurantId: restaurant.id,
+            },
+            {
+              name: "Box",
+              symbol: "bx",
+              unitType: "COUNT",
+              baseUnitId: piece.id,
+              conversionFactor: 1,
+              isSystem: true,
+              restaurantId: restaurant.id,
+            },
+            {
+              name: "Set",
+              symbol: "set",
+              unitType: "COUNT",
+              baseUnitId: piece.id,
+              conversionFactor: 1,
+              isSystem: true,
+              restaurantId: restaurant.id,
+            },
+          ],
+        });
+
+        // Length (for packaging, rolls, etc.)
+        const meter = await tx.unit.create({
+          data: {
+            name: "Meter",
+            symbol: "m",
+            unitType: "LENGTH",
+            isBaseUnit: true,
+            isSystem: true,
+            restaurantId: restaurant.id,
+          },
+        });
+        await tx.unit.createMany({
+          data: [
+            {
+              name: "Centimeter",
+              symbol: "cm",
+              unitType: "LENGTH",
+              baseUnitId: meter.id,
+              conversionFactor: 0.01,
+              isSystem: true,
+              restaurantId: restaurant.id,
+            },
+            {
+              name: "Millimeter",
+              symbol: "mm",
+              unitType: "LENGTH",
+              baseUnitId: meter.id,
+              conversionFactor: 0.001,
+              isSystem: true,
+              restaurantId: restaurant.id,
+            },
+            {
+              name: "Inch",
+              symbol: "in",
+              unitType: "LENGTH",
+              baseUnitId: meter.id,
+              conversionFactor: 0.0254,
+              isSystem: true,
+              restaurantId: restaurant.id,
+            },
+          ],
+        });
+
+        await tx.userSettings.create({
+          data: { user: { connect: { id: newUser.id } } },
+        });
+
+        await tx.restaurantSettings.create({
+          data: { restaurant: { connect: { id: restaurant.id } } },
+        });
 
         await tx.user.update({
           where: { id: newUser.id },

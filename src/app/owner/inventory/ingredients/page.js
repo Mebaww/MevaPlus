@@ -47,7 +47,7 @@ export default function IngredientsPage() {
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [stockFilter, setStockFilter] = useState("ALL");
   const [showFilters, setShowFilters] = useState(false);
-  const [viewMode, setViewMode] = useState("table"); // 'table' or 'cards'
+  const [viewMode, setViewMode] = useState("table");
   const [formData, setFormData] = useState({
     name: "",
     description: "",

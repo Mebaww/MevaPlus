@@ -4,9 +4,9 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 
 export async function GET(req) {
-  const session = getServerSession(authOptions);
-
+  const session = await getServerSession(authOptions);
   const restaurantId = session?.user?.restaurantId;
+
   try {
     const movements = await prisma.stockMovement.findMany({
       where: {
@@ -18,15 +18,16 @@ export async function GET(req) {
         },
         unit: true,
         user: {
-          select: { id: true, name: true },
+          select: { id: true, name: true, email: true },
         },
       },
-      orderBy: { movementDate: "desc" },
-      take: 50,
+      orderBy: { movementDate: "asc" },
+      take: 100, // Increased limit for better data
     });
 
     return NextResponse.json({ success: true, data: movements });
   } catch (error) {
+    console.error("Error fetching stock movements:", error);
     return NextResponse.json(
       { success: false, error: "Failed to fetch stock movements" },
       { status: 500 }
@@ -34,17 +35,24 @@ export async function GET(req) {
   }
 }
 
-// CREATE stock movement (add/remove stock)
 export async function POST(req) {
-  const session = getServerSession(authOptions);
-  const userId = session?.user?.id;
+  const session = await getServerSession(authOptions);
+  
+  if (!session) {
+    return NextResponse.json(
+      { success: false, error: "Not authenticated" },
+      { status: 401 }
+    );
+  }
 
-  const restaurantId = session?.user?.restaurantId;
+  const userId = session.user.id;
+  const restaurantId = session.user.restaurantId;
+
   try {
     const body = await req.json();
-    const { ingredientId, movementType, quantity, unitId, cost, notes } = body;
+    const { ingredientId, movementType, quantity, unitId, cost, notes, movementDate } = body;
 
-    if (!ingredientId || !movementType || !quantity || !unitId) {
+    if (!ingredientId || !movementType || quantity === undefined || !unitId) {
       return NextResponse.json(
         { success: false, error: "Missing required fields" },
         { status: 400 }
@@ -52,9 +60,16 @@ export async function POST(req) {
     }
 
     const result = await prisma.$transaction(async (tx) => {
-      // 1. Get current ingredient
+      // 1. Get current ingredient with proper relations
       const ingredient = await tx.ingredient.findFirst({
-        where: { id: ingredientId, restaurantId },
+        where: { 
+          id: parseInt(ingredientId), 
+          restaurantId,
+          isDeleted: false 
+        },
+        include: {
+          unit: true,
+        },
       });
 
       if (!ingredient) {
@@ -64,11 +79,12 @@ export async function POST(req) {
       // 2. Calculate new stock
       const previousStock = ingredient.currentStock;
       let newStock = previousStock;
+      let finalQuantity = parseFloat(quantity);
 
       if (movementType === "PURCHASE" || movementType === "ADJUSTMENT") {
-        newStock += quantity;
+        newStock += finalQuantity;
       } else if (movementType === "CONSUMPTION" || movementType === "WASTE") {
-        newStock -= quantity;
+        newStock -= Math.abs(finalQuantity);
         if (newStock < 0) throw new Error("Insufficient stock");
       }
 
@@ -80,33 +96,41 @@ export async function POST(req) {
             ? "LOW_STOCK"
             : "IN_STOCK";
 
-      // 4. Create stock movement
+      // 4. Create stock movement with all tracking data
       const stockMovement = await tx.stockMovement.create({
         data: {
-          ingredientId,
+          ingredientId: parseInt(ingredientId),
           movementType,
-          quantity:
-            movementType === "CONSUMPTION" || movementType === "WASTE"
-              ? -quantity
-              : quantity,
-          unitId,
+          quantity: finalQuantity, // Store the actual quantity (positive/negative)
+          unitId: parseInt(unitId),
           userId,
           previousStock,
           newStock,
-          cost,
-          notes,
+          cost: cost ? parseFloat(cost) : null,
+          notes: notes || `Manual ${movementType.toLowerCase()}`,
+          movementDate: movementDate ? new Date(movementDate) : new Date(),
           restaurantId,
         },
         include: {
-          ingredient: { include: { unit: true } },
+          ingredient: { 
+            include: { 
+              unit: true,
+            } 
+          },
           unit: true,
-          user: { select: { id: true, name: true } },
+          user: { 
+            select: { 
+              id: true, 
+              name: true, 
+              email: true 
+            } 
+          },
         },
       });
 
-      // 5. Update ingredient stock
+      // 5. Update ingredient stock and status
       await tx.ingredient.update({
-        where: { id: ingredientId },
+        where: { id: parseInt(ingredientId) },
         data: {
           currentStock: newStock,
           stockStatus,
@@ -133,6 +157,7 @@ export async function POST(req) {
         { status: 400 }
       );
     }
+    
     return NextResponse.json(
       { success: false, error: "Failed to process stock movement" },
       { status: 500 }

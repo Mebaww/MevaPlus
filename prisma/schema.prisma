@@ -61,6 +61,7 @@ enum UnitType {
   VOLUME
   COUNT
   LIQUID
+  LENGTH
 }
 
 enum StockStatus {
@@ -184,6 +185,7 @@ model RestaurantSettings {
   taxRate                      Float      @default(0)
   currencyCode                 String     @default("ETB")
   lowStockNotificationsEnabled Boolean    @default(true)
+  trackIngredients             Boolean    @default(false)
 }
 
 // ===== INVITATIONS =====
@@ -474,19 +476,15 @@ model Unit {
   symbol       String
   unitType     UnitType
   
-  // Conversion fields
   baseUnitId   Int?      
   baseUnit     Unit?     @relation("UnitConversions", fields: [baseUnitId], references: [id])
   conversionFactor Float? 
+  isDefault    Boolean    @default(false)
+  isBaseUnit   Boolean    @default(false)
+  priority     Int        @default(0)
   
   restaurantId Int
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
-  
-  // Auto-detection fields
-  isDefault    Boolean    @default(false)
-  isBaseUnit   Boolean    @default(false) // Mark base units for each type
-  priority     Int        @default(0)     // Sort order for suggestions
-  
   ingredients    Ingredient[]
   recipeItems    RecipeItem[]
   stockMovements StockMovement[]
@@ -498,6 +496,7 @@ model Unit {
   @@unique([symbol, restaurantId, isDeleted])
   Unit Unit[] @relation("UnitConversions")
 }
+
 
 model Ingredient {
   id           Int        @id @default(autoincrement())
@@ -660,7 +659,7 @@ model Supplier {
   isActive      Boolean    @default(true)
   isDeleted     Boolean    @default(false)
   deletedAt     DateTime?
-
+  
   purchaseOrders PurchaseOrder[]
 
   @@unique([name, restaurantId, isDeleted])

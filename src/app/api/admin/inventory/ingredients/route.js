@@ -1,12 +1,22 @@
+import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
+import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 
 // GET all ingredients
 export async function GET() {
+
+  const session = await getServerSession(authOptions)
+  const restaurantId = session?.user?.restaurantId
+
+    if (!restaurantId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
   try {
     const ingredients = await prisma.ingredient.findMany({
       where: { 
-        restaurantId: 5,
+        restaurantId,
         isDeleted: false 
       },
       include: {
@@ -26,6 +36,13 @@ export async function GET() {
 
 // CREATE new ingredient (no stock yet)
 export async function POST(req) {
+  
+  const session = await getServerSession(authOptions)
+  const restaurantId = session?.user?.restaurantId
+
+    if (!restaurantId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
   try {
     const body = await req.json();
     const { name, description, category, unitId, costPerUnit = 0, minStock = 0, trackExpiry = false } = body;

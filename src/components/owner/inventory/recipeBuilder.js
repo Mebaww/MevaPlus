@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -20,10 +20,51 @@ import {
   ChevronRight,
   Calculator,
   X,
+  Edit,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+
+// Production-ready convertUnit function with error handling
+export function convertUnit(quantity, fromUnitId, toUnitId, units) {
+  if (!quantity || !fromUnitId || !toUnitId || !units?.length) return 0;
+
+  try {
+    const fromUnit = units.find(u => u.id === fromUnitId);
+    const toUnit = units.find(u => u.id === toUnitId);
+    
+    if (!fromUnit || !toUnit) {
+      console.warn(`Units not found: from=${fromUnitId}, to=${toUnitId}`);
+      return quantity;
+    }
+    
+    // If same unit, no conversion needed
+    if (fromUnit.id === toUnit.id) return quantity;
+    
+    // If different unit types, cannot convert
+    if (fromUnit.unitType !== toUnit.unitType) {
+      console.warn(`Incompatible unit types: ${fromUnit.unitType} vs ${toUnit.unitType}`);
+      return quantity;
+    }
+
+    // Convert to base unit first
+    let quantityInBase = quantity;
+    if (!fromUnit.isBaseUnit && fromUnit.conversionFactor) {
+      quantityInBase = quantity * fromUnit.conversionFactor;
+    }
+
+    // Convert from base unit to target unit
+    if (!toUnit.isBaseUnit && toUnit.conversionFactor) {
+      return quantityInBase / toUnit.conversionFactor;
+    }
+
+    return quantityInBase;
+  } catch (error) {
+    console.error("Unit conversion error:", error);
+    return quantity;
+  }
+}
 
 export default function RecipeBuilderDialog({
   open,
@@ -31,7 +72,6 @@ export default function RecipeBuilderDialog({
   dishes = [],
   units = [],
   ingredients = [],
-  initialDishId = null,
   initialRecipe = null,
   onSaved = () => {},
 }) {
@@ -47,51 +87,108 @@ export default function RecipeBuilderDialog({
     if (initialRecipe) {
       setSelectedDish(initialRecipe.dish);
       setSelectedIngredients(
-        initialRecipe.recipeItems.map((item) => ({
-          ingredientId: item.ingredient.id.toString(),
-          quantity: item.quantity.toString(),
-          unit: item.unit.id.toString(),
-          isOptional: item.isOptional || false,
-          notes: item.notes || "",
-          wasteFactor: item.wasteFactor || 0,
-        }))
+        initialRecipe.recipeItems.map((item) => {
+          const ingredient = ingredients.find(i => i.id === item.ingredient.id);
+          const selectedUnit = units.find(u => u.id === item.unit.id);
+          
+          let displayQuantity = item.displayQuantity?.toString() || item.quantity.toString();
+          
+          // Convert from base units back to display units for editing
+          if (ingredient && selectedUnit && item.quantity) {
+            try {
+              const quantityInDisplayUnits = convertUnit(
+                parseFloat(item.quantity),
+                ingredient.unitId, // From base unit
+                selectedUnit.id,   // To display unit
+                units
+              );
+              displayQuantity = quantityInDisplayUnits.toString();
+            } catch (error) {
+              console.warn("Failed to convert quantity for editing:", error);
+            }
+          }
+
+          return {
+            ingredientId: item.ingredient.id.toString(),
+            quantity: displayQuantity,
+            unit: item.unit.id.toString(),
+            isOptional: item.isOptional || false,
+            notes: item.notes || "",
+            wasteFactor: item.wasteFactor || 0,
+          };
+        })
       );
     } else {
       setSelectedDish(null);
       setSelectedIngredients([]);
     }
     setStep(1);
-  }, [open, initialRecipe]);
+  }, [open, initialRecipe, ingredients, units]);
 
-  // Calculate costs
-  const costs = selectedIngredients.reduce(
-    (acc, item) => {
-      const ingredient = ingredients.find(
-        (ing) => ing.id === parseInt(item.ingredientId)
-      );
+  // Memoized ingredient + cost calculations
+  const { totalCost, ingredientsWithCost } = useMemo(() => {
+    const ingredientsWithCost = selectedIngredients.map((item) => {
+      const ingredient = ingredients.find((i) => i.id === parseInt(item.ingredientId));
+      const selectedUnit = units.find((u) => u.id === parseInt(item.unit));
       const quantity = parseFloat(item.quantity) || 0;
-      const cost = ingredient ? quantity * ingredient.costPerUnit : 0;
 
-      acc.totalCost += cost;
-      acc.ingredientsWithCost.push({
+      if (!ingredient || !selectedUnit) {
+        return {
+          ...item,
+          name: "",
+          displayUnit: "",
+          baseUnit: "",
+          convertedQty: 0,
+          cost: 0,
+        };
+      }
+
+      const baseUnit = units.find(u => u.id === ingredient.unitId);
+      
+      if (!baseUnit) {
+        return {
+          ...item,
+          name: ingredient.name,
+          displayUnit: selectedUnit.symbol,
+          baseUnit: "Unknown",
+          convertedQty: 0,
+          cost: 0,
+        };
+      }
+
+      // Convert to base unit for cost calculation
+      const quantityInBase = convertUnit(
+        quantity,
+        parseInt(item.unit),
+        ingredient.unitId,
+        units
+      );
+
+      const cost = quantityInBase * (ingredient.costPerUnit || 0);
+
+      return {
         ...item,
-        name: ingredient?.name || "Unknown",
-        unitName:
-          units.find((u) => u.id === parseInt(item.unit))?.name || "Unknown",
+        name: ingredient.name,
+        displayUnit: selectedUnit.symbol,
+        baseUnit: baseUnit.symbol,
+        convertedQty: quantityInBase,
         cost,
-      });
+      };
+    });
 
-      return acc;
-    },
-    { totalCost: 0, ingredientsWithCost: [] }
-  );
+    const totalCost = ingredientsWithCost.reduce((sum, item) => sum + item.cost, 0);
+
+    return { totalCost, ingredientsWithCost };
+  }, [selectedIngredients, ingredients, units]);
 
   const dishPrice = selectedDish?.price || 0;
-  const profitMargin = dishPrice - costs.totalCost;
+  const profitMargin = dishPrice - totalCost;
   const profitPercentage = dishPrice > 0 ? (profitMargin / dishPrice) * 100 : 0;
 
+  // Add / update / remove ingredients
   const addIngredient = () => {
     setSelectedIngredients([
+      ...selectedIngredients,
       {
         ingredientId: "",
         quantity: "",
@@ -100,87 +197,406 @@ export default function RecipeBuilderDialog({
         notes: "",
         wasteFactor: 0,
       },
-      ...selectedIngredients,
     ]);
   };
 
   const updateIngredient = (index, field, value) => {
-    const copy = [...selectedIngredients];
-
+    const updatedIngredients = [...selectedIngredients];
+    
     if (field === "quantity" || field === "wasteFactor") {
       if (value === "" || /^\d*\.?\d*$/.test(value)) {
-        copy[index][field] = value;
+        updatedIngredients[index][field] = value;
       }
     } else if (field === "isOptional") {
-      copy[index][field] = value === "true";
+      updatedIngredients[index][field] = value === "true";
     } else {
-      copy[index][field] = value;
+      updatedIngredients[index][field] = value;
+      
+      // Auto-select compatible units when ingredient is selected
+      if (field === "ingredientId" && value) {
+        const ingredient = ingredients.find((i) => i.id === parseInt(value));
+        if (ingredient) {
+          const ingredientBaseUnit = units.find(u => u.id === ingredient.unitId);
+          if (ingredientBaseUnit) {
+            const compatibleUnits = units.filter(u => u.unitType === ingredientBaseUnit.unitType);
+            if (compatibleUnits.length > 0 && !updatedIngredients[index].unit) {
+              updatedIngredients[index].unit = ingredient.unitId.toString();
+            }
+          }
+        }
+      }
     }
-
-    setSelectedIngredients(copy);
+    
+    setSelectedIngredients(updatedIngredients);
   };
 
   const removeIngredient = (index) => {
     setSelectedIngredients(selectedIngredients.filter((_, i) => i !== index));
   };
 
+  // Get compatible units for an ingredient
+  const getCompatibleUnits = (ingredientId) => {
+    if (!ingredientId) return units;
+    
+    const ingredient = ingredients.find((i) => i.id === parseInt(ingredientId));
+    if (!ingredient) return units;
+    
+    const ingredientBaseUnit = units.find(u => u.id === ingredient.unitId);
+    if (!ingredientBaseUnit) return units;
+    
+    return units.filter(u => u.unitType === ingredientBaseUnit.unitType);
+  };
+
+  // Validation helpers
+  const isValidIngredient = (item) => {
+    return item.ingredientId && item.quantity && item.unit && parseFloat(item.quantity) > 0;
+  };
+
+  const canProceedToNextStep = () => {
+    switch (step) {
+      case 1:
+        return !!selectedDish;
+      case 2:
+        return selectedIngredients.length > 0 && selectedIngredients.every(isValidIngredient);
+      default:
+        return true;
+    }
+  };
+
+  // Save recipe
   const handleSaveRecipe = async () => {
+    if (!selectedDish) {
+      toast.error("Please select a dish");
+      return;
+    }
+
+    if (selectedIngredients.length === 0) {
+      toast.error("Add at least one ingredient");
+      return;
+    }
+
+    const invalidIngredients = selectedIngredients.filter(item => !isValidIngredient(item));
+    if (invalidIngredients.length > 0) {
+      toast.error("Please fill in all ingredient fields with valid quantities");
+      return;
+    }
+
     try {
       setSaving(true);
 
-      if (!selectedDish) {
-        toast.error("Please select a dish");
-        return;
-      }
+      const recipeItems = selectedIngredients.map((item) => {
+        const quantity = parseFloat(item.quantity) || 0;
 
-      if (selectedIngredients.length === 0) {
-        toast.error("Please add at least one ingredient");
-        return;
-      }
+        return {
+          ingredientId: parseInt(item.ingredientId),
+          quantity: quantity,
+          unitId: parseInt(item.unit),
+          isOptional: item.isOptional,
+          notes: item.notes,
+          wasteFactor: parseFloat(item.wasteFactor) || 0,
+        };
+      });
 
-      // Validate all ingredients
-      const invalidIngredients = selectedIngredients.filter(
-        (item) => !item.ingredientId || !item.quantity || !item.unit
-      );
-
-      if (invalidIngredients.length > 0) {
-        toast.error("Please fill in all ingredient fields");
-        return;
-      }
-
-      const recipeItems = selectedIngredients.map((item) => ({
-        ingredientId: parseInt(item.ingredientId),
-        quantity: parseFloat(item.quantity) || 0,
-        unitId: parseInt(item.unit),
-        isOptional: item.isOptional || false,
-        notes: item.notes || "",
-        wasteFactor: parseFloat(item.wasteFactor) || 0,
-      }));
-
-      const url = `/api/admin/setup/dishes/${selectedDish.id}/recipe`;
-      const res = await fetch(url, {
+      const response = await fetch(`/api/admin/setup/dishes/${selectedDish.id}/recipe`, {
         method: initialRecipe ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ recipeItems }),
       });
 
-      const data = await res.json();
-      if (data.success) {
-        toast.success(initialRecipe ? "Recipe updated!" : "Recipe created!");
-        onSaved();
-        onClose();
-      } else {
-        toast.error(data.error || "Failed to save recipe.");
+      const data = await response.json();
+      
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || "Failed to save recipe");
       }
-    } catch (err) {
-      console.error(err);
-      toast.error("Error saving recipe.");
+
+      toast.success(initialRecipe ? "Recipe updated successfully!" : "Recipe created successfully!");
+      onSaved();
+      onClose();
+    } catch (error) {
+      console.error("Error saving recipe:", error);
+      toast.error(error.message || "Error saving recipe");
     } finally {
       setSaving(false);
     }
   };
 
   if (!open) return null;
+
+  const renderStepContent = () => {
+    switch (step) {
+      case 1:
+        return (
+          <div className="p-4 space-y-4">
+            <Label htmlFor="dish-select">Select Dish</Label>
+            <Select
+              value={selectedDish?.id?.toString() || ""}
+              onValueChange={(value) => 
+                setSelectedDish(dishes.find((d) => d.id === parseInt(value)))
+              }
+            >
+              <SelectTrigger id="dish-select">
+                <SelectValue placeholder="Choose a dish" />
+              </SelectTrigger>
+              <SelectContent>
+                {dishes.map((dish) => (
+                  <SelectItem key={dish.id} value={dish.id.toString()}>
+                    <div className="flex justify-between items-center w-full">
+                      <span>{dish.name}</span>
+                      <span className="text-muted-foreground ml-2">
+                        ETB {dish.price}
+                      </span>
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            
+            {selectedDish && (
+              <Card className="mt-4">
+                <CardContent className="p-3">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <h3 className="font-semibold">{selectedDish.name}</h3>
+                      {selectedDish.description && (
+                        <p className="text-sm text-muted-foreground mt-1">
+                          {selectedDish.description}
+                        </p>
+                      )}
+                      <p className="text-sm font-medium mt-2">
+                        Selling Price: ETB {selectedDish.price}
+                      </p>
+                    </div>
+                    {initialRecipe && (
+                      <Badge variant="secondary" className="ml-2">
+                        Editing
+                      </Badge>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        );
+
+      case 2:
+        return (
+          <div className="p-4 space-y-4 overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Ingredients</Label>
+                <p className="text-sm text-muted-foreground">
+                  {selectedIngredients.filter(isValidIngredient).length} of {selectedIngredients.length} ingredients valid
+                </p>
+              </div>
+              <Button onClick={addIngredient} size="sm">
+                <PlusCircle className="w-4 h-4 mr-1" /> Add
+              </Button>
+            </div>
+
+            {selectedIngredients.length === 0 ? (
+              <div className="text-center text-muted-foreground py-6">
+                <Calculator className="w-8 h-8 mx-auto opacity-40 mb-2" />
+                <p>No ingredients yet</p>
+                <p className="text-sm">Add ingredients to build your recipe</p>
+              </div>
+            ) : (
+              selectedIngredients.map((item, index) => {
+                const ingredient = ingredients.find((i) => i.id === parseInt(item.ingredientId));
+                const selectedUnit = units.find((u) => u.id === parseInt(item.unit));
+                const baseUnit = ingredient ? units.find(u => u.id === ingredient.unitId) : null;
+                const compatibleUnits = getCompatibleUnits(item.ingredientId);
+                const isValid = isValidIngredient(item);
+                
+                const convertedQty = ingredient && selectedUnit && baseUnit
+                  ? convertUnit(
+                      parseFloat(item.quantity) || 0,
+                      selectedUnit.id,
+                      baseUnit.id,
+                      units
+                    )
+                  : 0;
+
+                return (
+                  <Card key={index} className={`p-3 ${!isValid ? 'border-warning ' : ''}`}>
+                    <div className="grid grid-cols-2 gap-2 mb-2">
+                      <div>
+                        <Label htmlFor={`ingredient-${index}`}>Ingredient</Label>
+                        <Select
+                          value={item.ingredientId}
+                          onValueChange={(value) => updateIngredient(index, "ingredientId", value)}
+                        >
+                          <SelectTrigger id={`ingredient-${index}`} className={!item.ingredientId ? 'border-warning' : ''}>
+                            <SelectValue placeholder="Select ingredient" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {ingredients.map((ingredient) => (
+                              <SelectItem key={ingredient.id} value={ingredient.id.toString()}>
+                                {ingredient.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <div className="flex-1">
+                          <Label htmlFor={`quantity-${index}`}>Quantity</Label>
+                          <Input
+                            id={`quantity-${index}`}
+                            value={item.quantity}
+                            onChange={(e) => updateIngredient(index, "quantity", e.target.value)}
+                            placeholder="0.00"
+                            className={!item.quantity || parseFloat(item.quantity) <= 0 ? 'border-warning' : ''}
+                          />
+                        </div>
+                        <div className="flex-1">
+                          <Label htmlFor={`unit-${index}`}>Unit</Label>
+                          <Select
+                            value={item.unit}
+                            onValueChange={(value) => updateIngredient(index, "unit", value)}
+                            disabled={!item.ingredientId}
+                          >
+                            <SelectTrigger id={`unit-${index}`} className={!item.unit ? 'border-warning' : ''}>
+                              <SelectValue placeholder={item.ingredientId ? "Select unit" : ""} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {compatibleUnits.map((unit) => (
+                                <SelectItem key={unit.id} value={unit.id.toString()}>
+                                  {unit.symbol} {unit.isBaseUnit && "(Base)"}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+
+                      <div className="col-span-2 flex justify-between items-center text-xs text-muted-foreground mt-1">
+                        <span>
+                          {item.quantity} {selectedUnit?.symbol || ""} → {convertedQty.toFixed(4)} {baseUnit?.symbol || ""}
+                          {ingredient && (
+                            <span className="ml-2">(Cost: ETB {((convertedQty * (ingredient.costPerUnit || 0)) || 0).toFixed(2)})</span>
+                          )}
+                        </span>
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={() => removeIngredient(index)}
+                          aria-label="Remove ingredient"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+                );
+              })
+            )}
+          </div>
+        );
+
+      case 3:
+        return (
+          <div className="p-4 space-y-4 overflow-y-auto">
+            {/* Dish Summary */}
+            <Card>
+              <CardContent className="p-3">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <div className="font-medium">{selectedDish?.name}</div>
+                    <div className="text-sm text-muted-foreground">
+                      Selling Price: ETB {selectedDish?.price?.toFixed(2) || "0.00"}
+                    </div>
+                  </div>
+                  {initialRecipe && (
+                    <Badge variant="secondary">
+                      <Edit className="w-3 h-3 mr-1" />
+                      Editing
+                    </Badge>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Ingredients List */}
+            <div className="space-y-2">
+              <Label>Recipe Ingredients</Label>
+              {ingredientsWithCost.map((item, index) => (
+                <Card key={index} className="p-3">
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <span className="font-medium">{item.name}</span>
+                      <div className="text-sm text-muted-foreground">
+                        {item.quantity} {item.displayUnit} → {item.convertedQty.toFixed(4)} {item.baseUnit}
+                        {item.isOptional && (
+                          <Badge variant="outline" className="ml-2 text-xs">
+                            Optional
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                    <span className="font-medium">ETB {item.cost.toFixed(2)}</span>
+                  </div>
+                </Card>
+              ))}
+            </div>
+
+            {/* Cost Analysis */}
+            <Card>
+              <CardContent className="p-3 space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span>Total Cost:</span>
+                  <span className="font-medium">ETB {totalCost.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span>Profit:</span>
+                  <span className="font-medium">ETB {profitMargin.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span>Profit Margin:</span>
+                  <span
+                    className={cn(
+                      "font-medium",
+                      profitPercentage > 30
+                        ? "text-green-600"
+                        : profitPercentage > 15
+                        ? "text-yellow-600"
+                        : "text-red-600"
+                    )}
+                  >
+                    {profitPercentage.toFixed(1)}%
+                  </span>
+                </div>
+                
+                {/* Profitability Indicator */}
+                <div className="mt-3 pt-2 border-t">
+                  <div className="flex items-center justify-between text-xs">
+                    <span>Profitability:</span>
+                    <Badge
+                      variant={
+                        profitPercentage > 30
+                          ? "default"
+                          : profitPercentage > 15
+                          ? "secondary"
+                          : "destructive"
+                      }
+                    >
+                      {profitPercentage > 30
+                        ? "Excellent"
+                        : profitPercentage > 15
+                        ? "Good"
+                        : "Low"}
+                    </Badge>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        );
+
+      default:
+        return null;
+    }
+  };
 
   return (
     <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
@@ -190,32 +606,32 @@ export default function RecipeBuilderDialog({
           <h2 className="text-lg font-semibold">
             {initialRecipe ? "Edit Recipe" : "Create Recipe"}
           </h2>
-          <Button variant="ghost" size="sm" onClick={onClose}>
+          <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close dialog">
             <X className="w-4 h-4" />
           </Button>
         </div>
 
-        {/* Progress */}
-        <div className="flex items-center justify-center p-4 border-b">
+        {/* Steps Indicator */}
+        <div className="flex justify-center p-4 border-b">
           <div className="flex items-center gap-2">
             {[1, 2, 3].map((stepNumber) => (
               <div key={stepNumber} className="flex items-center">
                 <div
                   className={cn(
                     "w-6 h-6 rounded-full flex items-center justify-center text-xs font-medium",
-                    step === stepNumber
-                      ? "bg-primary text-secondary"
-                      : "bg-card border text-muted-foreground"
+                    step === stepNumber 
+                      ? "bg-primary text-white" 
+                      : "border text-muted-foreground"
                   )}
                 >
                   {stepNumber}
                 </div>
                 {stepNumber < 3 && (
-                  <div
+                  <div 
                     className={cn(
-                      "w-8 h-1 mx-1",
-                      step > stepNumber ? "bg-secondary" : "bg-card border"
-                    )}
+                      "w-8 h-1 mx-1", 
+                      step > stepNumber ? "bg-primary" : "bg-border"
+                    )} 
                   />
                 )}
               </div>
@@ -223,343 +639,38 @@ export default function RecipeBuilderDialog({
           </div>
         </div>
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-4">
-          {/* Step 1: Select Dish */}
-          {step === 1 && (
-            <div className="space-y-4">
-              <div>
-                <Label className="text-sm font-medium">Select Dish</Label>
-                <Select
-                  value={selectedDish?.id?.toString() || ""}
-                  onValueChange={(value) => {
-                    const dish = dishes.find((d) => d.id === parseInt(value));
-                    setSelectedDish(dish);
-                  }}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choose a dish" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {dishes.map((dish) => (
-                      <SelectItem key={dish.id} value={dish.id.toString()}>
-                        {dish.name} - ETB {dish.price || 0}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+        {/* Step Content */}
+        {renderStepContent()}
 
-              {selectedDish && (
-                <Card>
-                  <CardContent className="p-3 text-sm">
-                    <div className="font-medium">{selectedDish.name}</div>
-                    <div className="text-muted-foreground">
-                      Price: ETB {selectedDish.price || 0}
-                      {selectedDish.category && ` • ${selectedDish.category}`}
-                    </div>
-                    {selectedDish.description && (
-                      <div className="text-gray-500 mt-1">
-                        {selectedDish.description}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              )}
-            </div>
+        {/* Footer Navigation */}
+        <div className="p-4 border-t flex gap-2">
+          {step > 1 && (
+            <Button 
+              variant="outline" 
+              onClick={() => setStep(step - 1)} 
+              className="flex-1"
+            >
+              <ChevronLeft className="w-4 h-4 mr-1" /> Back
+            </Button>
           )}
-
-          {/* Step 2: Ingredients */}
-          {step === 2 && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <Label className="text-sm font-medium">Ingredients</Label>
-                <Button onClick={addIngredient} size="sm">
-                  <PlusCircle className="w-4 h-4 mr-1" />
-                  Add
-                </Button>
-              </div>
-
-              {selectedIngredients.length === 0 ? (
-                <div className="text-center py-8 text-gray-500">
-                  <Calculator className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                  <p>No ingredients added</p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {selectedIngredients.map((item, idx) => {
-                    const ingredient = ingredients.find(
-                      (ing) => ing.id === parseInt(item.ingredientId)
-                    );
-                    const cost = ingredient
-                      ? (parseFloat(item.quantity) || 0) *
-                        ingredient.costPerUnit
-                      : 0;
-
-                    return (
-                      <Card key={idx} className="p-3">
-                        <div className="space-y-3">
-                          {/* Ingredient Row */}
-                          <div className="grid grid-cols-2 gap-2">
-                            <div>
-                              <Label className="text-xs">Ingredient</Label>
-                              <Select
-                                value={item.ingredientId}
-                                onValueChange={(v) =>
-                                  updateIngredient(idx, "ingredientId", v)
-                                }
-                              >
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Select" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {ingredients.map((ing) => (
-                                    <SelectItem
-                                      key={ing.id}
-                                      value={ing.id.toString()}
-                                    >
-                                      {ing.name}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
-
-                            <div className="flex gap-2">
-                              <div className="flex-1">
-                                <Label className="text-xs">Qty</Label>
-                                <Input
-                                  value={item.quantity}
-                                  onChange={(e) =>
-                                    updateIngredient(
-                                      idx,
-                                      "quantity",
-                                      e.target.value
-                                    )
-                                  }
-                                  placeholder="0"
-                                  className="text-sm"
-                                />
-                              </div>
-                              <div className="flex-1">
-                                <Label className="text-xs">Unit</Label>
-                                <Select
-                                  value={item.unit}
-                                  onValueChange={(v) =>
-                                    updateIngredient(idx, "unit", v)
-                                  }
-                                >
-                                  <SelectTrigger>
-                                    <SelectValue placeholder="Unit" />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {units.map((u) => (
-                                      <SelectItem
-                                        key={u.id}
-                                        value={u.id.toString()}
-                                      >
-                                        {u.symbol}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Options Row */}
-                          <div className="grid grid-cols-2 gap-2">
-                            <div>
-                              <Label className="text-xs">Waste %</Label>
-                              <Input
-                                value={item.wasteFactor}
-                                onChange={(e) =>
-                                  updateIngredient(
-                                    idx,
-                                    "wasteFactor",
-                                    e.target.value
-                                  )
-                                }
-                                placeholder="0"
-                                className="text-sm"
-                              />
-                            </div>
-                            <div>
-                              <Label className="text-xs">Optional</Label>
-                              <Select
-                                value={item.isOptional?.toString() || "false"}
-                                onValueChange={(v) =>
-                                  updateIngredient(idx, "isOptional", v)
-                                }
-                              >
-                                <SelectTrigger>
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="false">No</SelectItem>
-                                  <SelectItem value="true">Yes</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                          </div>
-
-                          {/* Notes and Actions */}
-                          <div className="flex items-end gap-2">
-                            <div className="flex-1">
-                              <Label className="text-xs">Notes</Label>
-                              <Input
-                                value={item.notes}
-                                onChange={(e) =>
-                                  updateIngredient(idx, "notes", e.target.value)
-                                }
-                                placeholder="Notes..."
-                                className="text-sm"
-                              />
-                            </div>
-                            <Button
-                              variant="destructive"
-                              size="sm"
-                              onClick={() => removeIngredient(idx)}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          </div>
-
-                          {cost > 0 && (
-                            <div className="text-xs text-muted-foreground">
-                              Cost: ETB {cost.toFixed(2)}
-                            </div>
-                          )}
-                        </div>
-                      </Card>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+          {step < 3 ? (
+            <Button
+              onClick={() => setStep(step + 1)}
+              disabled={!canProceedToNextStep()}
+              className="flex-1"
+            >
+              {step === 2 ? "Review" : "Continue"} <ChevronRight className="w-4 h-4 ml-1" />
+            </Button>
+          ) : (
+            <Button 
+              onClick={handleSaveRecipe} 
+              disabled={saving} 
+              className="flex-1"
+            >
+              {saving && <Loader2 className="w-4 h-4 animate-spin mr-1" />}
+              {initialRecipe ? "Update Recipe" : "Create Recipe"}
+            </Button>
           )}
-
-          {/* Step 3: Review */}
-          {step === 3 && (
-            <div className="space-y-4">
-              {/* Dish Summary */}
-              <Card>
-                <CardContent className="p-3">
-                  <div className="font-medium">{selectedDish?.name}</div>
-                  <div className="text-sm text-muted-foreground">
-                    Selling Price: ETB {selectedDish?.price || 0}
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Ingredients Summary */}
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">Ingredients</Label>
-                {costs.ingredientsWithCost.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="flex justify-between items-center py-2 border-b text-sm"
-                  >
-                    <div>
-                      <div className="font-medium">{item.name}</div>
-                      <div className="text-muted-foreground text-xs">
-                        {item.quantity} {item.unitName}
-                        {item.isOptional && " • Optional"}
-                        {item.wasteFactor > 0 &&
-                          ` • ${item.wasteFactor * 100}% waste`}
-                      </div>
-                    </div>
-                    <div className="font-medium">
-                      ETB {item.cost.toFixed(2)}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Cost Summary */}
-              <Card>
-                <CardContent className="p-3 space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span>Total Cost:</span>
-                    <span className="font-medium">
-                      ETB {costs.totalCost.toFixed(2)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Profit Margin:</span>
-                    <span
-                      className={cn(
-                        "font-medium",
-                        profitPercentage > 30
-                          ? "text-green-600"
-                          : profitPercentage > 15
-                            ? "text-yellow-600"
-                            : "text-red-600"
-                      )}
-                    >
-                      ETB {profitMargin.toFixed(2)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Profit %:</span>
-                    <span
-                      className={cn(
-                        "font-medium",
-                        profitPercentage > 30
-                          ? "text-green-600"
-                          : profitPercentage > 15
-                            ? "text-yellow-600"
-                            : "text-red-600"
-                      )}
-                    >
-                      {profitPercentage.toFixed(1)}%
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          )}
-        </div>
-
-        {/* Navigation */}
-        <div className="border-t p-4">
-          <div className="flex gap-3">
-            {step > 1 && (
-              <Button
-                variant="outline"
-                onClick={() => setStep(step - 1)}
-                className="flex-1"
-              >
-                <ChevronLeft className="w-4 h-4 mr-1" />
-                Back
-              </Button>
-            )}
-
-            {step < 3 ? (
-              <Button
-                onClick={() => setStep(step + 1)}
-                disabled={
-                  (step === 1 && !selectedDish) ||
-                  (step === 2 && selectedIngredients.length === 0)
-                }
-                className="flex-1"
-              >
-                Continue
-                <ChevronRight className="w-4 h-4 ml-1" />
-              </Button>
-            ) : (
-              <Button
-                onClick={handleSaveRecipe}
-                disabled={saving}
-                className="flex-1"
-              >
-                {saving ? (
-                  <Loader2 className="w-4 h-4 animate-spin mr-1" />
-                ) : null}
-                {initialRecipe ? "Update Recipe" : "Create Recipe"}
-              </Button>
-            )}
-          </div>
         </div>
       </div>
     </div>

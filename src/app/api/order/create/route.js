@@ -124,7 +124,7 @@ export async function POST(req) {
                   quantity: item.quantity ?? 0,
                   basePrice: item.basePrice ?? 0,
                   addOnsTotal,
-                  totalPrice: itemTotal, // ✅ always recalculated here
+                  totalPrice: itemTotal, 
                   note: item.note ?? null,
                   addOns: {
                     create: (item.addOns ?? []).map((addon) => ({
