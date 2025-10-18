@@ -5,16 +5,11 @@ import {
   Box,
   ChefHat,
   ChevronDown,
-  HandPlatter,
   LayoutDashboard,
   LogOut,
   Settings,
-  UserCogIcon,
   Users,
-  BarChart3,
-  ClipboardList,
 } from "lucide-react";
-
 import {
   Sidebar,
   SidebarContent,
@@ -28,7 +23,6 @@ import {
   SidebarMenuSub,
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
-
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -54,30 +48,44 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 const ROUTES = {
   owner: {
     dashboard: "/owner/dashboard",
-    menu: "/owner/setup",
+
+    // Setup
+    menu: "/owner/setup/dishes",
     menuCategories: "/owner/setup/categories",
     menuTables: "/owner/setup/tables",
     addons: "/owner/setup/addons",
+    recipes: "/owner/setup/recipes",
+    recipeIngredients: "/owner/setup/recipes/ingredients",
+
+    // Team
     teamMembers: "/owner/team/",
     teamPermissions: "/owner/team/permissions",
+
+    // Inventory
     inventory: "/owner/inventory",
-    inventoryIngredients: "/owner/inventory/ingredients",
     inventoryUnits: "/owner/inventory/units",
-    inventoryRecipes: "/owner/inventory/recipes",
     inventoryStocks: "/owner/inventory/stocks",
+
     settings: "/owner/settings",
   },
+
   manager: {
     dashboard: "/manager/dashboard",
+
+    // Setup
     menu: "/manager/setup/dishes",
     menuCategories: "/manager/setup/categories",
     menuTables: "/manager/setup/tables",
     addons: "/manager/setup/addons",
+    recipes: "/manager/setup/recipes",
+    recipeIngredients: "/manager/setup/recipes/ingredients",
+
+    // Team
     teamMembers: "/manager/setup/team/",
+
+    // Inventory
     inventory: "/manager/inventory",
-    inventoryIngredients: "/manager/inventory/ingredients",
     inventoryUnits: "/manager/inventory/units",
-    inventoryRecipes: "/manager/inventory/recipes",
     inventoryStocks: "/manager/inventory/stocks",
   },
 };
@@ -88,65 +96,63 @@ const hoverClass = "hover:bg-accent";
 
 export function AppSidebar({ user }) {
   const pathname = usePathname();
-  const mounted = useMounted();
   const router = useRouter();
+  const mounted = useMounted();
 
   const userRole = user?.role;
   const routes = ROUTES[userRole];
 
-
   const normalize = (path) => path.replace(/\/+$/, "");
-  const isPathActive = (path) => {
-    if (!mounted) return false;
-    return normalize(pathname) === normalize(path);
-  };
+  const isPathActive = (path) =>
+    mounted && normalize(pathname) === normalize(path);
 
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
   const [isTeamOpen, setIsTeamOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (mounted) {
-      // Menu collapsible logic
       setIsMenuOpen(
-        isPathActive(routes.menu) ||
-          isPathActive(routes.menuCategories) ||
-          isPathActive(routes.menuTables) ||
-          isPathActive(routes.addons)
+        [
+          routes.menu,
+          routes.menuCategories,
+          routes.menuTables,
+          routes.addons,
+          routes.recipes,
+        ].some((route) => isPathActive(route))
       );
 
-      // Team collapsible logic only for owner
       if (userRole === "owner") {
         setIsTeamOpen(
-          isPathActive(routes.teamMembers) ||
-            (routes.teamPermissions && isPathActive(routes.teamPermissions))
+          [routes.teamMembers, routes.teamPermissions].some((route) =>
+            isPathActive(route)
+          )
         );
       }
     }
   }, [mounted, pathname, routes, userRole]);
 
-  const isParentActive = (parentRoute, subRoutes) => {
-    if (!mounted) return false;
-    const normalizedPathname = normalize(pathname);
-    return (
-      normalizedPathname.startsWith(normalize(parentRoute)) ||
-      subRoutes.some((route) => normalizedPathname.startsWith(normalize(route)))
-    );
-  };
+  const isParentActive = (parent, subRoutes) =>
+    mounted &&
+    (normalize(pathname).startsWith(normalize(parent)) ||
+      subRoutes.some((r) => normalize(pathname).startsWith(normalize(r))));
 
   const firstname = user?.name?.split(" ")[0] || "Loading ...";
 
   return (
     <Sidebar className="w-[10rem]">
+      {/* Header */}
       <SidebarHeader className="mx-4 flex items-center justify-between text-xl font-bold">
         <span>{user?.restaurantName}</span>
         <ModeToggle />
       </SidebarHeader>
+
+      {/* Content */}
       <SidebarContent className="flex-1 p-0">
         <ScrollArea className="h-[calc(100vh-9rem)]">
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu>
-                {/* Dashboard/Overview */}
+                {/* Dashboard */}
                 <SidebarMenuItem>
                   <SidebarMenuButton asChild>
                     <Link
@@ -163,7 +169,7 @@ export function AppSidebar({ user }) {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
 
-                {/* Menu Collapsible */}
+                {/* Setup / Menu */}
                 <Collapsible open={isMenuOpen} onOpenChange={setIsMenuOpen}>
                   <SidebarMenuItem>
                     <CollapsibleTrigger asChild>
@@ -177,6 +183,7 @@ export function AppSidebar({ user }) {
                               routes.menuCategories,
                               routes.menuTables,
                               routes.addons,
+                              routes.recipes,
                             ]) &&
                             activeClass
                         )}
@@ -188,6 +195,7 @@ export function AppSidebar({ user }) {
                         <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
                       </SidebarMenuButton>
                     </CollapsibleTrigger>
+
                     <CollapsibleContent>
                       <SidebarMenuSub>
                         <SidebarMenuSubItem>
@@ -204,6 +212,7 @@ export function AppSidebar({ user }) {
                             Categories
                           </Link>
                         </SidebarMenuSubItem>
+
                         <SidebarMenuSubItem>
                           <Link
                             href={routes.menu}
@@ -234,19 +243,29 @@ export function AppSidebar({ user }) {
                           </Link>
                         </SidebarMenuSubItem>
 
-                        {/* Addons for both owner and manager */}
                         <SidebarMenuSubItem>
                           <Link
                             href={routes.addons}
                             className={cn(
                               "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
                               hoverClass,
-                              mounted &&
-                                isPathActive(routes.addons) &&
-                                activeClass
+                              mounted && isPathActive(routes.addons) && activeClass
                             )}
                           >
                             Addons
+                          </Link>
+                        </SidebarMenuSubItem>
+
+                        <SidebarMenuSubItem>
+                          <Link
+                            href={routes.recipes}
+                            className={cn(
+                              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                              hoverClass,
+                              mounted && isPathActive(routes.recipes) && activeClass
+                            )}
+                          >
+                            Recipes
                           </Link>
                         </SidebarMenuSubItem>
                       </SidebarMenuSub>
@@ -254,9 +273,8 @@ export function AppSidebar({ user }) {
                   </SidebarMenuItem>
                 </Collapsible>
 
-                {/* Team Management */}
+                {/* Team */}
                 {userRole === "owner" ? (
-                  // Owner: Collapsible Team menu
                   <Collapsible open={isTeamOpen} onOpenChange={setIsTeamOpen}>
                     <SidebarMenuItem>
                       <CollapsibleTrigger asChild>
@@ -265,12 +283,10 @@ export function AppSidebar({ user }) {
                             "group flex w-full items-center justify-between gap-1 rounded-md px-2 py-1.5 transition",
                             hoverClass,
                             mounted &&
-                              isParentActive(
+                              isParentActive(routes.teamMembers, [
                                 routes.teamMembers,
-                                routes.teamPermissions
-                                  ? [routes.teamMembers, routes.teamPermissions]
-                                  : [routes.teamMembers]
-                              ) &&
+                                routes.teamPermissions,
+                              ]) &&
                               activeClass
                           )}
                         >
@@ -281,6 +297,7 @@ export function AppSidebar({ user }) {
                           <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
                         </SidebarMenuButton>
                       </CollapsibleTrigger>
+
                       <CollapsibleContent>
                         <SidebarMenuSub>
                           <SidebarMenuSubItem>
@@ -297,7 +314,7 @@ export function AppSidebar({ user }) {
                               Members
                             </Link>
                           </SidebarMenuSubItem>
-                          {/* Permissions only for owner */}
+
                           {routes.teamPermissions && (
                             <SidebarMenuSubItem>
                               <Link
@@ -319,7 +336,6 @@ export function AppSidebar({ user }) {
                     </SidebarMenuItem>
                   </Collapsible>
                 ) : (
-                  // Manager: Simple Team link
                   <SidebarMenuItem>
                     <SidebarMenuButton asChild>
                       <Link
@@ -349,10 +365,7 @@ export function AppSidebar({ user }) {
                           hoverClass,
                           mounted &&
                             isParentActive(routes.inventory, [
-                              routes.inventoryIngredients,
                               routes.inventoryUnits,
-
-                              routes.inventoryRecipes,
                               routes.inventoryStocks,
                             ]) &&
                             activeClass
@@ -365,6 +378,7 @@ export function AppSidebar({ user }) {
                         <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
                       </SidebarMenuButton>
                     </CollapsibleTrigger>
+
                     <CollapsibleContent>
                       <SidebarMenuSub>
                         <SidebarMenuSubItem>
@@ -384,21 +398,6 @@ export function AppSidebar({ user }) {
 
                         <SidebarMenuSubItem>
                           <Link
-                            href={routes.inventoryIngredients}
-                            className={cn(
-                              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
-                              hoverClass,
-                              mounted &&
-                                isPathActive(routes.inventoryIngredients) &&
-                                activeClass
-                            )}
-                          >
-                            Ingredients
-                          </Link>
-                        </SidebarMenuSubItem>
-
-                        <SidebarMenuSubItem>
-                          <Link
                             href={routes.inventoryUnits}
                             className={cn(
                               "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
@@ -409,22 +408,6 @@ export function AppSidebar({ user }) {
                             )}
                           >
                             Units
-                          </Link>
-                        </SidebarMenuSubItem>
-
-                      
-                        <SidebarMenuSubItem>
-                          <Link
-                            href={routes.inventoryRecipes}
-                            className={cn(
-                              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
-                              hoverClass,
-                              mounted &&
-                                isPathActive(routes.inventoryRecipes) &&
-                                activeClass
-                            )}
-                          >
-                            Recipes
                           </Link>
                         </SidebarMenuSubItem>
 
@@ -447,7 +430,7 @@ export function AppSidebar({ user }) {
                   </SidebarMenuItem>
                 </Collapsible>
 
-                {/* Settings - Only for owner */}
+                {/* Settings (Owner only) */}
                 {userRole === "owner" && routes.settings && (
                   <SidebarMenuItem>
                     <SidebarMenuButton asChild>
@@ -473,6 +456,7 @@ export function AppSidebar({ user }) {
         </ScrollArea>
       </SidebarContent>
 
+      {/* Footer */}
       <SidebarFooter className="border-t p-2.5">
         <DropdownMenu>
           <DropdownMenuTrigger className="w-full border rounded-lg bg-card dark:bg-accent">
@@ -482,12 +466,8 @@ export function AppSidebar({ user }) {
                 hoverClass
               )}
             >
-              <Avatar className="">
-                <AvatarImage
-                  src={user?.logo}
-                  alt="User avatar"
-                  className={"h-8 w-8"}
-                />
+              <Avatar>
+                <AvatarImage src={user?.logo} alt="User avatar" />
                 <AvatarFallback>
                   <AvatarInitials name={user?.name} size={30} />
                 </AvatarFallback>
@@ -498,15 +478,11 @@ export function AppSidebar({ user }) {
                   {userRole}
                 </span>
               </div>
-              <ChevronDown className="h-4 w-4 ml-auto transition-transform duration-200" />
+              <ChevronDown className="h-4 w-4 ml-auto" />
             </div>
           </DropdownMenuTrigger>
-          <DropdownMenuContent
-            className="w-48"
-            side="top"
-            align="end"
-            sideOffset={8}
-          >
+
+          <DropdownMenuContent side="top" align="end" sideOffset={8}>
             <DropdownMenuItem asChild>
               <a href="/waiter">
                 <div className="flex gap-2">
@@ -515,6 +491,7 @@ export function AppSidebar({ user }) {
                 </div>
               </a>
             </DropdownMenuItem>
+
             <DropdownMenuItem
               onClick={() =>
                 signOut({ redirect: false }).then(() => router.push("/login"))

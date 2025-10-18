@@ -734,7 +734,7 @@ export default function InventoryStocks() {
                                   : "text-red-600"
                               )}
                             >
-                              {item.previousStock}
+                              {item.previousStock.toFixed(2)}
                             </span>
                             <span>→</span>
                             <span
@@ -745,7 +745,7 @@ export default function InventoryStocks() {
                                   : "text-red-600"
                               )}
                             >
-                              {item.newStock}
+                              {item.newStock.toFixed(2)}
                             </span>
                             <span className="text-xs text-muted-foreground">
                               {item.unit?.symbol}

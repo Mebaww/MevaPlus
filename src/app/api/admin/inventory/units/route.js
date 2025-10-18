@@ -8,8 +8,14 @@ export async function GET(req) {
     const session = await getServerSession(authOptions);
     const restaurantId = session?.user?.restaurantId;
 
-    if (!restaurantId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const allowedRoles = ["owner"];
+
+    // Check authentication
+    if (!session) {
+      return new Response("Unauthorized", { status: 403 });
+    }
+    if (!allowedRoles.includes(session?.user?.role)) {
+      return new Response("Unauthorized", { status: 403 });
     }
 
     // Fetch all units (system + custom) for the restaurant
@@ -26,17 +32,25 @@ export async function GET(req) {
     return NextResponse.json({ success: true, units });
   } catch (error) {
     console.error("Error fetching units:", error);
-    return NextResponse.json({ error: "Failed to fetch units", details: error.message }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to fetch units", details: error.message },
+      { status: 500 }
+    );
   }
 }
 
 export async function POST(req) {
-  try {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.restaurantId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  const session = await getServerSession(authOptions);
+  const allowedRoles = ["owner"];
 
+  // Check authentication
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  try {
     const restaurantId = session.user.restaurantId;
     const body = await req.json();
     const {
@@ -47,12 +61,15 @@ export async function POST(req) {
       baseUnitId,
       conversionFactor,
       priority,
-      isDefault
+      isDefault,
     } = body;
 
     // Validation
     if (!name || !symbol || !unitType) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Missing required fields" },
+        { status: 400 }
+      );
     }
 
     // Only one base unit per type per restaurant
@@ -67,7 +84,9 @@ export async function POST(req) {
       });
       if (existingBase) {
         return NextResponse.json(
-          { error: `A base unit already exists for ${unitType}: ${existingBase.name}` },
+          {
+            error: `A base unit already exists for ${unitType}: ${existingBase.name}`,
+          },
           { status: 400 }
         );
       }
@@ -86,7 +105,9 @@ export async function POST(req) {
         });
         if (!defaultBase) {
           return NextResponse.json(
-            { error: `No base unit found for ${unitType}. Please create a base unit first.` },
+            {
+              error: `No base unit found for ${unitType}. Please create a base unit first.`,
+            },
             { status: 400 }
           );
         }
@@ -132,4 +153,5 @@ export async function POST(req) {
       { error: "Something went wrong", details: error.message },
       { status: 500 }
     );
-  }}
+  }
+}

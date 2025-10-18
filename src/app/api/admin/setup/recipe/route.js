@@ -12,8 +12,7 @@ async function convertQuantity(quantity, fromUnitId, toUnitId) {
   ]);
 
   if (!from || !to) throw new Error("Invalid units");
-  if (from.unitType !== to.unitType)
-    throw new Error("Incompatible unit types");
+  if (from.unitType !== to.unitType) throw new Error("Incompatible unit types");
 
   const fromFactor = from.isBaseUnit ? 1 : from.conversionFactor;
   const toFactor = to.isBaseUnit ? 1 : to.conversionFactor;
@@ -24,10 +23,18 @@ async function convertQuantity(quantity, fromUnitId, toUnitId) {
   return converted;
 }
 
-
 export async function GET() {
   const session = await getServerSession(authOptions);
   const restaurantId = session?.user?.restaurantId;
+
+  const allowedRoles = ["owner", "manager"]
+    // Check authentication
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
   try {
     const dishes = await prisma.dish.findMany({
       where: { restaurantId, isDeleted: false },
@@ -44,7 +51,10 @@ export async function GET() {
     });
 
     if (!dishes?.length)
-      return NextResponse.json({ success: false, error: "No dishes found" }, { status: 404 });
+      return NextResponse.json(
+        { success: false, error: "No dishes found" },
+        { status: 404 }
+      );
 
     const dishesWithAnalysis = await Promise.all(
       dishes.map(async (dish) => {
@@ -124,11 +134,18 @@ export async function GET() {
 export async function POST(req, { params }) {
   const session = await getServerSession(authOptions);
   const restaurantId = session?.user?.restaurantId;
-  const { id: dishId } = await params;
-
+ 
+  const allowedRoles = ["owner", "manager"]
+  // Check authentication
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
   try {
     const body = await req.json();
-    const { recipeItems } = body;
+    const { recipeItems, dishId } = body;
 
     if (!recipeItems?.length)
       return NextResponse.json(
@@ -141,7 +158,10 @@ export async function POST(req, { params }) {
     });
 
     if (!dish)
-      return NextResponse.json({ success: false, error: "Dish not found" }, { status: 404 });
+      return NextResponse.json(
+        { success: false, error: "Dish not found" },
+        { status: 404 }
+      );
 
     const ingredientIds = recipeItems.map((i) => i.ingredientId);
     const existingIngredients = await prisma.ingredient.findMany({
@@ -175,18 +195,20 @@ export async function POST(req, { params }) {
           //  CRITICAL FIX: Convert display quantity to base unit before storing
           const convertedQuantity = await convertQuantity(
             item.quantity, // This is the display quantity (200, 10, 5, etc.)
-            item.unitId,   // This is the selected unit (gram - unitId: 27)
+            item.unitId, // This is the selected unit (gram - unitId: 27)
             ingredient.unitId // This is the ingredient's base unit (kg)
           );
 
-          console.log(`Converting ${item.quantity} ${item.unitId} to base unit ${ingredient.unitId}: ${convertedQuantity}`);
+          console.log(
+            `Converting ${item.quantity} ${item.unitId} to base unit ${ingredient.unitId}: ${convertedQuantity}`
+          );
 
           return tx.recipeItem.create({
             data: {
               dishId: parseInt(dishId),
               ingredientId: item.ingredientId,
               quantity: convertedQuantity, // Store the CONVERTED base quantity
-              unitId: item.unitId,         // Store the ORIGINAL selected unit
+              unitId: item.unitId, // Store the ORIGINAL selected unit
               notes: item.notes || null,
               isOptional: item.isOptional || false,
               wasteFactor: item.wasteFactor || 0,
@@ -208,57 +230,79 @@ export async function POST(req, { params }) {
   } catch (error) {
     console.error("Error saving recipe:", error);
     return NextResponse.json(
-      { success: false, error: "Failed to save recipe", details: error.message },
+      {
+        success: false,
+        error: "Failed to save recipe",
+        details: error.message,
+      },
       { status: 500 }
     );
   }
 }
 
-/** --------------------------------------------
- * 🧹 DELETE — Remove Recipe Items
- * -------------------------------------------- */
 export async function DELETE(req, { params }) {
   const session = await getServerSession(authOptions);
   const restaurantId = session?.user?.restaurantId;
-  
-
-  const { id: dishId } = await params;
+  // Check authentication
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  const allowedRoles = ["owner", "manager"]
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
 
   if (!restaurantId)
-    return NextResponse.json({ success: false, error: "Not authenticated" }, { status: 401 });
+    return NextResponse.json(
+      { success: false, error: "Not authenticated" },
+      { status: 401 }
+    );
 
   try {
+    const body = await req.json()
+     const {dishId} = body
     const dish = await prisma.dish.findFirst({
       where: { id: parseInt(dishId), restaurantId, isDeleted: false },
     });
     if (!dish)
-      return NextResponse.json({ success: false, error: "Dish not found" }, { status: 404 });
+      return NextResponse.json(
+        { success: false, error: "Dish not found" },
+        { status: 404 }
+      );
 
     await prisma.recipeItem.deleteMany({ where: { dishId: parseInt(dishId) } });
 
-    return NextResponse.json({ success: true, message: "Recipe deleted successfully" });
+    return NextResponse.json({
+      success: true,
+      message: "Recipe deleted successfully",
+    });
   } catch (error) {
     console.error("Error deleting recipe:", error);
-    return NextResponse.json({ success: false, error: "Failed to delete recipe" }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: "Failed to delete recipe" },
+      { status: 500 }
+    );
   }
 }
 
 export async function PATCH(req, { params }) {
   const session = await getServerSession(authOptions);
   const restaurantId = session?.user?.restaurantId;
-  
-  if (!restaurantId) {
-    return NextResponse.json(
-      { success: false, error: "Not authenticated" },
-      { status: 401 }
-    );
-  }
 
-  const { id: dishId } = await params;
+  const allowedRoles = ["owner"];
+
+  // Check authentication
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+ 
 
   try {
     const body = await req.json();
-    const { recipeItems } = body;
+    const { recipeItems, dishId } = body;
 
     if (!recipeItems?.length) {
       return NextResponse.json(
@@ -269,10 +313,10 @@ export async function PATCH(req, { params }) {
 
     // Verify dish exists and belongs to restaurant
     const dish = await prisma.dish.findFirst({
-      where: { 
-        id: parseInt(dishId), 
-        restaurantId, 
-        isDeleted: false 
+      where: {
+        id: parseInt(dishId),
+        restaurantId,
+        isDeleted: false,
       },
     });
 
@@ -286,10 +330,10 @@ export async function PATCH(req, { params }) {
     // Validate all ingredients exist
     const ingredientIds = recipeItems.map((i) => i.ingredientId);
     const existingIngredients = await prisma.ingredient.findMany({
-      where: { 
-        id: { in: ingredientIds }, 
-        restaurantId, 
-        isDeleted: false 
+      where: {
+        id: { in: ingredientIds },
+        restaurantId,
+        isDeleted: false,
       },
       select: { id: true },
     });
@@ -299,10 +343,10 @@ export async function PATCH(req, { params }) {
 
     if (missing.length > 0) {
       return NextResponse.json(
-        { 
-          success: false, 
-          error: "Some ingredients not found", 
-          missing 
+        {
+          success: false,
+          error: "Some ingredients not found",
+          missing,
         },
         { status: 404 }
       );
@@ -311,8 +355,8 @@ export async function PATCH(req, { params }) {
     // Update recipe in transaction
     const result = await prisma.$transaction(async (tx) => {
       // Delete existing recipe items
-      await tx.recipeItem.deleteMany({ 
-        where: { dishId: parseInt(dishId) } 
+      await tx.recipeItem.deleteMany({
+        where: { dishId: parseInt(dishId) },
       });
 
       // Create new recipe items with converted quantities
@@ -339,7 +383,7 @@ export async function PATCH(req, { params }) {
               dishId: parseInt(dishId),
               ingredientId: item.ingredientId,
               quantity: convertedQty, // Store converted base quantity
-              unitId: item.unitId,    // Store original display unit
+              unitId: item.unitId, // Store original display unit
               notes: item.notes?.trim() || null,
               isOptional: item.isOptional || false,
               wasteFactor: Math.max(0, parseFloat(item.wasteFactor) || 0),
@@ -360,26 +404,29 @@ export async function PATCH(req, { params }) {
       message: `Recipe updated with ${result.length} ingredients`,
       data: result,
     });
-
   } catch (error) {
     console.error("Error updating recipe:", error);
-    
-    if (error.message.includes("Ingredient") || error.message.includes("unit")) {
+
+    if (
+      error.message.includes("Ingredient") ||
+      error.message.includes("unit")
+    ) {
       return NextResponse.json(
-        { 
-          success: false, 
+        {
+          success: false,
           error: "Invalid recipe data",
-          details: error.message 
+          details: error.message,
         },
         { status: 400 }
       );
     }
 
     return NextResponse.json(
-      { 
-        success: false, 
+      {
+        success: false,
         error: "Failed to update recipe",
-        details: process.env.NODE_ENV === 'development' ? error.message : undefined
+        details:
+          process.env.NODE_ENV === "development" ? error.message : undefined,
       },
       { status: 500 }
     );

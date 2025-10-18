@@ -297,10 +297,10 @@ export default function RecipeBuilderDialog({
         };
       });
 
-      const response = await fetch(`/api/admin/setup/dishes/${selectedDish.id}/recipe`, {
+      const response = await fetch(`/api/admin/setup/recipe`, {
         method: initialRecipe ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipeItems }),
+        body: JSON.stringify({ recipeItems, dishId: selectedDish.id }),
       });
 
       const data = await response.json();

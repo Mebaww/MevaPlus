@@ -60,7 +60,7 @@ export default function IngredientsPage() {
     shelfLifeDays: "",
   });
 
-  const BASE_URL = "/api/admin/inventory";
+  const BASE_URL = "/api/admin";
 
   useEffect(() => {
     fetchIngredients();
@@ -70,7 +70,7 @@ export default function IngredientsPage() {
   async function fetchIngredients() {
     setLoading(true);
     try {
-      const res = await fetch(`${BASE_URL}/ingredients`);
+      const res = await fetch(`${BASE_URL}/setup/ingredients`);
       const data = await res.json();
       if (data.success) {
         setIngredients(data.data);
@@ -84,7 +84,7 @@ export default function IngredientsPage() {
 
   async function fetchUnits() {
     try {
-      const res = await fetch(`${BASE_URL}/units`);
+      const res = await fetch(`${BASE_URL}/inventory/units`);
       const data = await res.json();
       if (data.units) setUnits(data.units);
     } catch (err) {
@@ -97,8 +97,8 @@ export default function IngredientsPage() {
     try {
       const method = editing ? "PATCH" : "POST";
       const url = editing
-        ? `${BASE_URL}/ingredients/${editing.id}`
-        : `${BASE_URL}/ingredients`;
+        ? `${BASE_URL}/setup/ingredients/${editing.id}`
+        : `${BASE_URL}/setup/ingredients`;
 
       const res = await fetch(url, {
         method,
@@ -126,7 +126,7 @@ export default function IngredientsPage() {
     if (!confirm("Are you sure you want to delete this ingredient?")) return;
 
     try {
-      const res = await fetch(`${BASE_URL}/ingredients/${id}`, {
+      const res = await fetch(`${BASE_URL}/setup/ingredients/${id}`, {
         method: "DELETE",
       });
       if (res.ok) {

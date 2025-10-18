@@ -8,10 +8,14 @@ export async function GET() {
 
   const session = await getServerSession(authOptions)
   const restaurantId = session?.user?.restaurantId
-
-    if (!restaurantId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  const allowedRoles = ["owner", "manager"];  
+      // Check authentication
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
 
   try {
     const ingredients = await prisma.ingredient.findMany({
@@ -39,10 +43,14 @@ export async function POST(req) {
   
   const session = await getServerSession(authOptions)
   const restaurantId = session?.user?.restaurantId
-
-    if (!restaurantId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  const allowedRoles = ["owner", "manager"];
+    // Check authentication
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
   try {
     const body = await req.json();
     const { name, description, category, unitId, costPerUnit = 0, minStock = 0, trackExpiry = false } = body;
