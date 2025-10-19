@@ -71,7 +71,7 @@ export async function POST(req) {
         costPerUnit,    // Expected cost for future purchases
         minStock,       // For low stock alerts
         trackExpiry,
-        restaurantId: 5,
+        restaurantId,
         currentStock: 0, // Always start at 0
         stockStatus: 'OUT_OF_STOCK', // No stock yet
       },
