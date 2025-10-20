@@ -12,7 +12,7 @@ import AddFoodForm from "./AddFoodForm";
 export default function AddFoodDialog({ categories, open, onOpenChange }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-full max-w-full">
+      <DialogContent className=" overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add New Food</DialogTitle>
           <DialogDescription>

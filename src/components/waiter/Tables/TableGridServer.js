@@ -93,7 +93,7 @@ export default function TableGrid() {
           ⚡ {error}
         </div>
       )}
-      <TableGridClient tables={data.tables} visits={data.visits} />
+      <TableGridClient tables={data.tables} visits={data.visits} settings={data.settings}/>
     </div>
   );
 }

@@ -8,18 +8,14 @@ export async function GET(req) {
   const restaurantId = session?.user?.restaurantId;
   const allowedRoles = ["cashier", "owner", "manager", "waiter"];
 
-  if (!session) {
+  if (!session) return new Response("Unauthorized", { status: 403 });
+  if (!allowedRoles.includes(session.user.role))
     return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!restaurantId) {
+  if (!restaurantId)
     return NextResponse.json({ tables: [], visits: [] }, { status: 401 });
-  }
 
   try {
-    const [tables, visits] = await Promise.all([
+    const [tables, visits, settings] = await Promise.all([
       prisma.table.findMany({
         where: { restaurantId, isDeleted: false },
         orderBy: { id: "asc" },
@@ -30,7 +26,7 @@ export async function GET(req) {
           },
         },
       }),
-      // Fetch all active visits
+
       prisma.visit.findMany({
         where: {
           restaurantId,
@@ -40,15 +36,12 @@ export async function GET(req) {
         include: {
           table: true,
           orders: {
-            where: {status: { in: ["ordered", "preparing", "served", "ready"] } },
+            where: {
+              status: { in: ["ordered", "preparing", "served", "ready"] },
+            },
             select: {
               id: true,
-              user: {
-                select: {
-                  id: true,
-                  name: true,
-                },
-              },
+              user: { select: { id: true, name: true } },
               total: true,
               createdAt: true,
               status: true,
@@ -57,17 +50,13 @@ export async function GET(req) {
                   modifierSelections: {
                     include: {
                       modifierOption: {
-                        include: {
-                          modifierGroup: true,
-                        },
+                        include: { modifierGroup: true },
                       },
                       modifierGroup: true,
                     },
                   },
                   addOns: {
-                    include: {
-                      addOn: true,
-                    },
+                    include: { addOn: true },
                   },
                   dish: {
                     include: {
@@ -89,11 +78,16 @@ export async function GET(req) {
           },
         },
       }),
+
+      // ✅ Fetch settings only once
+      prisma.restaurantSettings.findUnique({
+        where: { restaurantId },
+      }),
     ]);
 
-    return NextResponse.json({ tables, visits });
+    return NextResponse.json({ tables, visits, settings });
   } catch (error) {
     console.error("Error fetching data:", error);
-    return NextResponse.json({ tables: [], visits: [] }, { status: 500 });
+    return NextResponse.json({ tables: [], visits: [], settings: null }, { status: 500 });
   }
 }

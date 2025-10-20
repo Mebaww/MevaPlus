@@ -56,6 +56,7 @@ export default function TenantSettingsPage() {
     taxRate: 0,
     currencyCode: "ETB",
     lowStockNotificationsEnabled: false,
+    waiterCanMarkVisitAsPaid: false,
   });
 
   const [changedProfileFields, setChangedProfileFields] = useState({});
@@ -415,6 +416,8 @@ export default function TenantSettingsPage() {
             {/* Operational */}
             <div className="space-y-6">
               <h3 className="text-lg font-semibold">🛠 Operational Settings</h3>
+
+              {/* Low Stock Notifications */}
               <div className="flex items-start justify-between">
                 <div>
                   <Label htmlFor="lowStock">Low Stock Notifications</Label>
@@ -426,10 +429,26 @@ export default function TenantSettingsPage() {
                   id="lowStock"
                   checked={settings.lowStockNotificationsEnabled ?? false}
                   onCheckedChange={(checked) =>
-                    handleChangeSettings(
-                      "lowStockNotificationsEnabled",
-                      checked
-                    )
+                    handleChangeSettings("lowStockNotificationsEnabled", checked)
+                  }
+                />
+              </div>
+
+              {/* Allow Waiters to Mark Visit as Paid */}
+              <div className="flex items-start justify-between">
+                <div>
+                  <Label htmlFor="waiterCanMarkVisitAsPaid">
+                    Allow Waiters to Mark Visit as Paid
+                  </Label>
+                  <p className="text-sm text-muted-foreground">
+                    If enabled, waiters can mark visits as paid directly without cashier approval.
+                  </p>
+                </div>
+                <Switch
+                  id="waiterCanMarkVisitAsPaid"
+                  checked={settings.waiterCanMarkVisitAsPaid ?? false}
+                  onCheckedChange={(checked) =>
+                    handleChangeSettings("waiterCanMarkVisitAsPaid", checked)
                   }
                 />
               </div>

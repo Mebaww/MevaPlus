@@ -27,6 +27,7 @@ export default function TableCard({
   selected,
   visits = [],
   onSelect,
+  settings,
   onVisitClosed,
 }) {
   const [showModal, setShowModal] = useState(false);
@@ -57,7 +58,7 @@ export default function TableCard({
       ? "In Use"
       : localStatus.charAt(0).toUpperCase() + localStatus.slice(1);
 
-  // ✅ Count all active orders (including offline)
+  //  Count all active orders (including offline)
   const totalActiveOrders = localVisits.reduce((acc, visit) => {
     if (visit.endedAt) return acc;
 
@@ -67,12 +68,12 @@ export default function TableCard({
     return acc + (activeOrdersInVisit?.length || 0);
   }, 0);
 
-  // ✅ Check for offline orders
+  //  Check for offline orders
   const hasOfflineOrders = localVisits.some((visit) =>
     visit.orders?.some((o) => o.offline)
   );
 
-  // ✅ Update table status when active visits change
+  //  Update table status when active visits change
   useEffect(() => {
     const hasActiveVisit = localVisits.some((visit) => {
       if (visit.endedAt) return false;
@@ -181,6 +182,7 @@ export default function TableCard({
         visitIds={localVisits.map((v) => v.id)}
         tableId={id}
         dishes={dishes}
+        settings={settings}
         visits={localVisits}
         tableName={name}
         onVisitClosed={onVisitClosed}

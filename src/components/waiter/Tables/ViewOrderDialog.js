@@ -33,7 +33,7 @@ export default function ViewOrderDialog({ open, onClose, visit }) {
               >
                 <div className="flex justify-between items-start mb-3">
                   <div>
-                    <h3 className="font-semibold text-lg">Order #{order.id}</h3>
+                   
                     <p className="text-sm text-muted-foreground capitalize">
                       Taken by:{" "}
                       <span className="font-medium">

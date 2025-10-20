@@ -7,7 +7,7 @@ import { useCartStore } from "@/lib/store/cart";
 import TableCard from "./TableCard";
 import { useOfflineCartStore } from "@/lib/store/offlineCart";
 
-export default function TableGridClient({ tables, visits }) {
+export default function TableGridClient({ tables, visits, settings }) {
   const [localTables, setLocalTables] = useState(tables);
   const [localVisits, setLocalVisits] = useState(visits);
 
@@ -209,6 +209,7 @@ export default function TableGridClient({ tables, visits }) {
                   selected={selectedTable?.id === table.id}
                   visits={tableVisits}
                   onSelect={() => handleSelect(table)}
+                  settings={settings}
                 />
               );
             })}

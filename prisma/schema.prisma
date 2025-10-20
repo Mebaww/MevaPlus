@@ -118,6 +118,7 @@ model RestaurantSettings {
   taxRate                      Float      @default(0)
   currencyCode                 String     @default("ETB")
   lowStockNotificationsEnabled Boolean    @default(true)
+  waiterCanMarkVisitAsPaid     Boolean    @default(false)
 }
 
 // ----- Invitations -----
