@@ -54,8 +54,8 @@ export default function TenantSettingsPage() {
 
   const [settings, setSettings] = useState({
     lowStockNotificationsEnabled: false,
-    trackIngredients: false
-
+    trackIngredients: false,
+    waiterCanMarkVisitAsPaid: false,
   });
 
   const [changedProfileFields, setChangedProfileFields] = useState({});
@@ -453,6 +453,25 @@ export default function TenantSettingsPage() {
                 />
               </div>
             </div>
+              {/* Allow Waiters to Mark Visit as Paid */}
+              <div className="flex items-start justify-between">
+                <div>
+                  <Label htmlFor="waiterCanMarkVisitAsPaid">
+                    Allow Waiters to Mark Visit as Paid
+                  </Label>
+                  <p className="text-sm text-muted-foreground">
+                    If enabled, waiters can mark visits as paid directly without cashier approval.
+                  </p>
+                </div>
+                <Switch
+                  id="waiterCanMarkVisitAsPaid"
+                  checked={settings.waiterCanMarkVisitAsPaid ?? false}
+                  onCheckedChange={(checked) =>
+                    handleChangeSettings("waiterCanMarkVisitAsPaid", checked)
+                  }
+                />
+              </div>
+          
             {/* Save All */}
             <div className="flex justify-end">
               <Button onClick={handleSaveSettings} disabled={savingSettings}>

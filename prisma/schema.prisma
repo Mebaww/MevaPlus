@@ -1,6 +1,6 @@
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_DEV")
+  url      = env("DATABASE_DEVV")
 }
 
 generator client {
@@ -186,6 +186,7 @@ model RestaurantSettings {
   currencyCode                 String     @default("ETB")
   lowStockNotificationsEnabled Boolean    @default(true)
   trackIngredients             Boolean    @default(false)
+   waiterCanMarkVisitAsPaid     Boolean    @default(false)
 }
 
 // ===== INVITATIONS =====
