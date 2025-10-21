@@ -112,7 +112,7 @@ export default function POSDashboard() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [  ]);
 
   // Socket event handlers
   const handleNewOrder = useCallback((payload) => {
