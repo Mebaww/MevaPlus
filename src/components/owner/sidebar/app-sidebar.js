@@ -56,16 +56,14 @@ const ROUTES = {
     addons: "/owner/setup/addons",
     recipes: "/owner/setup/recipes",
     recipeIngredients: "/owner/setup/recipes/ingredients",
-
     // Team
     teamMembers: "/owner/team/",
     teamPermissions: "/owner/team/permissions",
-
     // Inventory
     inventory: "/owner/inventory",
     inventoryUnits: "/owner/inventory/units",
     inventoryStocks: "/owner/inventory/stocks",
-
+    inventoryPurchases: "/owner/inventory/purchases",
     settings: "/owner/settings",
   },
 
@@ -87,6 +85,7 @@ const ROUTES = {
     inventory: "/manager/inventory",
     inventoryUnits: "/manager/inventory/units",
     inventoryStocks: "/manager/inventory/stocks",
+    inventoryPurchases: "/manager/inventory/purchases",
   },
 };
 
@@ -367,6 +366,7 @@ export function AppSidebar({ user }) {
                             isParentActive(routes.inventory, [
                               routes.inventoryUnits,
                               routes.inventoryStocks,
+                              routes.inventoryPurchases,
                             ]) &&
                             activeClass
                         )}
@@ -423,6 +423,20 @@ export function AppSidebar({ user }) {
                             )}
                           >
                             Stocks
+                          </Link>
+                        </SidebarMenuSubItem>
+                         <SidebarMenuSubItem>
+                          <Link
+                            href={routes.inventoryPurchases}
+                            className={cn(
+                              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                              hoverClass,
+                              mounted &&
+                                isPathActive(routes.inventoryPurchases) &&
+                                activeClass
+                            )}
+                          >
+                            Purchases
                           </Link>
                         </SidebarMenuSubItem>
                       </SidebarMenuSub>

@@ -87,9 +87,11 @@ enum PurchaseOrderStatus {
 }
 
 enum InventoryType {
-  INGREDIENT
-  ASSET
-  SUPPLY
+  EQUIPMENT // Kitchen appliances, furniture
+  UTENSIL // Knives, pots, pans
+  SUPPLY // Disposable items like napkins, containers
+  ELECTRONIC // POS systems, computers
+  FURNITURE // Tables, chairs
 }
 
 enum AssetStatus {
@@ -186,7 +188,7 @@ model RestaurantSettings {
   currencyCode                 String     @default("ETB")
   lowStockNotificationsEnabled Boolean    @default(true)
   trackIngredients             Boolean    @default(false)
-   waiterCanMarkVisitAsPaid     Boolean    @default(false)
+  waiterCanMarkVisitAsPaid     Boolean    @default(false)
 }
 
 // ===== INVITATIONS =====
@@ -472,32 +474,31 @@ model DishModifierGroup {
 
 // ===== INGREDIENT INVENTORY (Food & Consumables) =====
 model Unit {
-  id           Int        @id @default(autoincrement())
-  name         String
-  symbol       String
-  unitType     UnitType
-  
-  baseUnitId   Int?      
-  baseUnit     Unit?     @relation("UnitConversions", fields: [baseUnitId], references: [id])
-  conversionFactor Float? 
-  isDefault    Boolean    @default(false)
-  isBaseUnit   Boolean    @default(false)
-  priority     Int        @default(0)
-  
-  restaurantId Int
-  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  id       Int      @id @default(autoincrement())
+  name     String
+  symbol   String
+  unitType UnitType
+
+  baseUnitId       Int?
+  baseUnit         Unit?   @relation("UnitConversions", fields: [baseUnitId], references: [id])
+  conversionFactor Float?
+  isDefault        Boolean @default(false)
+  isBaseUnit       Boolean @default(false)
+  priority         Int     @default(0)
+
+  restaurantId   Int
+  restaurant     Restaurant      @relation(fields: [restaurantId], references: [id])
   ingredients    Ingredient[]
   recipeItems    RecipeItem[]
   stockMovements StockMovement[]
   purchaseItems  PurchaseItem[]
-  isDeleted      Boolean   @default(false)
+  isDeleted      Boolean         @default(false)
   deletedAt      DateTime?
+  Unit           Unit[]          @relation("UnitConversions")
 
   @@unique([name, restaurantId, isDeleted])
   @@unique([symbol, restaurantId, isDeleted])
-  Unit Unit[] @relation("UnitConversions")
 }
-
 
 model Ingredient {
   id           Int        @id @default(autoincrement())
@@ -583,7 +584,7 @@ model Asset {
   name        String
   description String?
   category    String?
-  assetType   InventoryType @default(ASSET)
+  assetType   InventoryType
 
   // Asset Details
   serialNumber String?
@@ -660,7 +661,7 @@ model Supplier {
   isActive      Boolean    @default(true)
   isDeleted     Boolean    @default(false)
   deletedAt     DateTime?
-  
+
   purchaseOrders PurchaseOrder[]
 
   @@unique([name, restaurantId, isDeleted])

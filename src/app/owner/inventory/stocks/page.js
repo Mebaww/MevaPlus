@@ -252,7 +252,7 @@ export default function InventoryStocks() {
   };
 
   return (
-    <div className="space-y-6 p-4 md:p-4">
+    <div className="space-y-6 pb-6 md:px-5">
       <div className="flex justify-end">
         <Button
           variant="default"
@@ -278,7 +278,7 @@ export default function InventoryStocks() {
       />
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-3">
         <Card className="col-span-2 lg:col-span-1">
           <CardContent className="p-4 md:p-6">
             <div className="flex items-center justify-between">
@@ -755,13 +755,10 @@ export default function InventoryStocks() {
                         <TableCell>
                           <div className="flex flex-col">
                             <span className="font-medium">
-                              {item.user?.name || "—"}
+                              {item.user?.name
+                                ? item.user.name.split(" ")[0]
+                                : "—"}
                             </span>
-                            {item.user?.email && (
-                              <span className="text-xs text-muted-foreground">
-                                {item.user.email}
-                              </span>
-                            )}
                           </div>
                         </TableCell>
                         <TableCell>
@@ -789,31 +786,26 @@ export default function InventoryStocks() {
                                   </h4>
                                   <div className="space-y-1 text-sm">
                                     <div className="flex justify-between">
-                                      <span>Movement ID:</span>
+                                      <span>Name:</span>
                                       <span className="font-mono">
-                                        {item.id}
+                                        {item?.user?.name}
                                       </span>
                                     </div>
                                     <div className="flex justify-between">
-                                      <span>Ingredient ID:</span>
+                                      <span>Email:</span>
                                       <span className="font-mono">
-                                        {item.ingredientId}
+                                        {item?.user?.email}
                                       </span>
                                     </div>
                                     <div className="flex justify-between">
                                       <span>Unit Type:</span>
                                       <span>{item.unit?.unitType}</span>
                                     </div>
-                                    <div className="flex justify-between">
-                                      <span>Restaurant ID:</span>
-                                      <span className="font-mono">
-                                        {item.restaurantId}
-                                      </span>
-                                    </div>
+                                  
                                   </div>
                                 </div>
-                                <div>
-                                  <h4 className="font-semibold mb-2">Notes</h4>
+                                <div className="border rounded p-2">
+                                  <h4 className="font-semibold mb-2 underline">Notes</h4>
                                   <p className="text-sm">
                                     {item.notes || "No notes provided"}
                                   </p>

@@ -21,7 +21,7 @@ export async function GET(req) {
           select: { id: true, name: true, email: true },
         },
       },
-      orderBy: { movementDate: "asc" },
+      orderBy: { movementDate: "desc" },
       take: 100, // Increased limit for better data
     });
 
@@ -38,13 +38,15 @@ export async function GET(req) {
 export async function POST(req) {
   const session = await getServerSession(authOptions);
   
-  if (!session) {
-    return NextResponse.json(
-      { success: false, error: "Not authenticated" },
-      { status: 401 }
-    );
-  }
+   const allowedRoles = ["owner"];
 
+  // Check authentication
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
   const userId = session.user.id;
   const restaurantId = session.user.restaurantId;
 

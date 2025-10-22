@@ -1,7 +1,17 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
-import { Plus, Pencil, Trash2, Search, Filter, Download, MoreVertical, Eye, BarChart3 } from "lucide-react";
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Search,
+  Filter,
+  Download,
+  MoreVertical,
+  Eye,
+  BarChart3,
+} from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -197,7 +207,7 @@ export default function IngredientsPage() {
   // Get unique categories for filter
   const categories = useMemo(() => {
     const cats = new Set();
-    ingredients.forEach(ing => {
+    ingredients.forEach((ing) => {
       if (ing.category) cats.add(ing.category);
     });
     return Array.from(cats);
@@ -206,11 +216,18 @@ export default function IngredientsPage() {
   // Analytics data
   const analytics = useMemo(() => {
     const totalIngredients = ingredients.length;
-    const inStock = ingredients.filter(i => i.stockStatus === "IN_STOCK").length;
-    const lowStock = ingredients.filter(i => i.stockStatus === "LOW_STOCK").length;
-    const outOfStock = ingredients.filter(i => i.stockStatus === "OUT_OF_STOCK").length;
-    const totalValue = ingredients.reduce((sum, ing) => 
-      sum + (ing.currentStock * ing.costPerUnit), 0
+    const inStock = ingredients.filter(
+      (i) => i.stockStatus === "IN_STOCK"
+    ).length;
+    const lowStock = ingredients.filter(
+      (i) => i.stockStatus === "LOW_STOCK"
+    ).length;
+    const outOfStock = ingredients.filter(
+      (i) => i.stockStatus === "OUT_OF_STOCK"
+    ).length;
+    const totalValue = ingredients.reduce(
+      (sum, ing) => sum + ing.currentStock * ing.costPerUnit,
+      0
     );
 
     return {
@@ -224,48 +241,66 @@ export default function IngredientsPage() {
   }, [ingredients]);
 
   const exportToCSV = () => {
-    const headers = ['Name', 'Category', 'Description', 'Current Stock', 'Unit', 'Cost/Unit', 'Min Stock', 'Status', 'Total Value'];
-    const csvData = filteredIngredients.map(item => [
+    const headers = [
+      "Name",
+      "Category",
+      "Description",
+      "Current Stock",
+      "Unit",
+      "Cost/Unit",
+      "Min Stock",
+      "Status",
+      "Total Value",
+    ];
+    const csvData = filteredIngredients.map((item) => [
       item.name,
-      item.category || '',
-      item.description || '',
+      item.category || "",
+      item.description || "",
       item.currentStock,
       item.unit?.symbol,
       item.costPerUnit,
-      item.minStock || '',
+      item.minStock || "",
       item.stockStatus,
-      (item.currentStock * item.costPerUnit).toFixed(2)
+      (item.currentStock * item.costPerUnit).toFixed(2),
     ]);
 
     const csvContent = [
-      headers.join(','),
-      ...csvData.map(row => row.map(field => `"${field}"`).join(','))
-    ].join('\n');
+      headers.join(","),
+      ...csvData.map((row) => row.map((field) => `"${field}"`).join(",")),
+    ].join("\n");
 
-    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const blob = new Blob([csvContent], { type: "text/csv" });
     const url = window.URL.createObjectURL(blob);
-    const link = document.createElement('a');
+    const link = document.createElement("a");
     link.href = url;
-    link.download = `ingredients-${new Date().toISOString().split('T')[0]}.csv`;
+    link.download = `ingredients-${new Date().toISOString().split("T")[0]}.csv`;
     link.click();
     window.URL.revokeObjectURL(url);
   };
 
   const getStockStatusColor = (status) => {
     switch (status) {
-      case "IN_STOCK": return "bg-green-100 text-green-800 border-green-200";
-      case "LOW_STOCK": return "bg-yellow-100 text-yellow-800 border-yellow-200";
-      case "OUT_OF_STOCK": return "bg-red-100 text-red-800 border-red-200";
-      default: return "bg-gray-100 text-gray-800 border-gray-200";
+      case "IN_STOCK":
+        return "bg-green-100 text-green-800 border-green-200";
+      case "LOW_STOCK":
+        return "bg-yellow-100 text-yellow-800 border-yellow-200";
+      case "OUT_OF_STOCK":
+        return "bg-red-100 text-red-800 border-red-200";
+      default:
+        return "bg-gray-100 text-gray-800 border-gray-200";
     }
   };
 
   const getStockStatusText = (status) => {
     switch (status) {
-      case "IN_STOCK": return "In Stock";
-      case "LOW_STOCK": return "Low Stock";
-      case "OUT_OF_STOCK": return "Out of Stock";
-      default: return status;
+      case "IN_STOCK":
+        return "In Stock";
+      case "LOW_STOCK":
+        return "Low Stock";
+      case "OUT_OF_STOCK":
+        return "Out of Stock";
+      default:
+        return status;
     }
   };
 
@@ -277,8 +312,12 @@ export default function IngredientsPage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">Total</p>
-                <p className="text-2xl font-bold">{analytics.totalIngredients}</p>
+                <p className="text-sm font-medium text-muted-foreground">
+                  Total
+                </p>
+                <p className="text-2xl font-bold">
+                  {analytics.totalIngredients}
+                </p>
               </div>
               <BarChart3 className="w-8 h-8 text-blue-500 opacity-60" />
             </div>
@@ -289,8 +328,12 @@ export default function IngredientsPage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">In Stock</p>
-                <p className="text-2xl font-bold text-green-600">{analytics.inStock}</p>
+                <p className="text-sm font-medium text-muted-foreground">
+                  In Stock
+                </p>
+                <p className="text-2xl font-bold text-green-600">
+                  {analytics.inStock}
+                </p>
               </div>
               <div className="text-xs text-green-600 font-semibold">
                 {analytics.inStockPercentage}%
@@ -303,8 +346,12 @@ export default function IngredientsPage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">Low Stock</p>
-                <p className="text-2xl font-bold text-yellow-600">{analytics.lowStock}</p>
+                <p className="text-sm font-medium text-muted-foreground">
+                  Low Stock
+                </p>
+                <p className="text-2xl font-bold text-yellow-600">
+                  {analytics.lowStock}
+                </p>
               </div>
             </div>
           </CardContent>
@@ -314,8 +361,12 @@ export default function IngredientsPage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">Out of Stock</p>
-                <p className="text-2xl font-bold text-red-600">{analytics.outOfStock}</p>
+                <p className="text-sm font-medium text-muted-foreground">
+                  Out of Stock
+                </p>
+                <p className="text-2xl font-bold text-red-600">
+                  {analytics.outOfStock}
+                </p>
               </div>
             </div>
           </CardContent>
@@ -325,7 +376,9 @@ export default function IngredientsPage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">Total Value</p>
+                <p className="text-sm font-medium text-muted-foreground">
+                  Total Value
+                </p>
                 <p className="text-2xl font-bold text-purple-600">
                   {analytics.totalValue.toLocaleString()} ETB
                 </p>
@@ -339,8 +392,10 @@ export default function IngredientsPage() {
       <Card>
         <CardHeader>
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <CardTitle className="text-xl font-semibold">Ingredients Management</CardTitle>
-            
+            <CardTitle className="text-xl font-semibold">
+              Ingredients Management
+            </CardTitle>
+
             <div className="flex flex-col sm:flex-row gap-3">
               {/* Search */}
               <div className="relative">
@@ -413,14 +468,19 @@ export default function IngredientsPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t">
               <div>
                 <Label>Category</Label>
-                <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <Select
+                  value={categoryFilter}
+                  onValueChange={setCategoryFilter}
+                >
                   <SelectTrigger>
                     <SelectValue placeholder="All Categories" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="ALL">All Categories</SelectItem>
-                    {categories.map(cat => (
-                      <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                    {categories.map((cat) => (
+                      <SelectItem key={cat} value={cat}>
+                        {cat}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -446,12 +506,16 @@ export default function IngredientsPage() {
                 <div className="flex flex-wrap gap-2">
                   {(categoryFilter !== "ALL" || stockFilter !== "ALL") && (
                     <>
-                      <span className="text-sm text-muted-foreground">Active filters:</span>
+                      <span className="text-sm text-muted-foreground">
+                        Active filters:
+                      </span>
                       {categoryFilter !== "ALL" && (
                         <Badge variant="secondary">{categoryFilter}</Badge>
                       )}
                       {stockFilter !== "ALL" && (
-                        <Badge variant="secondary">{getStockStatusText(stockFilter)}</Badge>
+                        <Badge variant="secondary">
+                          {getStockStatusText(stockFilter)}
+                        </Badge>
                       )}
                     </>
                   )}
@@ -466,12 +530,15 @@ export default function IngredientsPage() {
             <div className="text-center py-8">Loading ingredients...</div>
           ) : filteredIngredients.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
-              No ingredients found. {searchTerm || categoryFilter !== "ALL" || stockFilter !== "ALL" ? "Try adjusting your filters." : ""}
+              No ingredients found.{" "}
+              {searchTerm || categoryFilter !== "ALL" || stockFilter !== "ALL"
+                ? "Try adjusting your filters."
+                : ""}
             </div>
           ) : viewMode === "table" ? (
             /* Table View */
             <div className="overflow-x-auto">
-              <Table >
+              <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
@@ -489,14 +556,7 @@ export default function IngredientsPage() {
                   {filteredIngredients.map((ingredient) => (
                     <TableRow key={ingredient.id}>
                       <TableCell className="font-medium">
-                        <div>
-                          {ingredient.name}
-                          {ingredient.description && (
-                            <div className="text-sm text-muted-foreground">
-                              {ingredient.description}
-                            </div>
-                          )}
-                        </div>
+                        <div>{ingredient.name}</div>
                       </TableCell>
                       <TableCell>
                         {ingredient.category ? (
@@ -514,15 +574,20 @@ export default function IngredientsPage() {
                       <TableCell>{ingredient.costPerUnit} ETB</TableCell>
                       <TableCell>{ingredient.minStock || "-"}</TableCell>
                       <TableCell>
-                        <Badge 
-                          variant="outline" 
-                          className={getStockStatusColor(ingredient.stockStatus)}
+                        <Badge
+                          variant="outline"
+                          className={getStockStatusColor(
+                            ingredient.stockStatus
+                          )}
                         >
                           {getStockStatusText(ingredient.stockStatus)}
                         </Badge>
                       </TableCell>
                       <TableCell className="font-semibold">
-                        {(ingredient.currentStock * ingredient.costPerUnit).toLocaleString()} ETB
+                        {(
+                          ingredient.currentStock * ingredient.costPerUnit
+                        ).toLocaleString()}{" "}
+                        ETB
                       </TableCell>
                       <TableCell>
                         <DropdownMenu>
@@ -532,15 +597,21 @@ export default function IngredientsPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => openEditDialog(ingredient)}>
+                            <DropdownMenuItem
+                              onClick={() => openEditDialog(ingredient)}
+                            >
                               <Pencil className="w-4 h-4 mr-2" />
                               Edit
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => {/* View details */}}>
+                            <DropdownMenuItem
+                              onClick={() => {
+                                /* View details */
+                              }}
+                            >
                               <Eye className="w-4 h-4 mr-2" />
                               View Details
                             </DropdownMenuItem>
-                            <DropdownMenuItem 
+                            <DropdownMenuItem
                               onClick={() => handleDelete(ingredient.id)}
                               className="text-red-600"
                             >
@@ -572,11 +643,13 @@ export default function IngredientsPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => openEditDialog(ingredient)}>
+                          <DropdownMenuItem
+                            onClick={() => openEditDialog(ingredient)}
+                          >
                             <Pencil className="w-4 h-4 mr-2" />
                             Edit
                           </DropdownMenuItem>
-                          <DropdownMenuItem 
+                          <DropdownMenuItem
                             onClick={() => handleDelete(ingredient.id)}
                             className="text-red-600"
                           >
@@ -594,18 +667,22 @@ export default function IngredientsPage() {
                   </CardHeader>
 
                   <CardContent className="text-sm text-muted-foreground space-y-2">
-                    <p className="line-clamp-2">{ingredient.description || "No description"}</p>
+                    <p className="line-clamp-2">
+                      {ingredient.description || "No description"}
+                    </p>
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div>
-                        <span className="font-medium">Stock:</span><br />
+                        <span className="font-medium">Stock:</span>
+                        <br />
                         {ingredient.currentStock} {ingredient.unit?.symbol}
                       </div>
                       <div>
-                        <span className="font-medium">Cost:</span><br />
+                        <span className="font-medium">Cost:</span>
+                        <br />
                         {ingredient.costPerUnit} ETB/{ingredient.unit?.symbol}
                       </div>
                     </div>
-                    <Badge 
+                    <Badge
                       className={getStockStatusColor(ingredient.stockStatus)}
                     >
                       {getStockStatusText(ingredient.stockStatus)}
@@ -681,7 +758,8 @@ export default function IngredientsPage() {
                   onChange={(e) =>
                     setFormData({
                       ...formData,
-                      costPerUnit: e.target.value === "" ? "" : Number(e.target.value),
+                      costPerUnit:
+                        e.target.value === "" ? "" : Number(e.target.value),
                     })
                   }
                   required
@@ -696,7 +774,8 @@ export default function IngredientsPage() {
                   onChange={(e) =>
                     setFormData({
                       ...formData,
-                      minStock: e.target.value === "" ? "" : Number(e.target.value),
+                      minStock:
+                        e.target.value === "" ? "" : Number(e.target.value),
                     })
                   }
                   placeholder="Alert when stock is low"
@@ -711,7 +790,8 @@ export default function IngredientsPage() {
                   onChange={(e) =>
                     setFormData({
                       ...formData,
-                      maxStock: e.target.value === "" ? "" : Number(e.target.value),
+                      maxStock:
+                        e.target.value === "" ? "" : Number(e.target.value),
                     })
                   }
                   placeholder="Maximum storage capacity"

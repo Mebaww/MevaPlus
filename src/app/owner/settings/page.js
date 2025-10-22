@@ -423,7 +423,7 @@ export default function TenantSettingsPage() {
                 </div>
                 <Switch
                   id="lowStock"
-                  checked={settings.lowStockNotificationsEnabled ?? false}
+                  checked={settings?.lowStockNotificationsEnabled ?? false}
                   onCheckedChange={(checked) =>
                     handleChangeSettings(
                       "lowStockNotificationsEnabled",
@@ -443,7 +443,7 @@ export default function TenantSettingsPage() {
                 </div>
                 <Switch
                   id="Track Ingredient"
-                  checked={settings.trackIngredients ?? false}
+                  checked={settings?.trackIngredients ?? false}
                   onCheckedChange={(checked) =>
                     handleChangeSettings(
                       "trackIngredients",
@@ -465,7 +465,7 @@ export default function TenantSettingsPage() {
                 </div>
                 <Switch
                   id="waiterCanMarkVisitAsPaid"
-                  checked={settings.waiterCanMarkVisitAsPaid ?? false}
+                  checked={settings?.waiterCanMarkVisitAsPaid ?? false}
                   onCheckedChange={(checked) =>
                     handleChangeSettings("waiterCanMarkVisitAsPaid", checked)
                   }
