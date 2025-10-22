@@ -148,7 +148,56 @@ export default function TableActionDialog({
     }
   };
 
-  // 🔹 Release table
+  // 🔹 Cancel order (from cancel dialog)
+  const handleCancelOrder = async (orderId) => {
+    const order = visitOrders.find((o) => o.id === orderId);
+
+    // Check if order is already being prepared
+    if (order && ["preparing", "ready", "served"].includes(order.status)) {
+      toast.error("Order is already being prepared and cannot be canceled");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { data: updatedOrder } = await axios.post("/api/order/cancel", {
+        orderId,
+      });
+
+      // Emit as order-status-update with cancelled status
+      if (socket && isConnected) {
+        socket.emit("order-status-update", {
+          order: { ...updatedOrder, status: "cancelled" },
+          room: restaurantId,
+        });
+      }
+
+      toast.success(`Order #${updatedOrder.id} canceled.`);
+      
+      // Manually update selectedVisit's orders
+      setSelectedVisit(prev => ({
+        ...prev,
+        orders: prev.orders.map(o => o.id === orderId ? { ...o, status: "cancelled" } : o)
+      }));
+
+      // Close the main dialog if all remaining active orders are cancelled
+      const remainingActiveOrders = visitOrders.filter(o => o.id !== orderId && o.status !== "cancelled");
+      if (remainingActiveOrders.length === 0) {
+        setShowCancelDialog(false);
+        // Note: Decided not to close the main dialog on all orders cancelled, 
+        // as the visit may still be 'open' until released/paid.
+      }
+
+
+    } catch (err) {
+      console.error("Cancel failed", err);
+      toast.error(err?.response?.data?.error || "Cancel failed");
+    } finally {
+      if (isMounted.current) setLoading(false);
+    }
+  };
+
+  //  Release table
   const handleReleaseTable = async () => {
     if (!selectedVisit) return;
 
@@ -248,7 +297,7 @@ export default function TableActionDialog({
                 className="bg-yellow-500 hover:bg-yellow-600"
               />
 
-              {/*  Mark as Paid */}
+              {/* Mark as Paid */}
               {canMarkAsPaid && selectedVisit.status !== "paid" && (
                 <ActionButton
                   label="Mark as Paid"
@@ -259,7 +308,7 @@ export default function TableActionDialog({
                 />
               )}
 
-              {/*  Release Table (waiters allowed, but only if paid) */}
+              {/* Release Table (waiters allowed, but only if paid) */}
               {canReleaseTable && (
                 <ActionButton
                   label="Release Table"
@@ -339,6 +388,72 @@ export default function TableActionDialog({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      
+      {/* Cancel Orders Dialog (Copied from second snippet) */}
+      {showCancelDialog && selectedVisit && (
+        <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>
+                Cancel Orders - Visit #{selectedVisit.id}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-2 max-h-[70vh] overflow-y-auto">
+              {visitOrders.filter(o => o.status !== "cancelled" && o.status !== "completed").map((order) => (
+                <div
+                  key={order.id}
+                  className="flex items-center justify-between border p-2 rounded-md"
+                >
+                  <div>
+                    <p className="text-sm font-medium">
+                      Order:
+                      <br />
+                      {order.items.map((item, i) => (
+                        <span key={i}>
+                          {item.dish?.name || item.name}
+                          <br />
+                        </span>
+                      ))}
+                    </p>
+                    <p className="text-xs text-gray-500 capitalize">
+                      {order.status} • {order.items.length} items
+                      {["preparing", "ready", "served"].includes(
+                        order.status
+                      ) && (
+                        <span className="text-orange-600 ml-1">
+                          (Being prepared)
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => handleCancelOrder(order.id)}
+                    disabled={
+                      loading ||
+                      [
+                        "preparing",
+                        "ready",
+                        "served",
+                        "completed",
+                        "cancelled",
+                      ].includes(order.status)
+                    }
+                  >
+                    {["preparing", "ready", "served"].includes(order.status)
+                      ? "Cannot Cancel"
+                      : "Cancel"}
+                  </Button>
+                </div>
+              ))}
+              {visitOrders.filter(o => o.status !== "cancelled" && o.status !== "completed").length === 0 && (
+                <p className="text-center text-sm text-muted-foreground py-4">No active orders to cancel.</p>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </>
   );
 }
