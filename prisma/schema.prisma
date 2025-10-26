@@ -432,6 +432,7 @@ model ModifierOption {
   deletedAt           DateTime?
 
   @@unique([name, modifierGroupId, isDeleted])
+  ModifierOptionRecipe ModifierOptionRecipe[]
 }
 
 model AddOn {
@@ -446,6 +447,7 @@ model AddOn {
   dishes       DishAddOn[]
 
   @@unique([name, restaurantId, isDeleted])
+  AddOnRecipe AddOnRecipe[]
 }
 
 model DishAddOn {
@@ -471,7 +473,41 @@ model DishModifierGroup {
 
   @@unique([dishId, modifierGroupId])
 }
+model AddOnRecipe {
+  id           Int        @id @default(autoincrement())
+  addOnId      Int
+  addOn        AddOn      @relation(fields: [addOnId], references: [id], onDelete: Cascade)
+  ingredientId Int
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
+  quantity     Float
+  unitId       Int
+  unit         Unit       @relation(fields: [unitId], references: [id])
+  notes        String?
+  isOptional   Boolean    @default(false)
+  wasteFactor  Float      @default(0)
 
+  @@unique([addOnId, ingredientId])
+  @@index([addOnId])
+  @@index([ingredientId])
+}
+
+model ModifierOptionRecipe {
+  id                Int            @id @default(autoincrement())
+  modifierOptionId  Int
+  modifierOption    ModifierOption @relation(fields: [modifierOptionId], references: [id], onDelete: Cascade)
+  ingredientId      Int
+  ingredient        Ingredient     @relation(fields: [ingredientId], references: [id])
+  quantity          Float
+  unitId            Int
+  unit              Unit           @relation(fields: [unitId], references: [id])
+  notes             String?
+  isOptional        Boolean        @default(false)
+  wasteFactor       Float          @default(0)
+
+  @@unique([modifierOptionId, ingredientId])
+  @@index([modifierOptionId])
+  @@index([ingredientId])
+}
 // ===== INGREDIENT INVENTORY (Food & Consumables) =====
 model Unit {
   id       Int      @id @default(autoincrement())
@@ -498,6 +534,8 @@ model Unit {
 
   @@unique([name, restaurantId, isDeleted])
   @@unique([symbol, restaurantId, isDeleted])
+  AddOnRecipe AddOnRecipe[]
+  ModifierOptionRecipe ModifierOptionRecipe[]
 }
 
 model Ingredient {
@@ -536,6 +574,8 @@ model Ingredient {
   @@unique([name, restaurantId, isDeleted])
   @@index([category])
   @@index([stockStatus])
+  AddOnRecipe AddOnRecipe[]
+  ModifierOptionRecipe ModifierOptionRecipe[]
 }
 
 model IngredientBatch {

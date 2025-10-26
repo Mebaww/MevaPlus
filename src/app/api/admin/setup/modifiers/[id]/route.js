@@ -14,7 +14,6 @@ export async function POST(req) {
 
   try {
     const body = await req.json();
-    // The request should now contain an array of dish IDs
     const { name, dishIds = [], minSelect, maxSelect, required, options = [] } = body;
 
     if (!name || !restaurantId) {
@@ -33,18 +32,33 @@ export async function POST(req) {
         },
       });
 
-      // Step 2: Create the ModifierOptions associated with the new group
-      if (options.length > 0) {
-        await tx.modifierOption.createMany({
-          data: options.map((opt) => ({
+      // Step 2: Create the ModifierOptions with their recipes
+      for (const opt of options) {
+        const newOption = await tx.modifierOption.create({
+          data: {
             name: opt.name,
             price: opt.price ?? 0,
             modifierGroupId: newGroup.id,
-          })),
+          },
         });
+
+        // Step 3: Create recipe items for this option
+        if (opt.recipeItems && opt.recipeItems.length > 0) {
+          await tx.modifierOptionRecipe.createMany({
+            data: opt.recipeItems.map((item) => ({
+              modifierOptionId: newOption.id,
+              ingredientId: item.ingredientId,
+              quantity: item.quantity,
+              unitId: item.unitId,
+              isOptional: item.isOptional || false,
+              notes: item.notes || null,
+              wasteFactor: item.wasteFactor || 0,
+            })),
+          });
+        }
       }
 
-      // Step 3: Connect the group to the selected dishes using the junction table
+      // Step 4: Connect the group to the selected dishes
       if (dishIds.length > 0) {
         await tx.dishModifierGroup.createMany({
           data: dishIds.map((dishId) => ({
@@ -54,11 +68,21 @@ export async function POST(req) {
         });
       }
 
-      // Return the newly created group with its options and dish relations
+      // Return the newly created group with its options and recipes
       return await tx.modifierGroup.findUnique({
         where: { id: newGroup.id },
         include: {
-          options: { where: { isDeleted: false } },
+          options: { 
+            where: { isDeleted: false },
+            include: {
+              ModifierOptionRecipe: {
+                include: {
+                  ingredient: { include: { unit: true } },
+                  unit: true,
+                },
+              },
+            },
+          },
           dishes: { include: { dish: true } },
         },
       });
@@ -99,8 +123,11 @@ export async function PATCH(req, { params }) {
         data: { name, minSelect, maxSelect, required },
       });
 
-      // Step 2: Handle ModifierOptions (create, update, soft delete)
-      const existingOptions = await tx.modifierOption.findMany({ where: { modifierGroupId: id } });
+      // Step 2: Handle ModifierOptions and their recipes
+      const existingOptions = await tx.modifierOption.findMany({ 
+        where: { modifierGroupId: id },
+        include: { ModifierOptionRecipe: true }
+      });
       const incomingOptionIds = new Set(options.map(opt => opt.id).filter(Boolean));
 
       // Soft delete options that are not in the incoming list
@@ -115,24 +142,47 @@ export async function PATCH(req, { params }) {
         });
       }
 
-      // Upsert (update or create) the incoming options
+      // Upsert (update or create) the incoming options with their recipes
       for (const opt of options) {
+        let optionId;
+        
         if (opt.id) {
           // Update existing option
           await tx.modifierOption.update({
             where: { id: opt.id, modifierGroupId: id },
             data: { name: opt.name, price: opt.price ?? 0 },
           });
+          optionId = opt.id;
+
+          // Delete existing recipe items for this option
+          await tx.modifierOptionRecipe.deleteMany({
+            where: { modifierOptionId: opt.id },
+          });
         } else {
           // Create new option
-          await tx.modifierOption.create({
+          const newOption = await tx.modifierOption.create({
             data: { name: opt.name, price: opt.price ?? 0, modifierGroupId: id },
+          });
+          optionId = newOption.id;
+        }
+
+        // Create new recipe items for this option
+        if (opt.recipeItems && opt.recipeItems.length > 0) {
+          await tx.modifierOptionRecipe.createMany({
+            data: opt.recipeItems.map((item) => ({
+              modifierOptionId: optionId,
+              ingredientId: item.ingredientId,
+              quantity: item.quantity,
+              unitId: item.unitId,
+              isOptional: item.isOptional || false,
+              notes: item.notes || null,
+              wasteFactor: item.wasteFactor || 0,
+            })),
           });
         }
       }
 
       // Step 3: Manage the many-to-many relationship with dishes
-      // Delete existing dish links and create new ones
       await tx.dishModifierGroup.deleteMany({
         where: { modifierGroupId: id },
       });
@@ -149,7 +199,17 @@ export async function PATCH(req, { params }) {
       return await tx.modifierGroup.findUnique({
         where: { id },
         include: {
-          options: { where: { isDeleted: false } },
+          options: { 
+            where: { isDeleted: false },
+            include: {
+              ModifierOptionRecipe: {
+                include: {
+                  ingredient: { include: { unit: true } },
+                  unit: true,
+                },
+              },
+            },
+          },
           dishes: { include: { dish: true } },
         },
       });
@@ -205,6 +265,19 @@ export async function DELETE(req, { params }) {
 
     // If no associations exist, perform a hard delete
     await prisma.$transaction(async (tx) => {
+      // First delete recipe items
+      const options = await tx.modifierOption.findMany({
+        where: { modifierGroupId: id },
+        select: { id: true }
+      });
+      
+      const optionIds = options.map(opt => opt.id);
+      if (optionIds.length > 0) {
+        await tx.modifierOptionRecipe.deleteMany({
+          where: { modifierOptionId: { in: optionIds } }
+        });
+      }
+      
       await tx.modifierOption.deleteMany({ where: { modifierGroupId: id } });
       await tx.modifierGroup.delete({ where: { id } });
     });

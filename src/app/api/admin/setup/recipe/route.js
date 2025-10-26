@@ -25,16 +25,18 @@ async function convertQuantity(quantity, fromUnitId, toUnitId) {
 
 export async function GET() {
   const session = await getServerSession(authOptions);
-  const restaurantId = session?.user?.restaurantId;
+  const restaurantId = 5
+  // const restaurantId = session?.user?.restaurantId;
 
-  const allowedRoles = ["owner", "manager"]
-    // Check authentication
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
+  // const allowedRoles = ["owner", "manager"];
+  // // Check authentication
+  // if (!session) {
+  //   return new Response("Unauthorized", { status: 403 });
+  // }
+  // if (!allowedRoles.includes(session?.user?.role)) {
+  //   return new Response("Unauthorized", { status: 403 });
+  // }
+
   try {
     const dishes = await prisma.dish.findMany({
       where: { restaurantId, isDeleted: false },
@@ -46,6 +48,40 @@ export async function GET() {
           },
         },
         category: true,
+        // Include add-ons with their recipes
+        addOns: {
+          include: {
+            addOn: {
+              include: {
+                AddOnRecipe: {
+                  include: {
+                    ingredient: { include: { unit: true } },
+                    unit: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+        // Include modifier groups with their options and recipes
+        modifierGroups: {
+          include: {
+            modifierGroup: {
+              include: {
+                options: {
+                  include: {
+                    ModifierOptionRecipe: {
+                      include: {
+                        ingredient: { include: { unit: true } },
+                        unit: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
       },
       orderBy: { id: "asc" },
     });
@@ -58,25 +94,23 @@ export async function GET() {
 
     const dishesWithAnalysis = await Promise.all(
       dishes.map(async (dish) => {
-        let totalCost = 0;
+        // Calculate main dish cost
+        let mainDishCost = 0;
         let requiredIngredientsCost = 0;
         let optionalIngredientsCost = 0;
 
         const recipeWithDetails = await Promise.all(
           dish.recipeItems.map(async (item) => {
-            // The quantity stored is ALREADY in base units, so just apply waste factor
             const actualQuantity = item.quantity * (1 + item.wasteFactor);
-
-            // No conversion needed - quantity is already in base units
             const itemCost = actualQuantity * item.ingredient.costPerUnit;
-            totalCost += itemCost;
+            mainDishCost += itemCost;
             if (item.isOptional) optionalIngredientsCost += itemCost;
             else requiredIngredientsCost += itemCost;
 
             return {
               ...item,
               actualQuantity,
-              convertedQty: actualQuantity, // Already in base units
+              convertedQty: actualQuantity,
               cost: itemCost,
               costPercentage: dish.price
                 ? ((itemCost / dish.price) * 100).toFixed(1)
@@ -85,12 +119,128 @@ export async function GET() {
           })
         );
 
-        const profitMargin = dish.price - totalCost;
-        const profitPercentage = dish.price
-          ? ((profitMargin / dish.price) * 100).toFixed(1)
+        // Calculate add-ons cost
+        const addOnsAnalysis = dish.addOns.map((addOnRelation) => {
+          const addOn = addOnRelation.addOn;
+          let addOnCost = 0;
+
+          const addOnRecipeDetails = addOn.AddOnRecipe.map((recipe) => {
+            const actualQuantity = recipe.quantity * (1 + recipe.wasteFactor);
+            const itemCost = actualQuantity * recipe.ingredient.costPerUnit;
+            addOnCost += itemCost;
+
+            return {
+              ...recipe,
+              actualQuantity,
+              convertedQty: actualQuantity,
+              cost: itemCost,
+              costPercentage: addOn.price
+                ? ((itemCost / addOn.price) * 100).toFixed(1)
+                : "0.0",
+            };
+          });
+
+          return {
+            addOn: {
+              id: addOn.id,
+              name: addOn.name,
+              price: addOn.price,
+            },
+            recipeItems: addOnRecipeDetails,
+            totalCost: addOnCost,
+            profitMargin: addOn.price - addOnCost,
+            profitPercentage: addOn.price
+              ? (((addOn.price - addOnCost) / addOn.price) * 100).toFixed(1)
+              : "0.0",
+          };
+        });
+
+        // Calculate modifiers cost
+        const modifiersAnalysis = dish.modifierGroups.map(
+          (modGroupRelation) => {
+            const modifierGroup = modGroupRelation.modifierGroup;
+
+            const optionsAnalysis = modifierGroup.options.map((option) => {
+              let optionCost = 0;
+
+              const optionRecipeDetails = option.ModifierOptionRecipe.map(
+                (recipe) => {
+                  const actualQuantity =
+                    recipe.quantity * (1 + recipe.wasteFactor);
+                  const itemCost =
+                    actualQuantity * recipe.ingredient.costPerUnit;
+                  optionCost += itemCost;
+
+                  return {
+                    ...recipe,
+                    actualQuantity,
+                    convertedQty: actualQuantity,
+                    cost: itemCost,
+                    costPercentage: option.price
+                      ? ((itemCost / option.price) * 100).toFixed(1)
+                      : "0.0",
+                  };
+                }
+              );
+
+              return {
+                option: {
+                  id: option.id,
+                  name: option.name,
+                  price: option.price,
+                  modifierGroup: modifierGroup.name,
+                },
+                recipeItems: optionRecipeDetails,
+                totalCost: optionCost,
+                profitMargin: option.price - optionCost,
+                profitPercentage: option.price
+                  ? (
+                      ((option.price - optionCost) / option.price) *
+                      100
+                    ).toFixed(1)
+                  : "0.0",
+              };
+            });
+
+            return {
+              modifierGroup: {
+                id: modifierGroup.id,
+                name: modifierGroup.name,
+                required: modifierGroup.required,
+                minSelect: modifierGroup.minSelect,
+                maxSelect: modifierGroup.maxSelect,
+              },
+              options: optionsAnalysis,
+            };
+          }
+        );
+
+        // Calculate total potential cost (dish + all add-ons + all modifiers)
+        const totalAddOnsCost = addOnsAnalysis.reduce(
+          (sum, addOn) => sum + addOn.totalCost,
+          0
+        );
+        const totalModifiersCost = modifiersAnalysis.reduce(
+          (sum, modGroup) =>
+            sum +
+            modGroup.options.reduce(
+              (optSum, option) => optSum + option.totalCost,
+              0
+            ),
+          0
+        );
+
+        const totalPotentialCost =
+          mainDishCost + totalAddOnsCost + totalModifiersCost;
+
+        // Calculate profit margins
+        const mainDishProfitMargin = dish.price - mainDishCost;
+        const mainDishProfitPercentage = dish.price
+          ? ((mainDishProfitMargin / dish.price) * 100).toFixed(1)
           : "0.0";
 
         return {
+          type: "dish",
           dish: {
             id: dish.id,
             name: dish.name,
@@ -100,19 +250,26 @@ export async function GET() {
           },
           recipeItems: recipeWithDetails,
           costAnalysis: {
-            totalCost,
+            mainDishCost,
+            totalAddOnsCost,
+            totalModifiersCost,
+            totalPotentialCost,
             requiredIngredientsCost,
             optionalIngredientsCost,
-            profitMargin,
-            profitPercentage,
-            recommendedPrice: Math.round(totalCost * 3),
+            profitMargin: mainDishProfitMargin,
+            profitPercentage: mainDishProfitPercentage,
+            recommendedPrice: Math.round(mainDishCost * 3),
           },
+          addOns: addOnsAnalysis,
+          modifiers: modifiersAnalysis,
           stats: {
             totalIngredients: dish.recipeItems.length,
             requiredIngredients: dish.recipeItems.filter((i) => !i.isOptional)
               .length,
             optionalIngredients: dish.recipeItems.filter((i) => i.isOptional)
               .length,
+            totalAddOns: addOnsAnalysis.length,
+            totalModifierGroups: modifiersAnalysis.length,
           },
         };
       })
@@ -134,8 +291,8 @@ export async function GET() {
 export async function POST(req, { params }) {
   const session = await getServerSession(authOptions);
   const restaurantId = session?.user?.restaurantId;
- 
-  const allowedRoles = ["owner", "manager"]
+
+  const allowedRoles = ["owner", "manager"];
   // Check authentication
   if (!session) {
     return new Response("Unauthorized", { status: 403 });
@@ -247,7 +404,7 @@ export async function DELETE(req, { params }) {
   if (!session) {
     return new Response("Unauthorized", { status: 403 });
   }
-  const allowedRoles = ["owner", "manager"]
+  const allowedRoles = ["owner", "manager"];
   if (!allowedRoles.includes(session?.user?.role)) {
     return new Response("Unauthorized", { status: 403 });
   }
@@ -259,8 +416,8 @@ export async function DELETE(req, { params }) {
     );
 
   try {
-    const body = await req.json()
-     const {dishId} = body
+    const body = await req.json();
+    const { dishId } = body;
     const dish = await prisma.dish.findFirst({
       where: { id: parseInt(dishId), restaurantId, isDeleted: false },
     });
@@ -298,7 +455,6 @@ export async function PATCH(req, { params }) {
   if (!allowedRoles.includes(session?.user?.role)) {
     return new Response("Unauthorized", { status: 403 });
   }
- 
 
   try {
     const body = await req.json();

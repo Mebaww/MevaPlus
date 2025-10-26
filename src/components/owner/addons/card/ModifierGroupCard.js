@@ -27,7 +27,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useRouter } from "next/navigation";
 
-export function ModifierGroupCard({ group, onDeleted, onUpdated, dishes }) {
+export function ModifierGroupCard({ group, onDeleted, onUpdated, dishes , ingredients, units}) {
   const [loading, setLoading] = useState(false);
   const router = useRouter()
   const handleDelete = async () => {
@@ -56,7 +56,7 @@ export function ModifierGroupCard({ group, onDeleted, onUpdated, dishes }) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem asChild>
-              <AddModifierGroupDialog asChild existingGroup={group} onUpdated={onUpdated} dishes={dishes} onsubmit={()=>router.refresh()}>
+              <AddModifierGroupDialog asChild existingGroup={group} ingredients={ingredients} units={units} onUpdated={onUpdated} dishes={dishes} onsubmit={()=>router.refresh()}>
                <Button variant={'icon'}>
                 <Edit2/>
                 Edit Group

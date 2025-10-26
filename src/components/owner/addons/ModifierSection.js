@@ -9,7 +9,7 @@ import { AddModifierGroupDialog } from "./Dialog/AddModifierDialog";
 import { ModifierGroupCard } from "./card/ModifierGroupCard";
 import { useRouter } from "next/navigation";
 
-export function ModifierSection({ modifierGroups, dishes }) {
+export function ModifierSection({ modifierGroups, dishes, ingredients, units}) {
   const [search, setSearch] = useState("");
   const router = useRouter();
 
@@ -40,7 +40,7 @@ export function ModifierSection({ modifierGroups, dishes }) {
             onChange={(e) => setSearch(e.target.value)}
             className="bg-background md:w-[250px]"
           />
-          <AddModifierGroupDialog dishes={dishes}>
+          <AddModifierGroupDialog dishes={dishes} ingredients={ingredients} units={units}>
             <Button className="bg-primary text-white hover:bg-primary/90 whitespace-nowrap">
               <PlusIcon className="w-4 h-4 mr-1" />
               Add Modifier Group
@@ -81,6 +81,8 @@ export function ModifierSection({ modifierGroups, dishes }) {
                   <ModifierGroupCard
                     group={group}
                     dishes={dishes}
+                    ingredients={ingredients}
+                    units={units}
                     onUpdated={() => router.refresh()}
                     onDeleted={() => router.refresh()}
                   />

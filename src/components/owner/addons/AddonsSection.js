@@ -9,7 +9,7 @@ import { AddonDialog } from "./Dialog/AddonDialog";
 import { useRouter } from "next/navigation";
 import { AddonCard } from "./card/AddOnCard";
 
-export function AddonSection({ addons, dishes }) {
+export function AddonSection({ addons, dishes, ingredients, units}) {
   const [search, setSearch] = useState("");
   const router = useRouter();
 
@@ -39,7 +39,7 @@ export function AddonSection({ addons, dishes }) {
             onChange={(e) => setSearch(e.target.value)}
             className="bg-background md:w-[250px]"
           />
-          <AddonDialog dishes={dishes}>
+          <AddonDialog dishes={dishes} ingredients={ingredients} units={units}>
             <Button className="bg-primary text-white hover:bg-primary/90 whitespace-nowrap">
               <PlusIcon className="w-4 h-4 mr-1" />
               Add Add-on

@@ -21,12 +21,15 @@ import {
   Calculator,
   X,
   Edit,
+  Plus,
+  Settings,
+  Info,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-// Production-ready convertUnit function with error handling
 export function convertUnit(quantity, fromUnitId, toUnitId, units) {
   if (!quantity || !fromUnitId || !toUnitId || !units?.length) return 0;
 
@@ -39,22 +42,18 @@ export function convertUnit(quantity, fromUnitId, toUnitId, units) {
       return quantity;
     }
     
-    // If same unit, no conversion needed
     if (fromUnit.id === toUnit.id) return quantity;
     
-    // If different unit types, cannot convert
     if (fromUnit.unitType !== toUnit.unitType) {
       console.warn(`Incompatible unit types: ${fromUnit.unitType} vs ${toUnit.unitType}`);
       return quantity;
     }
 
-    // Convert to base unit first
     let quantityInBase = quantity;
     if (!fromUnit.isBaseUnit && fromUnit.conversionFactor) {
       quantityInBase = quantity * fromUnit.conversionFactor;
     }
 
-    // Convert from base unit to target unit
     if (!toUnit.isBaseUnit && toUnit.conversionFactor) {
       return quantityInBase / toUnit.conversionFactor;
     }
@@ -79,51 +78,31 @@ export default function RecipeBuilderDialog({
   const [selectedDish, setSelectedDish] = useState(null);
   const [selectedIngredients, setSelectedIngredients] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [activeTab, setActiveTab] = useState("main"); // "main", "addons", "modifiers"
 
   // Reset when opening
   useEffect(() => {
     if (!open) return;
 
     if (initialRecipe) {
-      setSelectedDish(initialRecipe.dish);
+      setSelectedDish(initialRecipe.dish || initialRecipe.item);
       setSelectedIngredients(
-        initialRecipe.recipeItems.map((item) => {
-          const ingredient = ingredients.find(i => i.id === item.ingredient.id);
-          const selectedUnit = units.find(u => u.id === item.unit.id);
-          
-          let displayQuantity = item.displayQuantity?.toString() || item.quantity.toString();
-          
-          // Convert from base units back to display units for editing
-          if (ingredient && selectedUnit && item.quantity) {
-            try {
-              const quantityInDisplayUnits = convertUnit(
-                parseFloat(item.quantity),
-                ingredient.unitId, // From base unit
-                selectedUnit.id,   // To display unit
-                units
-              );
-              displayQuantity = quantityInDisplayUnits.toString();
-            } catch (error) {
-              console.warn("Failed to convert quantity for editing:", error);
-            }
-          }
-
-          return {
-            ingredientId: item.ingredient.id.toString(),
-            quantity: displayQuantity,
-            unit: item.unit.id.toString(),
-            isOptional: item.isOptional || false,
-            notes: item.notes || "",
-            wasteFactor: item.wasteFactor || 0,
-          };
-        })
+        initialRecipe.recipeItems?.map((item) => ({
+          ingredientId: item.ingredient.id.toString(),
+          quantity: item.quantity.toString(),
+          unit: item.unit.id.toString(),
+          isOptional: item.isOptional || false,
+          notes: item.notes || "",
+          wasteFactor: item.wasteFactor || 0,
+        })) || []
       );
     } else {
       setSelectedDish(null);
       setSelectedIngredients([]);
+      setActiveTab("main");
     }
     setStep(1);
-  }, [open, initialRecipe, ingredients, units]);
+  }, [open, initialRecipe]);
 
   // Memoized ingredient + cost calculations
   const { totalCost, ingredientsWithCost } = useMemo(() => {
@@ -156,7 +135,6 @@ export default function RecipeBuilderDialog({
         };
       }
 
-      // Convert to base unit for cost calculation
       const quantityInBase = convertUnit(
         quantity,
         parseInt(item.unit),
@@ -177,7 +155,6 @@ export default function RecipeBuilderDialog({
     });
 
     const totalCost = ingredientsWithCost.reduce((sum, item) => sum + item.cost, 0);
-
     return { totalCost, ingredientsWithCost };
   }, [selectedIngredients, ingredients, units]);
 
@@ -212,7 +189,6 @@ export default function RecipeBuilderDialog({
     } else {
       updatedIngredients[index][field] = value;
       
-      // Auto-select compatible units when ingredient is selected
       if (field === "ingredientId" && value) {
         const ingredient = ingredients.find((i) => i.id === parseInt(value));
         if (ingredient) {
@@ -365,6 +341,17 @@ export default function RecipeBuilderDialog({
                       <p className="text-sm font-medium mt-2">
                         Selling Price: ETB {selectedDish.price}
                       </p>
+                      {/* Show if dish has add-ons or modifiers */}
+                      {(selectedDish.addOns?.length > 0 || selectedDish.modifierGroups?.length > 0) && (
+                        <div className="mt-2 text-xs text-muted-foreground">
+                          {selectedDish.addOns?.length > 0 && (
+                            <p>• {selectedDish.addOns.length} add-on(s) available</p>
+                          )}
+                          {selectedDish.modifierGroups?.length > 0 && (
+                            <p>• {selectedDish.modifierGroups.length} modifier group(s) available</p>
+                          )}
+                        </div>
+                      )}
                     </div>
                     {initialRecipe && (
                       <Badge variant="secondary" className="ml-2">
@@ -383,9 +370,9 @@ export default function RecipeBuilderDialog({
           <div className="p-4 space-y-4 overflow-y-auto">
             <div className="flex items-center justify-between">
               <div>
-                <Label>Ingredients</Label>
+                <Label>Main Dish Ingredients</Label>
                 <p className="text-sm text-muted-foreground">
-                  {selectedIngredients.filter(isValidIngredient).length} of {selectedIngredients.length} ingredients valid
+                  Define the base ingredients for {selectedDish?.name}
                 </p>
               </div>
               <Button onClick={addIngredient} size="sm">
@@ -491,6 +478,19 @@ export default function RecipeBuilderDialog({
                 );
               })
             )}
+
+            {/* Note about add-ons and modifiers */}
+            <Card className="bg-blue-50 border-blue-200">
+              <CardContent className="p-3">
+                <div className="flex items-start gap-2">
+                  <Info className="w-4 h-4 text-blue-600 mt-0.5" />
+                  <div className="text-sm text-blue-700">
+                    <p className="font-medium">Note about Add-ons & Modifiers</p>
+                    <p>Add-ons and modifiers are managed separately in the menu setup. Their ingredient costs are automatically calculated when added to orders.</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         );
 
