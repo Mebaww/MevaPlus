@@ -25,17 +25,17 @@ async function convertQuantity(quantity, fromUnitId, toUnitId) {
 
 export async function GET() {
   const session = await getServerSession(authOptions);
-  const restaurantId = 5
-  // const restaurantId = session?.user?.restaurantId;
 
-  // const allowedRoles = ["owner", "manager"];
-  // // Check authentication
-  // if (!session) {
-  //   return new Response("Unauthorized", { status: 403 });
-  // }
-  // if (!allowedRoles.includes(session?.user?.role)) {
-  //   return new Response("Unauthorized", { status: 403 });
-  // }
+  const restaurantId = session?.user?.restaurantId;
+
+  const allowedRoles = ["owner", "manager"];
+  // Check authentication
+  if (!session) {
+    return new Response("Unauthorized", { status: 403 });
+  }
+  if (!allowedRoles.includes(session?.user?.role)) {
+    return new Response("Unauthorized", { status: 403 });
+  }
 
   try {
     const dishes = await prisma.dish.findMany({
