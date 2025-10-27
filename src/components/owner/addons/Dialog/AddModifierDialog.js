@@ -32,7 +32,6 @@ import {
   ChefHat,
   Utensils,
   Settings,
-  DollarSign,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -286,7 +285,7 @@ export function AddModifierGroupDialog({
 
     const url = existingGroup
       ? `/api/admin/setup/modifiers/${existingGroup.id}`
-      : `/api/admin/setup/modifiers`;
+      : `/api/admin/setup/modifiers/[id]/`;
     const method = existingGroup ? axios.patch : axios.post;
 
     try {
@@ -341,12 +340,12 @@ export function AddModifierGroupDialog({
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="basic" className="flex items-center gap-2">
+          <TabsList className="bg-card/50 border rounded-full w-full">
+            <TabsTrigger value="basic" className="flex items-center gap-2 rounded-full">
               <Utensils className="w-4 h-4" />
               Basic Info
             </TabsTrigger>
-            <TabsTrigger value="recipes" className="flex items-center gap-2">
+            <TabsTrigger value="recipes" className="flex items-center gap-2 rounded-full">
               <ChefHat className="w-4 h-4" />
               Option Recipes
             </TabsTrigger>
@@ -544,7 +543,7 @@ export function AddModifierGroupDialog({
                             Additional Price
                           </Label>
                           <div className="relative">
-                            <DollarSign className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                           
                             <Input
                               id={`option-price-${idx}`}
                               type="number"
@@ -835,16 +834,9 @@ export function AddModifierGroupDialog({
 
         <DialogFooter className="flex gap-2 sm:gap-0">
           <Button
-            variant="outline"
-            onClick={() => setOpen(false)}
-            disabled={isLoading}
-          >
-            Cancel
-          </Button>
-          <Button
             onClick={handleSubmit}
             disabled={isLoading}
-            className="min-w-32"
+            className="w-full sm:w-auto ml-auto"
           >
             {isLoading ? (
               <>
