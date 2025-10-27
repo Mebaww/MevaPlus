@@ -1,11 +1,11 @@
 "use client";
-
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import PurchaseList from "@/components/admin/shared/purchases/PurchaseList";
 import PurchaseReceive from "@/components/admin/shared/purchases/PurchaseReceive";
-import { PlusCircle, PackageCheck } from "lucide-react";
+import { PlusCircle, PackageCheck, Truck, Search, Edit, Trash2, Phone, Mail, MapPin, Users } from "lucide-react";
 
 export default function PurchasesPage() {
   const [data, setData] = useState({
@@ -16,6 +16,20 @@ export default function PurchasesPage() {
   });
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("list");
+  const [supplierSearch, setSupplierSearch] = useState("");
+  const [showSupplierForm, setShowSupplierForm] = useState(false);
+  const [editingSupplier, setEditingSupplier] = useState(null);
+  const [supplierFormData, setSupplierFormData] = useState({
+    name: "",
+    contactPerson: "",
+    email: "",
+    phone: "",
+    address: "",
+  });
+
+  // States for purchase editing
+  const [editingPurchase, setEditingPurchase] = useState(null);
+  const [isDuplicate, setIsDuplicate] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -29,6 +43,11 @@ export default function PurchasesPage() {
 
       if (result.success) {
         setData(result.data);
+        
+        // If no suppliers exist and user is on receive tab, guide them to suppliers
+        if (result.data.suppliers.length === 0 && activeTab === "receive") {
+          setActiveTab("suppliers");
+        }
       } else {
         console.error("Error fetching data:", result.error);
       }
@@ -39,83 +58,60 @@ export default function PurchasesPage() {
     }
   };
 
-  const handleCreatePurchase = async (purchaseData) => {
+  // Supplier Management Functions
+  const handleCreateSupplier = async (e) => {
+    e.preventDefault();
     try {
-      const response = await fetch("/api/admin/inventory/purchase", {
-        method: "POST",
+      const url = editingSupplier 
+        ? `/api/admin/inventory/suppliers/${editingSupplier.id}`
+        : "/api/admin/inventory/suppliers";
+      
+      const method = editingSupplier ? "PATCH" : "POST";
+
+      const response = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(purchaseData),
+        body: JSON.stringify(supplierFormData),
       });
 
       const result = await response.json();
 
       if (result.success) {
-        setActiveTab("list");
+        setShowSupplierForm(false);
+        setEditingSupplier(null);
+        setSupplierFormData({
+          name: "",
+          contactPerson: "",
+          email: "",
+          phone: "",
+          address: "",
+        });
         fetchData();
-        return { success: true, message: result.message };
       } else {
-        return { success: false, error: result.error };
+        console.error("Error saving supplier:", result.error);
       }
-    } catch {
-      return { success: false, error: "Failed to create purchase" };
+    } catch (error) {
+      console.error("Error saving supplier:", error);
     }
   };
 
-  const handleReceivePurchase = async (purchaseId, receiveData) => {
-    try {
-      const response = await fetch(
-        `/api/purchase-orders/${purchaseId}/receive`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(receiveData),
-        }
-      );
-
-      const result = await response.json();
-
-      if (result.success) {
-        setActiveTab("list");
-        fetchData();
-        return { success: true, message: result.message };
-      } else {
-        return { success: false, error: result.error };
-      }
-    } catch {
-      return { success: false, error: "Failed to receive purchase" };
-    }
+  const handleEditSupplier = (supplier) => {
+    setEditingSupplier(supplier);
+    setSupplierFormData({
+      name: supplier.name,
+      contactPerson: supplier.contactPerson || "",
+      email: supplier.email || "",
+      phone: supplier.phone || "",
+      address: supplier.address || "",
+    });
+    setShowSupplierForm(true);
   };
 
-  const handleUpdateStatus = async (purchaseId, status) => {
-    try {
-      const response = await fetch(
-        `/api/purchase-orders/${purchaseId}/status`,
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status }),
-        }
-      );
-
-      const result = await response.json();
-
-      if (result.success) {
-        fetchData();
-        return { success: true, message: result.message };
-      } else {
-        return { success: false, error: result.error };
-      }
-    } catch {
-      return { success: false, error: "Failed to update status" };
-    }
-  };
-
-  const handleDeletePurchase = async (purchaseId) => {
-    if (!confirm("Are you sure you want to delete this purchase order?"))
-      return;
+  const handleDeleteSupplier = async (supplierId) => {
+    if (!confirm("Are you sure you want to delete this supplier?")) return;
 
     try {
-      const response = await fetch(`/api/purchase-orders/${purchaseId}`, {
+      const response = await fetch(`/api/admin/inventory/suppliers/${supplierId}`, {
         method: "DELETE",
       });
 
@@ -127,13 +123,94 @@ export default function PurchasesPage() {
         console.error(result.error);
       }
     } catch {
-      console.error("Failed to delete purchase");
+      console.error("Failed to delete supplier");
     }
   };
 
+  const resetSupplierForm = () => {
+    setShowSupplierForm(false);
+    setEditingSupplier(null);
+    setSupplierFormData({
+      name: "",
+      contactPerson: "",
+      email: "",
+      phone: "",
+      address: "",
+    });
+  };
+
+  // Purchase Management Functions
+  const handleCreateOrUpdatePurchase = async (purchaseData) => {
+    try {
+      const url = editingPurchase && !isDuplicate 
+        ? `/api/admin/inventory/purchase/${editingPurchase.id}`
+        : "/api/admin/inventory/purchase";
+      
+      const method = editingPurchase && !isDuplicate ? "PUT" : "POST";
+
+      const response = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(purchaseData),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        setActiveTab("list");
+        setEditingPurchase(null);
+        setIsDuplicate(false);
+        fetchData();
+        return { success: true, message: result.message };
+      } else {
+        return { success: false, error: result.error };
+      }
+    } catch {
+      return { success: false, error: "Failed to process purchase" };
+    }
+  };
+
+  const handleDeletePurchase = async (purchaseId) => {
+    try {
+      const response = await fetch(`/api/admin/inventory/purchase/${purchaseId}`, {
+        method: "DELETE",
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        fetchData();
+        return { success: true, message: result.message };
+      } else {
+        return { success: false, error: result.error };
+      }
+    } catch {
+      return { success: false, error: "Failed to delete purchase" };
+    }
+  };
+
+  // Function for editing purchases
+  const handleEditPurchase = (purchase, duplicate = false) => {
+    setEditingPurchase(purchase);
+    setIsDuplicate(duplicate);
+    setActiveTab("receive");
+  };
+
+  const handleCancelPurchaseEdit = () => {
+    setActiveTab("list");
+    setEditingPurchase(null);
+    setIsDuplicate(false);
+  };
+
+  const filteredSuppliers = data.suppliers.filter(supplier =>
+    supplier.name.toLowerCase().includes(supplierSearch.toLowerCase()) ||
+    supplier.contactPerson?.toLowerCase().includes(supplierSearch.toLowerCase()) ||
+    supplier.email?.toLowerCase().includes(supplierSearch.toLowerCase())
+  );
+
   if (loading) {
     return (
-      <div className="flex justify-center items-center h-64  text-lg font-medium">
+      <div className="flex justify-center items-center h-64 text-lg font-medium">
         Loading purchases...
       </div>
     );
@@ -142,51 +219,238 @@ export default function PurchasesPage() {
   return (
     <div className="container mx-auto px-4 py-6 md:py-10">
       {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-6">
-        <h1 className="text-2xl md:text-3xl font-bold ">Purchase Management</h1>
+      <div className="flex md:flex-row justify-between md:items-center gap-4 mb-6">
+        <h1 className="text-2xl md:text-3xl font-bold">Purchase Management</h1>
+        
+        {activeTab === "suppliers" && (
+          <Button onClick={() => setShowSupplierForm(true)}>
+            <PlusCircle className="w-4 h-4 mr-2" />
+            Add Supplier
+          </Button>
+        )}
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-3 border-b  mb-6">
+      <div className="flex flex-wrap gap-3 border-b mb-6">
         {[
-          { key: "list", label: `Purchase Orders (${data.purchases.length})` },
-
-          { key: "receive", label: "Quick Receive" },
+          { key: "list", label: `Purchase Orders (${data.purchases.length})`, icon: PackageCheck },
+          { key: "receive", label: "Quick Receive", icon: PlusCircle },
+          { key: "suppliers", label: `Suppliers (${data.suppliers.length})`, icon: Users },
         ].map((tab) => (
           <button
             key={tab.key}
-            onClick={() => setActiveTab(tab.key)}
-            className={`px-4 py-2 font-medium transition-colors duration-200 border-b-2 ${
+            onClick={() => {
+              setActiveTab(tab.key);
+              // Reset edit states when switching tabs
+              if (tab.key !== "receive") {
+                setEditingPurchase(null);
+                setIsDuplicate(false);
+              }
+            }}
+            className={`flex items-center gap-2 px-4 py-2 font-medium transition-colors duration-200 border-b-2 ${
               activeTab === tab.key
                 ? "text-popover-foreground border-popover-foreground"
-                : "border-transparent text-muted-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
+            <tab.icon className="w-4 h-4" />
             {tab.label}
           </button>
         ))}
       </div>
 
+      {/* Supplier Form Modal */}
+      {showSupplierForm && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <Card className="w-full max-w-md">
+            <CardContent className="p-6">
+              <h2 className="text-xl font-bold mb-4">
+                {editingSupplier ? "Edit Supplier" : "Add New Supplier"}
+              </h2>
+              <form onSubmit={handleCreateSupplier} className="space-y-4">
+                <Input
+                  placeholder="Supplier Name *"
+                  value={supplierFormData.name}
+                  onChange={(e) => setSupplierFormData({...supplierFormData, name: e.target.value})}
+                  required
+                />
+                <Input
+                  placeholder="Contact Person"
+                  value={supplierFormData.contactPerson}
+                  onChange={(e) => setSupplierFormData({...supplierFormData, contactPerson: e.target.value})}
+                />
+                <Input
+                  placeholder="Email"
+                  type="email"
+                  value={supplierFormData.email}
+                  onChange={(e) => setSupplierFormData({...supplierFormData, email: e.target.value})}
+                />
+                <Input
+                  placeholder="Phone"
+                  value={supplierFormData.phone}
+                  onChange={(e) => setSupplierFormData({...supplierFormData, phone: e.target.value})}
+                />
+                <Input
+                  placeholder="Address"
+                  value={supplierFormData.address}
+                  onChange={(e) => setSupplierFormData({...supplierFormData, address: e.target.value})}
+                />
+               
+                <div className="flex gap-2 pt-4">
+                  <Button type="submit" className="flex-1">
+                    {editingSupplier ? "Update" : "Create"} Supplier
+                  </Button>
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    onClick={resetSupplierForm}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
       {/* Content */}
-      <Card className=" shadow-sm">
+      <Card className="shadow-sm">
         <CardContent className="p-4 md:p-6">
+          {/* Purchase List Tab */}
           {activeTab === "list" && (
             <PurchaseList
               purchases={data.purchases}
-              onReceive={handleReceivePurchase}
-              onUpdateStatus={handleUpdateStatus}
               onDelete={handleDeletePurchase}
+              onEdit={handleEditPurchase}
             />
           )}
 
+          {/* Quick Receive Tab */}
           {activeTab === "receive" && (
-            <PurchaseReceive
-              ingredients={data.ingredients}
-              units={data.units}
-              suppliers={data.suppliers}
-              onSubmit={handleCreatePurchase}
-              onCancel={() => setActiveTab("list")}
-            />
+            <div>
+              {data.suppliers.length === 0 ? (
+                <div className="text-center py-10">
+                  <Users className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-xl font-bold mb-2">No Suppliers Found</h3>
+                  <p className="text-muted-foreground mb-6">
+                    You need to add suppliers before you can create purchase orders.
+                  </p>
+                  <Button onClick={() => setActiveTab("suppliers")}>
+                    <PlusCircle className="w-4 h-4 mr-2" />
+                    Add Your First Supplier
+                  </Button>
+                </div>
+              ) : (
+                <PurchaseReceive
+                  ingredients={data.ingredients}
+                  units={data.units}
+                  suppliers={data.suppliers}
+                  onSubmit={handleCreateOrUpdatePurchase}
+                  onCancel={handleCancelPurchaseEdit}
+                  editPurchase={editingPurchase}
+                  isDuplicate={isDuplicate}
+                />
+              )}
+            </div>
+          )}
+
+          {/* Suppliers Tab */}
+          {activeTab === "suppliers" && (
+            <div className="p-6">
+              {/* Suppliers Header */}
+              <div className="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-6">
+                <h2 className="text-xl md:text-2xl font-bold text-foreground flex items-center gap-2">
+                  <Users className="w-6 h-6 text-[#F0B949]" />
+                  Supplier Management
+                </h2>
+                
+                {/* Search */}
+                <div className="relative max-w-md">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                  <Input
+                    placeholder="Search suppliers..."
+                    value={supplierSearch}
+                    onChange={(e) => setSupplierSearch(e.target.value)}
+                    className="pl-10"
+                  />
+                </div>
+              </div>
+
+              {/* Suppliers Grid */}
+              {filteredSuppliers.length > 0 ? (
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {filteredSuppliers.map((supplier) => (
+                    <Card key={supplier.id} className="hover:shadow-md transition-shadow">
+                      <CardContent className="p-6">
+                        <div className="flex justify-between items-start mb-4">
+                          <h3 className="font-bold text-lg">{supplier.name}</h3>
+                          <div className="flex gap-2">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleEditSupplier(supplier)}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDeleteSupplier(supplier.id)}
+                            >
+                              <Trash2 className="w-4 h-4 text-destructive" />
+                            </Button>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2 text-sm text-muted-foreground">
+                          {supplier.contactPerson && (
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium">Contact:</span>
+                              {supplier.contactPerson}
+                            </div>
+                          )}
+                          {supplier.email && (
+                            <div className="flex items-center gap-2">
+                              <Mail className="w-4 h-4" />
+                              {supplier.email}
+                            </div>
+                          )}
+                          {supplier.phone && (
+                            <div className="flex items-center gap-2">
+                              <Phone className="w-4 h-4" />
+                              {supplier.phone}
+                            </div>
+                          )}
+                          {supplier.address && (
+                            <div className="flex items-center gap-2">
+                              <MapPin className="w-4 h-4" />
+                              {supplier.address}
+                            </div>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              ) : data.suppliers.length === 0 ? (
+                <div className="text-center py-10">
+                  <Users className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-xl font-bold mb-2">No Suppliers Yet</h3>
+                  <p className="text-muted-foreground mb-6">
+                    Add your first supplier to start creating purchase orders.
+                  </p>
+                  <Button onClick={() => setShowSupplierForm(true)}>
+                    <PlusCircle className="w-4 h-4 mr-2" />
+                    Add Your First Supplier
+                  </Button>
+                </div>
+              ) : (
+                <div className="text-center py-10 text-muted-foreground">
+                  No suppliers match your search.
+                </div>
+              )}
+            </div>
           )}
         </CardContent>
       </Card>

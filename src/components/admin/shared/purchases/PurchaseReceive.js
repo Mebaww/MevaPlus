@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import toast from "react-hot-toast";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 export default function PurchaseReceive({
   ingredients,
@@ -14,6 +14,8 @@ export default function PurchaseReceive({
   suppliers,
   onSubmit,
   onCancel,
+  editPurchase = null, // Add this prop for editing
+  isDuplicate = false // Add this prop for duplication
 }) {
   const [formData, setFormData] = useState({
     supplierId: "",
@@ -38,6 +40,41 @@ export default function PurchaseReceive({
 
   const [useExisting, setUseExisting] = useState(true);
   const [loading, setLoading] = useState(false);
+
+  // Initialize form with edit data
+  useEffect(() => {
+    if (editPurchase) {
+      setFormData({
+        supplierId: editPurchase.supplierId || "",
+        orderNotes: editPurchase.notes || "Direct purchase receive",
+        taxRate: editPurchase.taxRate || 0.15,
+        purchases: editPurchase.items?.map(item => ({
+          ingredientId: item.ingredientId?.toString() || "",
+          ingredientName: item.ingredient?.name || "",
+          quantity: item.orderQuantity?.toString() || "",
+          unitId: item.unitId?.toString() || "",
+          unitCost: item.unitCost?.toString() || "",
+          category: item.ingredient?.category || "",
+          description: item.ingredient?.description || "",
+          minStock: item.ingredient?.minStock?.toString() || "",
+          trackExpiry: item.ingredient?.trackExpiry || false,
+          batchNumber: item.batchNumber || "",
+          expiryDate: item.expiryDate || "",
+        })) || [{
+          ingredientId: "",
+          ingredientName: "",
+          quantity: "",
+          unitId: "",
+          unitCost: "",
+        }]
+      });
+      
+      // Set useExisting based on whether we have ingredient IDs
+      if (editPurchase.items?.some(item => item.ingredientId)) {
+        setUseExisting(true);
+      }
+    }
+  }, [editPurchase]);
 
   const addPurchase = () =>
     setFormData((prev) => ({
@@ -92,7 +129,7 @@ export default function PurchaseReceive({
       return;
     }
 
-    const result = await onSubmit({
+    const submitData = {
       ...formData,
       purchases: validPurchases.map((purchase) => ({
         ...purchase,
@@ -102,24 +139,38 @@ export default function PurchaseReceive({
         quantity: parseFloat(purchase.quantity),
         unitCost: parseFloat(purchase.unitCost),
       })),
-    });
+    };
+
+    // Add edit data if we're editing
+    if (editPurchase && !isDuplicate) {
+      submitData.id = editPurchase.id;
+    }
+
+    const result = await onSubmit(submitData);
 
     if (result.success) {
-      toast.success("Purchase received successfully");
-      setFormData({
-        supplierId: "",
-        orderNotes: "Direct purchase receive",
-        taxRate: 0.15,
-        purchases: [
-          {
-            ingredientId: "",
-            ingredientName: "",
-            quantity: "",
-            unitId: "",
-            unitCost: "",
-          },
-        ],
-      });
+      toast.success(
+        editPurchase 
+          ? (isDuplicate ? "Purchase duplicated successfully" : "Purchase updated successfully")
+          : "Purchase received successfully"
+      );
+      if (!editPurchase) {
+        // Only reset if it's a new purchase
+        setFormData({
+          supplierId: "",
+          orderNotes: "Direct purchase receive",
+          taxRate: 0.15,
+          purchases: [
+            {
+              ingredientId: "",
+              ingredientName: "",
+              quantity: "",
+              unitId: "",
+              unitCost: "",
+            },
+          ],
+        });
+      }
     } else {
       toast.error(result.error);
     }
@@ -131,8 +182,11 @@ export default function PurchaseReceive({
     <div className="p-6">
       <Card className="shadow-md border">
         <CardHeader>
-          <CardTitle className="text-2xl font-bold ">
-            Quick Purchase Receive
+          <CardTitle className="text-2xl font-bold text-foreground">
+            {editPurchase 
+              ? (isDuplicate ? "Duplicate Purchase Order" : "Edit Purchase Order")
+              : "Quick Purchase Receive"
+            }
           </CardTitle>
         </CardHeader>
 
@@ -169,7 +223,7 @@ export default function PurchaseReceive({
             {/* Supplier + Tax */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <Label>Supplier</Label>
+                <Label className="text-foreground">Supplier</Label>
                 <select
                   value={formData.supplierId}
                   onChange={(e) =>
@@ -178,7 +232,7 @@ export default function PurchaseReceive({
                       supplierId: e.target.value,
                     }))
                   }
-                  className="w-full border rounded-lg px-3 py-2 bg-card"
+                  className="w-full border rounded-lg px-3 py-2 bg-card text-foreground"
                 >
                   <option value="">No Supplier</option>
                   {suppliers.map((supplier) => (
@@ -190,7 +244,7 @@ export default function PurchaseReceive({
               </div>
 
               <div>
-                <Label>Tax Rate (%)</Label>
+                <Label className="text-foreground">Tax Rate (%)</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -203,12 +257,13 @@ export default function PurchaseReceive({
                       taxRate: parseFloat(e.target.value) || 0,
                     }))
                   }
+                  className="text-foreground"
                 />
               </div>
             </div>
 
             <div className="border p-6 rounded-xl">
-              <Label className={''}>Notes</Label>
+              <Label className="text-foreground">Notes</Label>
               <textarea
                 value={formData.orderNotes}
                 onChange={(e) =>
@@ -217,7 +272,7 @@ export default function PurchaseReceive({
                     orderNotes: e.target.value,
                   }))
                 }
-                className="w-full text-muted-foreground py-2 text-sm"
+                className="w-full text-foreground py-2 text-sm bg-transparent border-none focus:outline-none resize-none"
                 placeholder="Notes about this purchase..."
                 rows={2}
               />
@@ -228,13 +283,13 @@ export default function PurchaseReceive({
             {/* Purchase Items */}
             <div>
               <div className="flex justify-between items-center mb-3">
-                <h3 className="text-lg font-semibold text-muted-foreground">
+                <h3 className="text-lg font-semibold text-foreground">
                   Purchase Items
                 </h3>
                 <Button
                   type="button"
                   onClick={addPurchase}
-              
+                  variant="outline"
                 >
                   + Add Item
                 </Button>
@@ -242,17 +297,17 @@ export default function PurchaseReceive({
 
               <div className="space-y-6">
                 {formData.purchases.map((purchase, index) => (
-                  <Card key={index} className="border  p-4">
+                  <Card key={index} className="border p-4 bg-card">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                       {useExisting ? (
                         <div>
-                          <Label>Ingredient *</Label>
+                          <Label className="text-foreground">Ingredient *</Label>
                           <select
                             value={purchase.ingredientId}
                             onChange={(e) =>
                               updatePurchase(index, "ingredientId", e.target.value)
                             }
-                            className="w-full border rounded-lg px-3 py-2 bg-card"
+                            className="w-full border rounded-lg px-3 py-2 bg-card text-foreground"
                             required
                           >
                             <option value="">Select Ingredient</option>
@@ -265,20 +320,21 @@ export default function PurchaseReceive({
                         </div>
                       ) : (
                         <div>
-                          <Label>New Ingredient Name *</Label>
+                          <Label className="text-foreground">New Ingredient Name *</Label>
                           <Input
                             value={purchase.ingredientName}
                             onChange={(e) =>
                               updatePurchase(index, "ingredientName", e.target.value)
                             }
                             placeholder="Enter ingredient name"
+                            className="text-foreground"
                             required
                           />
                         </div>
                       )}
 
                       <div>
-                        <Label>Quantity *</Label>
+                        <Label className="text-foreground">Quantity *</Label>
                         <Input
                           type="number"
                           step="0.01"
@@ -287,18 +343,19 @@ export default function PurchaseReceive({
                           onChange={(e) =>
                             updatePurchase(index, "quantity", e.target.value)
                           }
+                          className="text-foreground"
                           required
                         />
                       </div>
 
                       <div>
-                        <Label>Unit *</Label>
+                        <Label className="text-foreground">Unit *</Label>
                         <select
                           value={purchase.unitId}
                           onChange={(e) =>
                             updatePurchase(index, "unitId", e.target.value)
                           }
-                          className="w-full border rounded-lg px-3 py-2 bg-card"
+                          className="w-full border rounded-lg px-3 py-2 bg-card text-foreground"
                           required
                         >
                           <option value="">Select Unit</option>
@@ -311,7 +368,7 @@ export default function PurchaseReceive({
                       </div>
 
                       <div>
-                        <Label>Unit Cost (ETB) *</Label>
+                        <Label className="text-foreground">Unit Cost (ETB) *</Label>
                         <Input
                           type="number"
                           step="0.01"
@@ -320,6 +377,7 @@ export default function PurchaseReceive({
                           onChange={(e) =>
                             updatePurchase(index, "unitCost", e.target.value)
                           }
+                          className="text-foreground"
                           required
                         />
                       </div>
@@ -331,7 +389,7 @@ export default function PurchaseReceive({
                           type="button"
                           variant="outline"
                           onClick={() => removePurchase(index)}
-                          className="border-red-600 text-red-600 hover:bg-red-50"
+                          className="border-destructive text-destructive hover:bg-destructive/10"
                         >
                           Remove
                         </Button>
@@ -355,9 +413,15 @@ export default function PurchaseReceive({
               <Button
                 type="submit"
                 disabled={loading}
-             
+                className="bg-[#03513e] hover:bg-[#03513e]/90"
               >
-                {loading ? "Receiving..." : "Receive Purchase"}
+                {loading ? (
+                  editPurchase ? "Updating..." : "Receiving..."
+                ) : (
+                  editPurchase 
+                    ? (isDuplicate ? "Duplicate Purchase" : "Update Purchase")
+                    : "Receive Purchase"
+                )}
               </Button>
             </div>
           </form>

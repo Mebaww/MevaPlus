@@ -4,12 +4,9 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 
 export async function GET(req) {
-
   const session = await getServerSession(authOptions);
   const restaurantId = session?.user?.restaurantId;
-   const allowedRoles = ["owner"];
-
-  // Check authentication
+  const allowedRoles = ["owner"];
   if (!session) {
     return new Response("Unauthorized", { status: 403 });
   }
@@ -56,10 +53,9 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
- 
   const session = await getServerSession(authOptions);
   const restaurantId = session?.user?.restaurantId;
-   const allowedRoles = ["owner"];
+  const allowedRoles = ["owner"];
 
   // Check authentication
   if (!session) {
