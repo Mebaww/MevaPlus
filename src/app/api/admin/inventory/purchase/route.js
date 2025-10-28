@@ -21,7 +21,7 @@ async function generateOrderNumber(restaurantId) {
 
 export async function GET() {
   const session = await getServerSession(authOptions);
-  const restaurantId = 5;
+  const restaurantId = session?.user?.restaurantId;
   const allowedRoles = ["owner"];
 
   try {
