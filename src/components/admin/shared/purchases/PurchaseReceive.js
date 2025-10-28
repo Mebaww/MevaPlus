@@ -5,50 +5,40 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import toast from "react-hot-toast";
 import { useState, useEffect } from "react";
+import { Utensils, Cpu, Plus, Trash2 } from "lucide-react";
 
 export default function PurchaseReceive({
   ingredients,
+  assets,
   units,
   suppliers,
   onSubmit,
   onCancel,
-  editPurchase = null, // Add this prop for editing
-  isDuplicate = false // Add this prop for duplication
+  editPurchase = null,
+  isDuplicate = false
 }) {
+  const [activeTab, setActiveTab] = useState("ingredients");
   const [formData, setFormData] = useState({
     supplierId: "",
     orderNotes: "Direct purchase receive",
     taxRate: 0.15,
-    purchases: [
-      {
-        ingredientId: "",
-        ingredientName: "",
-        quantity: "",
-        unitId: "",
-        unitCost: "",
-        category: "",
-        description: "",
-        minStock: "",
-        trackExpiry: false,
-        batchNumber: "",
-        expiryDate: "",
-      },
-    ],
+    ingredientPurchases: [],
+    assetPurchases: []
   });
 
-  const [useExisting, setUseExisting] = useState(true);
   const [loading, setLoading] = useState(false);
 
   // Initialize form with edit data
   useEffect(() => {
     if (editPurchase) {
       setFormData({
-        supplierId: editPurchase.supplierId || "",
+        supplierId: editPurchase.supplierId?.toString() || "",
         orderNotes: editPurchase.notes || "Direct purchase receive",
         taxRate: editPurchase.taxRate || 0.15,
-        purchases: editPurchase.items?.map(item => ({
+        ingredientPurchases: editPurchase.ingredientPurchases?.map(item => ({
           ingredientId: item.ingredientId?.toString() || "",
           ingredientName: item.ingredient?.name || "",
           quantity: item.orderQuantity?.toString() || "",
@@ -59,29 +49,26 @@ export default function PurchaseReceive({
           minStock: item.ingredient?.minStock?.toString() || "",
           trackExpiry: item.ingredient?.trackExpiry || false,
           batchNumber: item.batchNumber || "",
-          expiryDate: item.expiryDate || "",
-        })) || [{
-          ingredientId: "",
-          ingredientName: "",
-          quantity: "",
-          unitId: "",
-          unitCost: "",
-        }]
+          expiryDate: item.expiryDate ? new Date(item.expiryDate).toISOString().split('T')[0] : "",
+          useExisting: !!item.ingredientId, // Determine if it was using existing ingredient
+        })) || [],
+        assetPurchases: editPurchase.assetPurchases?.map(item => ({
+          assetId: item.assetId?.toString() || "",
+          assetName: item.asset?.name || "",
+          quantity: item.orderQuantity?.toString() || "",
+          unitCost: item.unitCost?.toString() || "",
+          serialNumber: item.serialNumber || "",
+          warrantyUntil: item.warrantyUntil ? new Date(item.warrantyUntil).toISOString().split('T')[0] : "",
+          location: item.location || "",
+          notes: item.notes || "",
+          useExisting: !!item.assetId, // Determine if it was using existing asset
+        })) || []
       });
-      
-      // Set useExisting based on whether we have ingredient IDs
-      if (editPurchase.items?.some(item => item.ingredientId)) {
-        setUseExisting(true);
-      }
-    }
-  }, [editPurchase]);
-
-  const addPurchase = () =>
-    setFormData((prev) => ({
-      ...prev,
-      purchases: [
-        ...prev.purchases,
-        {
+    } else {
+      // Initialize with one empty purchase for each tab
+      setFormData(prev => ({
+        ...prev,
+        ingredientPurchases: [{
           ingredientId: "",
           ingredientName: "",
           quantity: "",
@@ -93,55 +80,178 @@ export default function PurchaseReceive({
           trackExpiry: false,
           batchNumber: "",
           expiryDate: "",
-        },
-      ],
-    }));
+          useExisting: true, // Default to existing
+        }],
+        assetPurchases: [{
+          assetId: "",
+          assetName: "",
+          quantity: "",
+          unitCost: "",
+          serialNumber: "",
+          warrantyUntil: "",
+          location: "",
+          notes: "",
+          useExisting: true, // Default to existing
+        }]
+      }));
+    }
+  }, [editPurchase]);
 
-  const removePurchase = (index) =>
-    setFormData((prev) => ({
-      ...prev,
-      purchases: prev.purchases.filter((_, i) => i !== index),
-    }));
+  // Add purchase item based on active tab
+  const addPurchase = () => {
+    if (activeTab === "ingredients") {
+      setFormData(prev => ({
+        ...prev,
+        ingredientPurchases: [
+          ...prev.ingredientPurchases,
+          {
+            ingredientId: "",
+            ingredientName: "",
+            quantity: "",
+            unitId: "",
+            unitCost: "",
+            category: "",
+            description: "",
+            minStock: "",
+            trackExpiry: false,
+            batchNumber: "",
+            expiryDate: "",
+            useExisting: true,
+          }
+        ]
+      }));
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        assetPurchases: [
+          ...prev.assetPurchases,
+          {
+            assetId: "",
+            assetName: "",
+            quantity: "",
+            unitCost: "",
+            serialNumber: "",
+            warrantyUntil: "",
+            location: "",
+            notes: "",
+            useExisting: true,
+          }
+        ]
+      }));
+    }
+  };
 
-  const updatePurchase = (index, field, value) =>
-    setFormData((prev) => ({
-      ...prev,
-      purchases: prev.purchases.map((purchase, i) =>
-        i === index ? { ...purchase, [field]: value } : purchase
-      ),
-    }));
+  const removePurchase = (index) => {
+    if (activeTab === "ingredients") {
+      setFormData(prev => ({
+        ...prev,
+        ingredientPurchases: prev.ingredientPurchases.filter((_, i) => i !== index)
+      }));
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        assetPurchases: prev.assetPurchases.filter((_, i) => i !== index)
+      }));
+    }
+  };
+
+  const updatePurchase = (index, field, value) => {
+    if (activeTab === "ingredients") {
+      setFormData(prev => ({
+        ...prev,
+        ingredientPurchases: prev.ingredientPurchases.map((purchase, i) =>
+          i === index ? { ...purchase, [field]: value } : purchase
+        )
+      }));
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        assetPurchases: prev.assetPurchases.map((purchase, i) =>
+          i === index ? { ...purchase, [field]: value } : purchase
+        )
+      }));
+    }
+  };
+
+  const toggleUseExisting = (index, value) => {
+    if (activeTab === "ingredients") {
+      setFormData(prev => ({
+        ...prev,
+        ingredientPurchases: prev.ingredientPurchases.map((purchase, i) =>
+          i === index ? { 
+            ...purchase, 
+            useExisting: value,
+            ingredientId: value ? purchase.ingredientId : "",
+            ingredientName: value ? "" : purchase.ingredientName
+          } : purchase
+        )
+      }));
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        assetPurchases: prev.assetPurchases.map((purchase, i) =>
+          i === index ? { 
+            ...purchase, 
+            useExisting: value,
+            assetId: value ? purchase.assetId : "",
+            assetName: value ? "" : purchase.assetName
+          } : purchase
+        )
+      }));
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
 
-    const validPurchases = formData.purchases.filter(
-      (purchase) =>
-        purchase.quantity &&
-        purchase.unitId &&
-        purchase.unitCost &&
-        (useExisting ? purchase.ingredientId : purchase.ingredientName)
+    // Filter valid purchases for each type
+    const validIngredientPurchases = formData.ingredientPurchases.filter(
+      purchase => purchase.quantity && purchase.unitId && purchase.unitCost && 
+        (purchase.useExisting ? purchase.ingredientId : purchase.ingredientName)
     );
 
-    if (validPurchases.length === 0) {
+    const validAssetPurchases = formData.assetPurchases.filter(
+      purchase => purchase.quantity && purchase.unitCost && 
+        (purchase.useExisting ? purchase.assetId : purchase.assetName)
+    );
+
+    if (validIngredientPurchases.length === 0 && validAssetPurchases.length === 0) {
       toast.error("Please add at least one valid purchase item");
       setLoading(false);
       return;
     }
 
     const submitData = {
-      ...formData,
-      purchases: validPurchases.map((purchase) => ({
-        ...purchase,
-        ingredientId: useExisting ? parseInt(purchase.ingredientId) : undefined,
-        ingredientName: useExisting ? undefined : purchase.ingredientName,
-        unitId: parseInt(purchase.unitId),
+      supplierId: formData.supplierId ? parseInt(formData.supplierId) : undefined,
+      orderNotes: formData.orderNotes,
+      taxRate: parseFloat(formData.taxRate) || 0,
+      ingredientPurchases: validIngredientPurchases.map(purchase => ({
+        ingredientId: purchase.useExisting ? parseInt(purchase.ingredientId) : undefined,
+        ingredientName: purchase.useExisting ? undefined : purchase.ingredientName,
         quantity: parseFloat(purchase.quantity),
+        unitId: parseInt(purchase.unitId),
         unitCost: parseFloat(purchase.unitCost),
+        category: purchase.category || undefined,
+        description: purchase.description || undefined,
+        minStock: purchase.minStock ? parseFloat(purchase.minStock) : undefined,
+        trackExpiry: purchase.trackExpiry || undefined,
+        batchNumber: purchase.batchNumber || undefined,
+        expiryDate: purchase.expiryDate || undefined,
       })),
+      assetPurchases: validAssetPurchases.map(purchase => ({
+        assetId: purchase.useExisting ? parseInt(purchase.assetId) : undefined,
+        assetName: purchase.useExisting ? undefined : purchase.assetName,
+        quantity: parseInt(purchase.quantity),
+        unitCost: parseFloat(purchase.unitCost),
+        serialNumber: purchase.serialNumber || undefined,
+        warrantyUntil: purchase.warrantyUntil || undefined,
+        location: purchase.location || undefined,
+        notes: purchase.notes || undefined,
+      }))
     };
 
-    // Add edit data if we're editing
+    // Add edit data if we're editing (not duplicating)
     if (editPurchase && !isDuplicate) {
       submitData.id = editPurchase.id;
     }
@@ -155,20 +265,36 @@ export default function PurchaseReceive({
           : "Purchase received successfully"
       );
       if (!editPurchase) {
-        // Only reset if it's a new purchase
+        // Reset form for new purchases
         setFormData({
           supplierId: "",
           orderNotes: "Direct purchase receive",
           taxRate: 0.15,
-          purchases: [
-            {
-              ingredientId: "",
-              ingredientName: "",
-              quantity: "",
-              unitId: "",
-              unitCost: "",
-            },
-          ],
+          ingredientPurchases: [{
+            ingredientId: "",
+            ingredientName: "",
+            quantity: "",
+            unitId: "",
+            unitCost: "",
+            category: "",
+            description: "",
+            minStock: "",
+            trackExpiry: false,
+            batchNumber: "",
+            expiryDate: "",
+            useExisting: true,
+          }],
+          assetPurchases: [{
+            assetId: "",
+            assetName: "",
+            quantity: "",
+            unitCost: "",
+            serialNumber: "",
+            warrantyUntil: "",
+            location: "",
+            notes: "",
+            useExisting: true,
+          }]
         });
       }
     } else {
@@ -176,6 +302,10 @@ export default function PurchaseReceive({
     }
 
     setLoading(false);
+  };
+
+  const getCurrentPurchases = () => {
+    return activeTab === "ingredients" ? formData.ingredientPurchases : formData.assetPurchases;
   };
 
   return (
@@ -192,31 +322,19 @@ export default function PurchaseReceive({
 
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-8">
-            {/* Toggle Existing vs New */}
-            <div className="flex flex-wrap gap-4">
-              <label className="flex items-center space-x-2">
-                <input
-                  type="radio"
-                  checked={useExisting}
-                  onChange={() => setUseExisting(true)}
-                  className="accent-[#03513e]"
-                />
-                <span className="text-sm font-medium text-muted-foreground">
-                  Use Existing Ingredient
-                </span>
-              </label>
-              <label className="flex items-center space-x-2">
-                <input
-                  type="radio"
-                  checked={!useExisting}
-                  onChange={() => setUseExisting(false)}
-                  className="accent-[#03513e]"
-                />
-                <span className="text-sm font-medium text-muted-foreground">
-                  Create New Ingredient
-                </span>
-              </label>
-            </div>
+            {/* Purchase Type Tabs */}
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-fit border rounded-full">
+              <TabsList className="">
+                <TabsTrigger value="ingredients" className="flex items-center gap-2 rounded-full">
+                  <Utensils className="w-4 h-4" />
+                  Ingredients
+                </TabsTrigger>
+                <TabsTrigger value="assets" className="flex items-center gap-2 rounded-full">
+                  <Cpu className="w-4 h-4" />
+                  Assets
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
 
             <Separator />
 
@@ -227,7 +345,7 @@ export default function PurchaseReceive({
                 <select
                   value={formData.supplierId}
                   onChange={(e) =>
-                    setFormData((prev) => ({
+                    setFormData(prev => ({
                       ...prev,
                       supplierId: e.target.value,
                     }))
@@ -252,7 +370,7 @@ export default function PurchaseReceive({
                   max="100"
                   value={formData.taxRate}
                   onChange={(e) =>
-                    setFormData((prev) => ({
+                    setFormData(prev => ({
                       ...prev,
                       taxRate: parseFloat(e.target.value) || 0,
                     }))
@@ -267,7 +385,7 @@ export default function PurchaseReceive({
               <textarea
                 value={formData.orderNotes}
                 onChange={(e) =>
-                  setFormData((prev) => ({
+                  setFormData(prev => ({
                     ...prev,
                     orderNotes: e.target.value,
                   }))
@@ -284,119 +402,309 @@ export default function PurchaseReceive({
             <div>
               <div className="flex justify-between items-center mb-3">
                 <h3 className="text-lg font-semibold text-foreground">
-                  Purchase Items
+                  {activeTab === "ingredients" ? "Ingredient Purchases" : "Asset Purchases"}
                 </h3>
                 <Button
                   type="button"
                   onClick={addPurchase}
                   variant="outline"
+                  className="flex items-center gap-2"
                 >
-                  + Add Item
+                  <Plus className="w-4 h-4" />
+                  Add Item
                 </Button>
               </div>
 
               <div className="space-y-6">
-                {formData.purchases.map((purchase, index) => (
+                {getCurrentPurchases().map((purchase, index) => (
                   <Card key={index} className="border p-4 bg-card">
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                      {useExisting ? (
+                    {/* Toggle Existing vs New */}
+                    <div className="flex flex-wrap gap-4 mb-4">
+                      <label className="flex items-center space-x-2">
+                        <input
+                          type="radio"
+                          checked={purchase.useExisting}
+                          onChange={() => toggleUseExisting(index, true)}
+                          className="accent-[#03513e]"
+                        />
+                        <span className="text-sm font-medium text-muted-foreground">
+                          Use Existing {activeTab === "ingredients" ? "Ingredient" : "Asset"}
+                        </span>
+                      </label>
+                      <label className="flex items-center space-x-2">
+                        <input
+                          type="radio"
+                          checked={!purchase.useExisting}
+                          onChange={() => toggleUseExisting(index, false)}
+                          className="accent-[#03513e]"
+                        />
+                        <span className="text-sm font-medium text-muted-foreground">
+                          Create New {activeTab === "ingredients" ? "Ingredient" : "Asset"}
+                        </span>
+                      </label>
+                    </div>
+
+                    {activeTab === "ingredients" ? (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {purchase.useExisting ? (
+                          <div>
+                            <Label className="text-foreground">Ingredient *</Label>
+                            <select
+                              value={purchase.ingredientId}
+                              onChange={(e) =>
+                                updatePurchase(index, "ingredientId", e.target.value)
+                              }
+                              className="w-full border rounded-lg px-3 py-2 bg-card text-foreground"
+                              required
+                            >
+                              <option value="">Select Ingredient</option>
+                              {ingredients.map((ingredient) => (
+                                <option key={ingredient.id} value={ingredient.id}>
+                                  {ingredient.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ) : (
+                          <div>
+                            <Label className="text-foreground">New Ingredient Name *</Label>
+                            <Input
+                              value={purchase.ingredientName}
+                              onChange={(e) =>
+                                updatePurchase(index, "ingredientName", e.target.value)
+                              }
+                              placeholder="Enter ingredient name"
+                              className="text-foreground"
+                              required
+                            />
+                          </div>
+                        )}
+
                         <div>
-                          <Label className="text-foreground">Ingredient *</Label>
-                          <select
-                            value={purchase.ingredientId}
-                            onChange={(e) =>
-                              updatePurchase(index, "ingredientId", e.target.value)
-                            }
-                            className="w-full border rounded-lg px-3 py-2 bg-card text-foreground"
-                            required
-                          >
-                            <option value="">Select Ingredient</option>
-                            {ingredients.map((ingredient) => (
-                              <option key={ingredient.id} value={ingredient.id}>
-                                {ingredient.name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      ) : (
-                        <div>
-                          <Label className="text-foreground">New Ingredient Name *</Label>
+                          <Label className="text-foreground">Quantity *</Label>
                           <Input
-                            value={purchase.ingredientName}
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={purchase.quantity}
                             onChange={(e) =>
-                              updatePurchase(index, "ingredientName", e.target.value)
+                              updatePurchase(index, "quantity", e.target.value)
                             }
-                            placeholder="Enter ingredient name"
                             className="text-foreground"
                             required
                           />
                         </div>
-                      )}
 
-                      <div>
-                        <Label className="text-foreground">Quantity *</Label>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={purchase.quantity}
-                          onChange={(e) =>
-                            updatePurchase(index, "quantity", e.target.value)
-                          }
-                          className="text-foreground"
-                          required
-                        />
+                        <div>
+                          <Label className="text-foreground">Unit *</Label>
+                          <select
+                            value={purchase.unitId}
+                            onChange={(e) =>
+                              updatePurchase(index, "unitId", e.target.value)
+                            }
+                            className="w-full border rounded-lg px-3 py-2 bg-card text-foreground"
+                            required
+                          >
+                            <option value="">Select Unit</option>
+                            {units.map((unit) => (
+                              <option key={unit.id} value={unit.id}>
+                                {unit.name} ({unit.symbol})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <Label className="text-foreground">Unit Cost (ETB) *</Label>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={purchase.unitCost}
+                            onChange={(e) =>
+                              updatePurchase(index, "unitCost", e.target.value)
+                            }
+                            className="text-foreground"
+                            required
+                          />
+                        </div>
+
+                        {!purchase.useExisting && (
+                          <>
+                            <div>
+                              <Label className="text-foreground">Category</Label>
+                              <Input
+                                value={purchase.category}
+                                onChange={(e) =>
+                                  updatePurchase(index, "category", e.target.value)
+                                }
+                                placeholder="Category"
+                                className="text-foreground"
+                              />
+                            </div>
+
+                            <div>
+                              <Label className="text-foreground">Description</Label>
+                              <Input
+                                value={purchase.description}
+                                onChange={(e) =>
+                                  updatePurchase(index, "description", e.target.value)
+                                }
+                                placeholder="Description"
+                                className="text-foreground"
+                              />
+                            </div>
+                          </>
+                        )}
+
+                        <div>
+                          <Label className="text-foreground">Batch Number</Label>
+                          <Input
+                            value={purchase.batchNumber}
+                            onChange={(e) =>
+                              updatePurchase(index, "batchNumber", e.target.value)
+                            }
+                            placeholder="Optional"
+                            className="text-foreground"
+                          />
+                        </div>
+
+                        <div>
+                          <Label className="text-foreground">Expiry Date</Label>
+                          <Input
+                            type="date"
+                            value={purchase.expiryDate}
+                            onChange={(e) =>
+                              updatePurchase(index, "expiryDate", e.target.value)
+                            }
+                            className="text-foreground"
+                          />
+                        </div>
                       </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {purchase.useExisting ? (
+                          <div>
+                            <Label className="text-foreground">Asset *</Label>
+                            <select
+                              value={purchase.assetId}
+                              onChange={(e) =>
+                                updatePurchase(index, "assetId", e.target.value)
+                              }
+                              className="w-full border rounded-lg px-3 py-2 bg-card text-foreground"
+                              required
+                            >
+                              <option value="">Select Asset</option>
+                              {assets.map((asset) => (
+                                <option key={asset.id} value={asset.id}>
+                                  {asset.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ) : (
+                          <div>
+                            <Label className="text-foreground">New Asset Name *</Label>
+                            <Input
+                              value={purchase.assetName}
+                              onChange={(e) =>
+                                updatePurchase(index, "assetName", e.target.value)
+                              }
+                              placeholder="Enter asset name"
+                              className="text-foreground"
+                              required
+                            />
+                          </div>
+                        )}
 
-                      <div>
-                        <Label className="text-foreground">Unit *</Label>
-                        <select
-                          value={purchase.unitId}
-                          onChange={(e) =>
-                            updatePurchase(index, "unitId", e.target.value)
-                          }
-                          className="w-full border rounded-lg px-3 py-2 bg-card text-foreground"
-                          required
-                        >
-                          <option value="">Select Unit</option>
-                          {units.map((unit) => (
-                            <option key={unit.id} value={unit.id}>
-                              {unit.name} ({unit.symbol})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                        <div>
+                          <Label className="text-foreground">Quantity *</Label>
+                          <Input
+                            type="number"
+                            min="1"
+                            value={purchase.quantity}
+                            onChange={(e) =>
+                              updatePurchase(index, "quantity", e.target.value)
+                            }
+                            className="text-foreground"
+                            required
+                          />
+                        </div>
 
-                      <div>
-                        <Label className="text-foreground">Unit Cost (ETB) *</Label>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={purchase.unitCost}
-                          onChange={(e) =>
-                            updatePurchase(index, "unitCost", e.target.value)
-                          }
-                          className="text-foreground"
-                          required
-                        />
-                      </div>
-                    </div>
+                        <div>
+                          <Label className="text-foreground">Unit Cost (ETB) *</Label>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={purchase.unitCost}
+                            onChange={(e) =>
+                              updatePurchase(index, "unitCost", e.target.value)
+                            }
+                            className="text-foreground"
+                            required
+                          />
+                        </div>
 
-                    {formData.purchases.length > 1 && (
-                      <div className="mt-3 flex justify-end">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => removePurchase(index)}
-                          className="border-destructive text-destructive hover:bg-destructive/10"
-                        >
-                          Remove
-                        </Button>
+                        <div>
+                          <Label className="text-foreground">Serial Number</Label>
+                          <Input
+                            value={purchase.serialNumber}
+                            onChange={(e) =>
+                              updatePurchase(index, "serialNumber", e.target.value)
+                            }
+                            placeholder="Optional"
+                            className="text-foreground"
+                          />
+                        </div>
+
+                        <div>
+                          <Label className="text-foreground">Warranty Until</Label>
+                          <Input
+                            type="date"
+                            value={purchase.warrantyUntil}
+                            onChange={(e) =>
+                              updatePurchase(index, "warrantyUntil", e.target.value)
+                            }
+                            className="text-foreground"
+                          />
+                        </div>
+
+                        <div>
+                          <Label className="text-foreground">Location</Label>
+                          <Input
+                            value={purchase.location}
+                            onChange={(e) =>
+                              updatePurchase(index, "location", e.target.value)
+                            }
+                            placeholder="Storage location"
+                            className="text-foreground"
+                          />
+                        </div>
                       </div>
                     )}
+
+                    <div className="mt-3 flex justify-end">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => removePurchase(index)}
+                        className="flex items-center gap-2 border-destructive text-destructive hover:bg-destructive/10"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        Remove
+                      </Button>
+                    </div>
                   </Card>
                 ))}
+
+                {getCurrentPurchases().length === 0 && (
+                  <div className="text-center py-8 border-2 border-dashed border-muted rounded-lg">
+                    <p className="text-muted-foreground">
+                      No {activeTab} added yet. Click Add Item to get started.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 

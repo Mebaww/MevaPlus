@@ -32,11 +32,48 @@ import {
   ChefHat,
   Utensils,
   Settings,
+  Info,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
+
+// Add the same convertUnit function from RecipeBuilder
+export function convertUnit(quantity, fromUnitId, toUnitId, units) {
+  if (!quantity || !fromUnitId || !toUnitId || !units?.length) return 0;
+
+  try {
+    const fromUnit = units.find(u => u.id === fromUnitId);
+    const toUnit = units.find(u => u.id === toUnitId);
+    
+    if (!fromUnit || !toUnit) {
+      console.warn(`Units not found: from=${fromUnitId}, to=${toUnitId}`);
+      return quantity;
+    }
+    
+    if (fromUnit.id === toUnit.id) return quantity;
+    
+    if (fromUnit.unitType !== toUnit.unitType) {
+      console.warn(`Incompatible unit types: ${fromUnit.unitType} vs ${toUnit.unitType}`);
+      return quantity;
+    }
+
+    let quantityInBase = quantity;
+    if (!fromUnit.isBaseUnit && fromUnit.conversionFactor) {
+      quantityInBase = quantity * fromUnit.conversionFactor;
+    }
+
+    if (!toUnit.isBaseUnit && toUnit.conversionFactor) {
+      return quantityInBase / toUnit.conversionFactor;
+    }
+
+    return quantityInBase;
+  } catch (error) {
+    console.error("Unit conversion error:", error);
+    return quantity;
+  }
+}
 
 export function AddModifierGroupDialog({
   children,
@@ -119,6 +156,39 @@ export function AddModifierGroupDialog({
   const selectedDishes = useMemo(() => {
     return dishes.filter((dish) => selectedDishIds.includes(dish.id));
   }, [dishes, selectedDishIds]);
+
+  // Enhanced cost calculation with unit conversion
+  const calculateIngredientCost = (ingredientId, quantity, unitId) => {
+    const ingredient = ingredients.find((i) => i.id === parseInt(ingredientId));
+    if (!ingredient || !quantity) return 0;
+
+    const baseUnit = units.find(u => u.id === ingredient.unitId);
+    if (!baseUnit) return 0;
+
+    // Convert quantity to base unit for cost calculation
+    let quantityInBaseUnit;
+    if (parseInt(unitId) === baseUnit.id) {
+      quantityInBaseUnit = parseFloat(quantity);
+    } else {
+      quantityInBaseUnit = convertUnit(quantity, parseInt(unitId), baseUnit.id, units);
+      if (quantityInBaseUnit === null) return 0;
+    }
+
+    return quantityInBaseUnit * (ingredient.costPerUnit || 0);
+  };
+
+  const calculateOptionCost = (recipeItems) => {
+    return recipeItems.reduce((total, item) => {
+      if (!item.ingredientId || !item.quantity || !item.unitId) return total;
+      
+      const cost = calculateIngredientCost(
+        item.ingredientId,
+        item.quantity,
+        item.unitId
+      );
+      return total + cost;
+    }, 0);
+  };
 
   const updateOption = (index, field, value) => {
     const newOptions = [...formData.options];
@@ -214,25 +284,25 @@ export function AddModifierGroupDialog({
     return units.filter((u) => u.unitType === ingredientBaseUnit.unitType);
   };
 
-  const calculateOptionCost = (recipeItems) => {
-    return recipeItems.reduce((total, item) => {
-      const ingredient = ingredients.find(
-        (i) => i.id === parseInt(item.ingredientId)
-      );
-      const quantity = parseFloat(item.quantity) || 0;
-      if (!ingredient) return total;
-      const cost = quantity * (ingredient.costPerUnit || 0);
-      return total + cost;
-    }, 0);
-  };
-
   const isValidIngredient = (item) => {
-    return (
-      item.ingredientId &&
-      item.quantity &&
-      item.unitId &&
-      parseFloat(item.quantity) > 0
-    );
+    if (!item.ingredientId || !item.quantity || !item.unitId) return false;
+    
+    const quantity = parseFloat(item.quantity);
+    if (isNaN(quantity) || quantity <= 0) return false;
+
+    // Check if unit conversion is possible
+    const ingredient = ingredients.find(i => i.id === parseInt(item.ingredientId));
+    if (!ingredient) return false;
+
+    const baseUnit = units.find(u => u.id === ingredient.unitId);
+    if (!baseUnit) return false;
+
+    if (parseInt(item.unitId) !== baseUnit.id) {
+      const converted = convertUnit(item.quantity, parseInt(item.unitId), baseUnit.id, units);
+      if (converted === null) return false;
+    }
+
+    return true;
   };
 
   const handleDishChange = (dishId, isChecked) => {
@@ -269,13 +339,10 @@ export function AddModifierGroupDialog({
     }
 
     for (const option of formData.options) {
-      if (option.recipeItems.length > 0) {
-        const invalidIngredients = option.recipeItems.filter(
-          (item) => !isValidIngredient(item)
-        );
-        if (invalidIngredients.length > 0) {
+      for (const item of option.recipeItems) {
+        if (!isValidIngredient(item)) {
           toast.error(
-            `Please fill in all ingredient fields for option "${option.name}"`
+            `Invalid ingredient configuration for option "${option.name}". Please check units and quantities.`
           );
           setActiveTab("recipes");
           return;
@@ -301,14 +368,27 @@ export function AddModifierGroupDialog({
           .map((o) => ({
             name: o.name.trim(),
             price: parseFloat(o.price || "0"),
-            recipeItems: o.recipeItems.map((item) => ({
-              ingredientId: parseInt(item.ingredientId),
-              quantity: parseFloat(item.quantity) || 0,
-              unitId: parseInt(item.unitId),
-              isOptional: item.isOptional,
-              notes: item.notes,
-              wasteFactor: parseFloat(item.wasteFactor) || 0,
-            })),
+            recipeItems: o.recipeItems.map((item) => {
+              const ingredient = ingredients.find(i => i.id === parseInt(item.ingredientId));
+              let finalQuantity = parseFloat(item.quantity);
+              
+              // Convert to base unit if necessary
+              if (ingredient && parseInt(item.unitId) !== ingredient.unitId) {
+                const converted = convertUnit(item.quantity, parseInt(item.unitId), ingredient.unitId, units);
+                if (converted !== null) {
+                  finalQuantity = converted;
+                }
+              }
+
+              return {
+                ingredientId: parseInt(item.ingredientId),
+                quantity: finalQuantity,
+                unitId: ingredient ? ingredient.unitId : parseInt(item.unitId),
+                isOptional: item.isOptional,
+                notes: item.notes,
+                wasteFactor: parseFloat(item.wasteFactor) || 0,
+              };
+            }),
             ...(o.id && { id: o.id }),
           })),
         restaurantId,
@@ -352,6 +432,7 @@ export function AddModifierGroupDialog({
           </TabsList>
 
           <TabsContent value="basic" className="space-y-6 mt-4">
+            {/* ... (Basic Info tab remains the same) ... */}
             {/* Group Name */}
             <div className="space-y-2">
               <Label htmlFor="group-name">Group Name</Label>
@@ -662,9 +743,24 @@ export function AddModifierGroupDialog({
                         const compatibleUnits = getCompatibleUnits(
                           item.ingredientId
                         );
-                        const ingredientCost = ingredient
-                          ? (parseFloat(item.quantity) || 0) *
-                            (ingredient.costPerUnit || 0)
+                        const baseUnit = ingredient ? units.find(u => u.id === ingredient.unitId) : null;
+                        const selectedUnit = units.find(u => u.id === parseInt(item.unitId));
+                        
+                        // Calculate cost using proper unit conversion
+                        const ingredientCost = calculateIngredientCost(
+                          item.ingredientId,
+                          item.quantity,
+                          item.unitId
+                        );
+
+                        // Show conversion info
+                        const convertedQty = ingredient && selectedUnit && baseUnit
+                          ? convertUnit(
+                              parseFloat(item.quantity) || 0,
+                              selectedUnit.id,
+                              baseUnit.id,
+                              units
+                            )
                           : 0;
 
                         return (
@@ -746,12 +842,27 @@ export function AddModifierGroupDialog({
                                         value={unit.id.toString()}
                                       >
                                         {unit.symbol} ({unit.name})
+                                        {unit.id === baseUnit?.id && " (Base)"}
                                       </SelectItem>
                                     ))}
                                   </SelectContent>
                                 </Select>
                               </div>
                             </div>
+
+                            {/* Conversion and Cost Info */}
+                            {item.ingredientId && item.unitId && baseUnit && selectedUnit && (
+                              <div className="bg-blue-50 border border-blue-200 rounded p-2 mb-3">
+                                <div className="flex justify-between items-center text-xs text-blue-700">
+                                  <span>
+                                    <strong>Conversion:</strong> {item.quantity} {selectedUnit.symbol} → {convertedQty.toFixed(4)} {baseUnit.symbol}
+                                  </span>
+                                  <span>
+                                    <strong>Cost:</strong> ETB {ingredientCost.toFixed(2)}
+                                  </span>
+                                </div>
+                              </div>
+                            )}
 
                             {/* Ingredient Details */}
                             <div className="flex items-center justify-between">
@@ -776,11 +887,6 @@ export function AddModifierGroupDialog({
                                     Optional
                                   </Label>
                                 </div>
-                                {ingredient && (
-                                  <span className="text-muted-foreground">
-                                    Cost: ETB {ingredientCost.toFixed(2)}
-                                  </span>
-                                )}
                               </div>
                               <Button
                                 variant="ghost"

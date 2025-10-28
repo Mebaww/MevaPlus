@@ -24,10 +24,46 @@ import { useSession } from "next-auth/react";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { SearchIcon, Plus, Trash2, Calculator, ChefHat } from "lucide-react";
+import { SearchIcon, Plus, Trash2, Calculator, ChefHat, Info } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+// Add the same convertUnit function from RecipeBuilder
+export function convertUnit(quantity, fromUnitId, toUnitId, units) {
+  if (!quantity || !fromUnitId || !toUnitId || !units?.length) return 0;
+
+  try {
+    const fromUnit = units.find(u => u.id === fromUnitId);
+    const toUnit = units.find(u => u.id === toUnitId);
+    
+    if (!fromUnit || !toUnit) {
+      console.warn(`Units not found: from=${fromUnitId}, to=${toUnitId}`);
+      return quantity;
+    }
+    
+    if (fromUnit.id === toUnit.id) return quantity;
+    
+    if (fromUnit.unitType !== toUnit.unitType) {
+      console.warn(`Incompatible unit types: ${fromUnit.unitType} vs ${toUnit.unitType}`);
+      return quantity;
+    }
+
+    let quantityInBase = quantity;
+    if (!fromUnit.isBaseUnit && fromUnit.conversionFactor) {
+      quantityInBase = quantity * fromUnit.conversionFactor;
+    }
+
+    if (!toUnit.isBaseUnit && toUnit.conversionFactor) {
+      return quantityInBase / toUnit.conversionFactor;
+    }
+
+    return quantityInBase;
+  } catch (error) {
+    console.error("Unit conversion error:", error);
+    return quantity;
+  }
+}
 
 export function AddonDialog({ children, dishes = [], addon = null, ingredients = [], units = [] }) {
   const [open, setOpen] = useState(false);
@@ -89,6 +125,40 @@ export function AddonDialog({ children, dishes = [], addon = null, ingredients =
       dish.name.toLowerCase().includes(lowercasedQuery)
     );
   }, [dishes, searchQuery]);
+
+  // Enhanced cost calculation with unit conversion
+  const calculateIngredientCost = (ingredientId, quantity, unitId) => {
+    const ingredient = ingredients.find((i) => i.id === parseInt(ingredientId));
+    if (!ingredient || !quantity) return 0;
+
+    const baseUnit = units.find(u => u.id === ingredient.unitId);
+    if (!baseUnit) return 0;
+
+    // Convert quantity to base unit for cost calculation
+    let quantityInBaseUnit;
+    if (parseInt(unitId) === baseUnit.id) {
+      quantityInBaseUnit = parseFloat(quantity);
+    } else {
+      quantityInBaseUnit = convertUnit(quantity, parseInt(unitId), baseUnit.id, units);
+      if (quantityInBaseUnit === null) return 0;
+    }
+
+    return quantityInBaseUnit * (ingredient.costPerUnit || 0);
+  };
+
+  // Calculate total recipe cost with proper unit conversion
+  const recipeCost = useMemo(() => {
+    return recipeIngredients.reduce((total, item) => {
+      if (!item.ingredientId || !item.quantity || !item.unitId) return total;
+      
+      const cost = calculateIngredientCost(
+        item.ingredientId,
+        item.quantity,
+        item.unitId
+      );
+      return total + cost;
+    }, 0);
+  }, [recipeIngredients, ingredients, units]);
 
   const handleDishChange = (dishId, isChecked) => {
     setSelectedDishIds((prevIds) => {
@@ -162,22 +232,25 @@ export function AddonDialog({ children, dishes = [], addon = null, ingredients =
     return units.filter(u => u.unitType === ingredientBaseUnit.unitType);
   };
 
-  // Calculate recipe cost
-  const recipeCost = useMemo(() => {
-    return recipeIngredients.reduce((total, item) => {
-      const ingredient = ingredients.find((i) => i.id === parseInt(item.ingredientId));
-      const quantity = parseFloat(item.quantity) || 0;
-      
-      if (!ingredient) return total;
-      
-      // Simple cost calculation (you might want to add unit conversion here)
-      const cost = quantity * (ingredient.costPerUnit || 0);
-      return total + cost;
-    }, 0);
-  }, [recipeIngredients, ingredients]);
-
   const isValidIngredient = (item) => {
-    return item.ingredientId && item.quantity && item.unitId && parseFloat(item.quantity) > 0;
+    if (!item.ingredientId || !item.quantity || !item.unitId) return false;
+    
+    const quantity = parseFloat(item.quantity);
+    if (isNaN(quantity) || quantity <= 0) return false;
+
+    // Check if unit conversion is possible
+    const ingredient = ingredients.find(i => i.id === parseInt(item.ingredientId));
+    if (!ingredient) return false;
+
+    const baseUnit = units.find(u => u.id === ingredient.unitId);
+    if (!baseUnit) return false;
+
+    if (parseInt(item.unitId) !== baseUnit.id) {
+      const converted = convertUnit(item.quantity, parseInt(item.unitId), baseUnit.id, units);
+      if (converted === null) return false;
+    }
+
+    return true;
   };
 
   const handleSubmit = async () => {
@@ -207,14 +280,27 @@ export function AddonDialog({ children, dishes = [], addon = null, ingredients =
       price: parsedPrice,
       restaurantId,
       dishIds: selectedDishIds,
-      recipeItems: recipeIngredients.map((item) => ({
-        ingredientId: parseInt(item.ingredientId),
-        quantity: parseFloat(item.quantity) || 0,
-        unitId: parseInt(item.unitId),
-        isOptional: item.isOptional,
-        notes: item.notes,
-        wasteFactor: parseFloat(item.wasteFactor) || 0,
-      })),
+      recipeItems: recipeIngredients.map((item) => {
+        const ingredient = ingredients.find(i => i.id === parseInt(item.ingredientId));
+        let finalQuantity = parseFloat(item.quantity) || 0;
+        
+        // Convert to base unit if necessary
+        if (ingredient && parseInt(item.unitId) !== ingredient.unitId) {
+          const converted = convertUnit(item.quantity, parseInt(item.unitId), ingredient.unitId, units);
+          if (converted !== null) {
+            finalQuantity = converted;
+          }
+        }
+
+        return {
+          ingredientId: parseInt(item.ingredientId),
+          quantity: finalQuantity,
+          unitId: ingredient ? ingredient.unitId : parseInt(item.unitId),
+          isOptional: item.isOptional,
+          notes: item.notes,
+          wasteFactor: parseFloat(item.wasteFactor) || 0,
+        };
+      }),
     };
 
     try {
@@ -328,9 +414,27 @@ export function AddonDialog({ children, dishes = [], addon = null, ingredients =
                   {recipeIngredients.map((item, index) => {
                     const ingredient = ingredients.find((i) => i.id === parseInt(item.ingredientId));
                     const selectedUnit = units.find((u) => u.id === parseInt(item.unitId));
+                    const baseUnit = ingredient ? units.find(u => u.id === ingredient.unitId) : null;
                     const compatibleUnits = getCompatibleUnits(item.ingredientId);
                     const isValid = isValidIngredient(item);
                     
+                    // Calculate cost using proper unit conversion
+                    const ingredientCost = calculateIngredientCost(
+                      item.ingredientId,
+                      item.quantity,
+                      item.unitId
+                    );
+
+                    // Show conversion info
+                    const convertedQty = ingredient && selectedUnit && baseUnit
+                      ? convertUnit(
+                          parseFloat(item.quantity) || 0,
+                          selectedUnit.id,
+                          baseUnit.id,
+                          units
+                        )
+                      : 0;
+
                     return (
                       <Card key={index} className={`p-3`}>
                         <div className="grid grid-cols-2 gap-2 mb-2">
@@ -376,7 +480,8 @@ export function AddonDialog({ children, dishes = [], addon = null, ingredients =
                                 <SelectContent>
                                   {compatibleUnits.map((unit) => (
                                     <SelectItem key={unit.id} value={unit.id.toString()}>
-                                      {unit.symbol}
+                                      {unit.symbol} ({unit.name})
+                                      {unit.id === baseUnit?.id && " (Base)"}
                                     </SelectItem>
                                   ))}
                                 </SelectContent>
@@ -384,6 +489,20 @@ export function AddonDialog({ children, dishes = [], addon = null, ingredients =
                             </div>
                           </div>
                         </div>
+
+                        {/* Conversion and Cost Info */}
+                        {item.ingredientId && item.unitId && baseUnit && selectedUnit && (
+                          <div className="bg-blue-50 border border-blue-200 rounded p-2 mb-2">
+                            <div className="flex justify-between items-center text-xs text-blue-700">
+                              <span>
+                                <strong>Conversion:</strong> {item.quantity} {selectedUnit.symbol} → {convertedQty.toFixed(4)} {baseUnit.symbol}
+                              </span>
+                              <span>
+                                <strong>Cost:</strong> ETB {ingredientCost.toFixed(2)}
+                              </span>
+                            </div>
+                          </div>
+                        )}
 
                         <div className="flex justify-between items-center text-xs text-muted-foreground mt-2">
                           <div className="flex items-center gap-4">
@@ -395,9 +514,6 @@ export function AddonDialog({ children, dishes = [], addon = null, ingredients =
                               />
                               <Label htmlFor={`optional-${index}`} className="text-xs">Optional</Label>
                             </div>
-                            {ingredient && (
-                              <span>Cost: ETB {((parseFloat(item.quantity) || 0) * (ingredient.costPerUnit || 0)).toFixed(2)}</span>
-                            )}
                           </div>
                           <Button 
                             variant="ghost" 
@@ -431,6 +547,15 @@ export function AddonDialog({ children, dishes = [], addon = null, ingredients =
                     <div className="flex justify-between items-center mt-2 text-xs text-blue-700">
                       <span>Add-on Price:</span>
                       <span>ETB {parseFloat(price).toFixed(2)}</span>
+                    </div>
+                  )}
+                  {price && recipeCost > 0 && (
+                    <div className="flex justify-between items-center mt-1 text-xs text-blue-700">
+                      <span>Profit Margin:</span>
+                      <span>
+                        ETB {(parseFloat(price) - recipeCost).toFixed(2)} (
+                        {((parseFloat(price) - recipeCost) / parseFloat(price) * 100).toFixed(1)}%)
+                      </span>
                     </div>
                   )}
                 </CardContent>

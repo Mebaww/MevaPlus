@@ -108,6 +108,12 @@ enum AlertType {
   EXPIRED
 }
 
+enum PurchaseItemType {
+  INGREDIENT
+  ASSET
+  SUPPLY
+}
+
 // ===== USER & SETTINGS =====
 model User {
   id              Int             @id @default(autoincrement())
@@ -422,17 +428,17 @@ model ModifierGroup {
 }
 
 model ModifierOption {
-  id                  Int                       @id @default(autoincrement())
-  modifierGroupId     Int
-  name                String
-  price               Float                     @default(0)
-  modifierGroup       ModifierGroup             @relation(fields: [modifierGroupId], references: [id])
-  orderItemSelections OrderItemModifierOption[]
-  isDeleted           Boolean                   @default(false)
-  deletedAt           DateTime?
+  id                   Int                       @id @default(autoincrement())
+  modifierGroupId      Int
+  name                 String
+  price                Float                     @default(0)
+  modifierGroup        ModifierGroup             @relation(fields: [modifierGroupId], references: [id])
+  orderItemSelections  OrderItemModifierOption[]
+  isDeleted            Boolean                   @default(false)
+  deletedAt            DateTime?
+  ModifierOptionRecipe ModifierOptionRecipe[]
 
   @@unique([name, modifierGroupId, isDeleted])
-  ModifierOptionRecipe ModifierOptionRecipe[]
 }
 
 model AddOn {
@@ -445,9 +451,9 @@ model AddOn {
   restaurant   Restaurant       @relation(fields: [restaurantId], references: [id])
   usedIn       OrderItemAddOn[]
   dishes       DishAddOn[]
+  AddOnRecipe  AddOnRecipe[]
 
   @@unique([name, restaurantId, isDeleted])
-  AddOnRecipe AddOnRecipe[]
 }
 
 model DishAddOn {
@@ -473,6 +479,7 @@ model DishModifierGroup {
 
   @@unique([dishId, modifierGroupId])
 }
+
 model AddOnRecipe {
   id           Int        @id @default(autoincrement())
   addOnId      Int
@@ -492,22 +499,23 @@ model AddOnRecipe {
 }
 
 model ModifierOptionRecipe {
-  id                Int            @id @default(autoincrement())
-  modifierOptionId  Int
-  modifierOption    ModifierOption @relation(fields: [modifierOptionId], references: [id], onDelete: Cascade)
-  ingredientId      Int
-  ingredient        Ingredient     @relation(fields: [ingredientId], references: [id])
-  quantity          Float
-  unitId            Int
-  unit              Unit           @relation(fields: [unitId], references: [id])
-  notes             String?
-  isOptional        Boolean        @default(false)
-  wasteFactor       Float          @default(0)
+  id               Int            @id @default(autoincrement())
+  modifierOptionId Int
+  modifierOption   ModifierOption @relation(fields: [modifierOptionId], references: [id], onDelete: Cascade)
+  ingredientId     Int
+  ingredient       Ingredient     @relation(fields: [ingredientId], references: [id])
+  quantity         Float
+  unitId           Int
+  unit             Unit           @relation(fields: [unitId], references: [id])
+  notes            String?
+  isOptional       Boolean        @default(false)
+  wasteFactor      Float          @default(0)
 
   @@unique([modifierOptionId, ingredientId])
   @@index([modifierOptionId])
   @@index([ingredientId])
 }
+
 // ===== INGREDIENT INVENTORY (Food & Consumables) =====
 model Unit {
   id       Int      @id @default(autoincrement())
@@ -522,20 +530,21 @@ model Unit {
   isBaseUnit       Boolean @default(false)
   priority         Int     @default(0)
 
-  restaurantId   Int
-  restaurant     Restaurant      @relation(fields: [restaurantId], references: [id])
-  ingredients    Ingredient[]
-  recipeItems    RecipeItem[]
-  stockMovements StockMovement[]
-  purchaseItems  PurchaseItem[]
-  isDeleted      Boolean         @default(false)
-  deletedAt      DateTime?
-  Unit           Unit[]          @relation("UnitConversions")
+  restaurantId         Int
+  restaurant           Restaurant             @relation(fields: [restaurantId], references: [id])
+  ingredients          Ingredient[]
+  recipeItems          RecipeItem[]
+  stockMovements       StockMovement[]
+  purchaseItems        PurchaseItem[]
+  isDeleted            Boolean                @default(false)
+  deletedAt            DateTime?
+  Unit                 Unit[]                 @relation("UnitConversions")
+  AddOnRecipe          AddOnRecipe[]
+  ModifierOptionRecipe ModifierOptionRecipe[]
+  IngredientPurchase   IngredientPurchase[]
 
   @@unique([name, restaurantId, isDeleted])
   @@unique([symbol, restaurantId, isDeleted])
-  AddOnRecipe AddOnRecipe[]
-  ModifierOptionRecipe ModifierOptionRecipe[]
 }
 
 model Ingredient {
@@ -565,17 +574,18 @@ model Ingredient {
   deletedAt   DateTime?
 
   // Relations
-  batches        IngredientBatch[]
-  recipeItems    RecipeItem[]
-  stockMovements StockMovement[]
-  purchaseItems  PurchaseItem[]
-  stockAlerts    StockAlert[]
+  batches              IngredientBatch[]
+  recipeItems          RecipeItem[]
+  stockMovements       StockMovement[]
+  purchaseItems        PurchaseItem[]
+  stockAlerts          StockAlert[]
+  AddOnRecipe          AddOnRecipe[]
+  ModifierOptionRecipe ModifierOptionRecipe[]
+  IngredientPurchase   IngredientPurchase[]
 
   @@unique([name, restaurantId, isDeleted])
   @@index([category])
   @@index([stockStatus])
-  AddOnRecipe AddOnRecipe[]
-  ModifierOptionRecipe ModifierOptionRecipe[]
 }
 
 model IngredientBatch {
@@ -647,6 +657,7 @@ model Asset {
   assetMovements  AssetMovement[]
   purchaseItems   PurchaseItem[]
   stockAlerts     StockAlert[]
+  AssetPurchase   AssetPurchase[]
 
   @@unique([name, serialNumber, restaurantId, isDeleted])
   @@index([category])
@@ -671,20 +682,23 @@ model MaintenanceLog {
 }
 
 model AssetMovement {
-  id           Int        @id @default(autoincrement())
-  assetId      Int
-  asset        Asset      @relation(fields: [assetId], references: [id])
-  fromLocation String?
-  toLocation   String
-  reason       String
-  movedBy      Int
-  user         User       @relation(fields: [movedBy], references: [id])
-  movedAt      DateTime   @default(now())
-  restaurantId Int
-  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  id              Int            @id @default(autoincrement())
+  assetId         Int
+  asset           Asset          @relation(fields: [assetId], references: [id])
+  fromLocation    String?
+  toLocation      String
+  reason          String
+  movedBy         Int
+  user            User           @relation(fields: [movedBy], references: [id])
+  movedAt         DateTime       @default(now())
+  restaurantId    Int
+  restaurant      Restaurant     @relation(fields: [restaurantId], references: [id])
+  assetPurchaseId Int?
+  assetPurchase   AssetPurchase? @relation(fields: [assetPurchaseId], references: [id])
 
   @@index([assetId])
   @@index([movedAt])
+  PurchaseItem PurchaseItem[]
 }
 
 // ===== SHARED INVENTORY MODELS =====
@@ -708,16 +722,17 @@ model Supplier {
 }
 
 model StockMovement {
-  id           Int              @id @default(autoincrement())
-  ingredientId Int?
-  ingredient   Ingredient?      @relation(fields: [ingredientId], references: [id])
-  batchId      Int?
-  batch        IngredientBatch? @relation(fields: [batchId], references: [id])
-
-  movementType MovementType
-  quantity     Float
-  unitId       Int
-  unit         Unit         @relation(fields: [unitId], references: [id])
+  id                   Int                 @id @default(autoincrement())
+  ingredientId         Int?
+  ingredient           Ingredient?         @relation(fields: [ingredientId], references: [id])
+  batchId              Int?
+  batch                IngredientBatch?    @relation(fields: [batchId], references: [id])
+  ingredientPurchaseId Int?
+  ingredientPurchase   IngredientPurchase? @relation(fields: [ingredientPurchaseId], references: [id])
+  movementType         MovementType
+  quantity             Float
+  unitId               Int
+  unit                 Unit                @relation(fields: [unitId], references: [id])
 
   // References
   orderId        Int?
@@ -743,6 +758,7 @@ model StockMovement {
   @@index([orderId])
 }
 
+// Updated PurchaseOrder model
 model PurchaseOrder {
   id          Int                 @id @default(autoincrement())
   orderNumber String              @unique
@@ -759,44 +775,121 @@ model PurchaseOrder {
   taxAmount   Float  @default(0)
   finalAmount Float?
 
-  isDeleted    Boolean  @default(false)
+  isDeleted    Boolean    @default(false)
   userId       Int
   user         User       @relation(fields: [userId], references: [id])
   restaurantId Int
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
   notes        String?
 
-  items PurchaseItem[]
+  // Separate relations for different purchase types
+  ingredientPurchases IngredientPurchase[]
+  assetPurchases      AssetPurchase[]
 
   @@index([orderNumber])
   @@index([status])
   @@index([orderDate])
+  PurchaseItem PurchaseItem[]
 }
 
-model PurchaseItem {
+// Ingredient-specific purchases
+model IngredientPurchase {
   id              Int           @id @default(autoincrement())
   purchaseOrderId Int
   purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
-  ingredientId    Int?
-  ingredient      Ingredient?   @relation(fields: [ingredientId], references: [id])
-  assetId         Int?
-  asset           Asset?        @relation(fields: [assetId], references: [id])
-  isDeleted       Boolean       @default(false)
+  ingredientId    Int
+  ingredient      Ingredient    @relation(fields: [ingredientId], references: [id])
+
+  // Purchase details
+  orderQuantity    Float
+  receivedQuantity Float @default(0)
+  unitId           Int
+  unit             Unit  @relation(fields: [unitId], references: [id])
+  unitCost         Float
+  totalCost        Float
+
+  // Batch and expiry tracking for ingredients
+  batchNumber String?
+  expiryDate  DateTime?
+
+  // Audit fields
+  isDeleted Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  stockMovements StockMovement[]
+
+  // Constraints
+  @@unique([purchaseOrderId, ingredientId])
+  @@index([purchaseOrderId])
+  @@index([ingredientId])
+  @@index([expiryDate])
+  @@index([createdAt])
+}
+
+// Asset-specific purchases
+model AssetPurchase {
+  id              Int           @id @default(autoincrement())
+  purchaseOrderId Int
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  assetId         Int
+  asset           Asset         @relation(fields: [assetId], references: [id])
+
+  // Purchase details (assets typically use whole numbers)
+  orderQuantity Int
+  unitCost      Float
+  totalCost     Float
+
+  // Asset-specific fields
+  serialNumber  String? // Can override asset's serial number
+  warrantyUntil DateTime? // Warranty information
+  location      String? // Initial location
+
+  // Audit fields
+  isDeleted Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  AssetMovement AssetMovement[]
+
+  // Constraints
+  @@unique([purchaseOrderId, assetId])
+  @@index([purchaseOrderId])
+  @@index([assetId])
+  @@index([createdAt])
+}
+
+// Keep existing PurchaseItem for backward compatibility (mark as deprecated)
+model PurchaseItem {
+  id              Int @id @default(autoincrement())
+  purchaseOrderId Int
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  itemType       PurchaseItemType @default(INGREDIENT)
+
+  ingredientId Int?
+  ingredient   Ingredient? @relation(fields: [ingredientId], references: [id])
+  assetId      Int?
+  asset        Asset?      @relation(fields: [assetId], references: [id])
+
+  isDeleted  Boolean @default(false)
+  isMigrated Boolean @default(false) // Track migration status
+
   orderQuantity    Float
   unitId           Int
   unit             Unit  @relation(fields: [unitId], references: [id])
   unitCost         Float
   receivedQuantity Float @default(0)
+  totalCost        Float
 
-  totalCost Float
   stockMovements StockMovement[]
-  
-
-  @@unique([purchaseOrderId, ingredientId])
-  @@unique([purchaseOrderId, assetId])
+  assetMovements AssetMovement[]
+  @@unique([purchaseOrderId, ingredientId, assetId, itemType])
   @@index([purchaseOrderId])
   @@index([ingredientId])
   @@index([assetId])
+  @@index([itemType])
 }
 
 model StockAlert {

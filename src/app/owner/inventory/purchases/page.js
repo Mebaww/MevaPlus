@@ -12,6 +12,7 @@ export default function PurchasesPage() {
     purchases: [],
     suppliers: [],
     ingredients: [],
+    assets: [], // Added assets array
     units: [],
   });
   const [loading, setLoading] = useState(true);
@@ -344,6 +345,7 @@ export default function PurchasesPage() {
               ) : (
                 <PurchaseReceive
                   ingredients={data.ingredients}
+                  assets={data.assets} // Pass assets to PurchaseReceive
                   units={data.units}
                   suppliers={data.suppliers}
                   onSubmit={handleCreateOrUpdatePurchase}

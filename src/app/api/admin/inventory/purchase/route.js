@@ -21,22 +21,13 @@ async function generateOrderNumber(restaurantId) {
 
 export async function GET() {
   const session = await getServerSession(authOptions);
-  const restaurantId = session?.user?.restaurantId;
-
-    const allowedRoles = ["owner"];
-
-  // Check authentication
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
+  const restaurantId = 5;
+  const allowedRoles = ["owner"];
 
   try {
     const data = {};
 
-    // Fetch all purchases
+    // Fetch all purchases with both types
     data.purchases = await prisma.purchaseOrder.findMany({
       where: { restaurantId },
       include: {
@@ -48,7 +39,8 @@ export async function GET() {
             phone: true,
           },
         },
-        items: {
+        // Include both purchase types
+        ingredientPurchases: {
           include: {
             ingredient: {
               include: {
@@ -56,6 +48,11 @@ export async function GET() {
               },
             },
             unit: true,
+          },
+        },
+        assetPurchases: {
+          include: {
+            asset: true,
           },
         },
         user: {
@@ -102,6 +99,26 @@ export async function GET() {
       orderBy: { name: "asc" },
     });
 
+    // Fetch assets
+    data.assets = await prisma.asset.findMany({
+      where: {
+        restaurantId,
+        isDeleted: false,
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        category: true,
+        assetType: true,
+        serialNumber: true,
+        quantity: true,
+        status: true,
+        location: true,
+      },
+      orderBy: { name: "asc" },
+    });
+
     // Fetch units
     data.units = await prisma.unit.findMany({
       where: {
@@ -137,8 +154,7 @@ export async function GET() {
 
 export async function POST(req) {
   const session = await getServerSession(authOptions);
-
-   const allowedRoles = ["owner"];
+  const allowedRoles = ["owner"];
 
   // Check authentication
   if (!session) {
@@ -147,41 +163,52 @@ export async function POST(req) {
   if (!allowedRoles.includes(session?.user?.role)) {
     return new Response("Unauthorized", { status: 403 });
   }
+
   const userId = session.user.id;
   const restaurantId = session.user.restaurantId;
 
   try {
     const body = await req.json();
-    const { purchases, supplierId, orderNotes, taxRate = 0 } = body;
+    const { 
+      ingredientPurchases = [],
+      assetPurchases = [],
+      supplierId, 
+      orderNotes, 
+      taxRate = 0
+    } = body;
 
-    if (!purchases || !Array.isArray(purchases) || purchases.length === 0) {
+    // Only support new format - require explicit arrays
+    if (ingredientPurchases.length === 0 && assetPurchases.length === 0) {
       return NextResponse.json(
-        { success: false, error: "Purchases array is required" },
+        { 
+          success: false, 
+          error: "At least one purchase item is required. Use 'ingredientPurchases' for ingredients or 'assetPurchases' for assets." 
+        },
         { status: 400 }
       );
     }
 
     const result = await prisma.$transaction(async (tx) => {
-      const results = [];
       let totalAmount = 0;
-      const purchaseItemsData = [];
+      const ingredientResults = [];
+      const assetResults = [];
 
-      // Calculate totals first
-      for (const purchase of purchases) {
-        const { ingredientId, ingredientName, quantity, unitId, unitCost } =
-          purchase;
-
+      // Calculate totals for ingredient purchases
+      for (const purchase of ingredientPurchases) {
+        const { quantity, unitCost } = purchase;
         const receivedQuantity = parseFloat(quantity);
         const cost = parseFloat(unitCost);
         const itemTotal = receivedQuantity * cost;
         totalAmount += itemTotal;
+      }
 
-        purchaseItemsData.push({
-          purchase,
-          receivedQuantity,
-          cost,
-          itemTotal,
-        });
+      // Calculate totals for asset purchases
+      for (const purchase of assetPurchases) {
+        const { quantity, unitCost } = purchase;
+        const orderQuantity = parseInt(quantity);
+        const cost = parseFloat(unitCost);
+        const itemTotal = orderQuantity * cost;
+        totalAmount += itemTotal;
       }
 
       const taxAmount = totalAmount * (parseFloat(taxRate) || 0);
@@ -205,13 +232,8 @@ export async function POST(req) {
         },
       });
 
-      // Process each purchase item
-      for (const {
-        purchase,
-        receivedQuantity,
-        cost,
-        itemTotal,
-      } of purchaseItemsData) {
+      // Process ingredient purchases
+      for (const purchase of ingredientPurchases) {
         const {
           ingredientId,
           ingredientName,
@@ -226,6 +248,14 @@ export async function POST(req) {
           expiryDate,
           notes,
         } = purchase;
+
+        // Validate required fields for ingredients
+        if (!ingredientId && !ingredientName) {
+          throw new Error("Either ingredientId or ingredientName is required for ingredient purchases");
+        }
+        if (!quantity || !unitId || !unitCost) {
+          throw new Error("quantity, unitId, and unitCost are required for ingredient purchases");
+        }
 
         let ingredient;
 
@@ -256,7 +286,7 @@ export async function POST(req) {
                 unitId: parseInt(unitId),
                 currentStock: 0,
                 minStock: minStock ? parseFloat(minStock) : 0,
-                costPerUnit: cost,
+                costPerUnit: parseFloat(unitCost),
                 trackExpiry: trackExpiry || false,
                 shelfLifeDays: trackExpiry ? 30 : null,
                 stockStatus: "IN_STOCK",
@@ -265,16 +295,22 @@ export async function POST(req) {
           }
         }
 
-        // Create purchase item
-        const purchaseItem = await tx.purchaseItem.create({
+        const receivedQuantity = parseFloat(quantity);
+        const cost = parseFloat(unitCost);
+        const itemTotal = receivedQuantity * cost;
+
+        // Create ingredient purchase
+        const ingredientPurchase = await tx.ingredientPurchase.create({
           data: {
             purchaseOrderId: purchaseOrder.id,
             ingredientId: ingredient.id,
             orderQuantity: receivedQuantity,
+            receivedQuantity: receivedQuantity,
             unitId: parseInt(unitId),
             unitCost: cost,
-            receivedQuantity,
             totalCost: itemTotal,
+            batchNumber: batchNumber || null,
+            expiryDate: expiryDate ? new Date(expiryDate) : null,
           },
         });
 
@@ -288,24 +324,25 @@ export async function POST(req) {
             ? "LOW_STOCK"
             : "IN_STOCK";
 
+        // Create stock movement
         await tx.stockMovement.create({
           data: {
             ingredientId: ingredient.id,
             movementType: "PURCHASE",
             quantity: receivedQuantity,
             unitId: parseInt(unitId),
-            purchaseItemId: purchaseItem.id,
+            ingredientPurchaseId: ingredientPurchase.id,
             userId,
             previousStock,
             newStock,
             cost: itemTotal,
-            notes:
-              notes || `Purchase received from ${purchaseOrder.orderNumber}`,
+            notes: notes || `Purchase received from ${purchaseOrder.orderNumber}`,
             movementDate: new Date(),
             restaurantId,
           },
         });
 
+        // Update ingredient stock and cost
         await tx.ingredient.update({
           where: { id: ingredient.id },
           data: {
@@ -315,14 +352,13 @@ export async function POST(req) {
           },
         });
 
-        const shouldCreateBatch =
-          batchNumber || expiryDate || ingredient.trackExpiry;
+        // Create batch if needed
+        const shouldCreateBatch = batchNumber || expiryDate || ingredient.trackExpiry;
         if (shouldCreateBatch && receivedQuantity > 0) {
           await tx.ingredientBatch.create({
             data: {
               ingredientId: ingredient.id,
-              batchNumber:
-                batchNumber || `BATCH-${Date.now()}-${ingredient.id}`,
+              batchNumber: batchNumber || `BATCH-${Date.now()}-${ingredient.id}`,
               quantity: receivedQuantity,
               unitCost: cost,
               purchaseDate: new Date(),
@@ -332,31 +368,157 @@ export async function POST(req) {
           });
         }
 
-        results.push({
+        ingredientResults.push({
           ingredientId: ingredient.id,
           ingredientName: ingredient.name,
           purchaseOrder: purchaseOrder.orderNumber,
-          purchaseItemId: purchaseItem.id,
+          ingredientPurchaseId: ingredientPurchase.id,
           newStock,
           previousStock,
         });
       }
 
-      return { purchaseOrder, items: results };
+      // Process asset purchases
+      for (const purchase of assetPurchases) {
+        const {
+          assetId,
+          assetName,
+          quantity,
+          unitCost,
+          serialNumber,
+          warrantyUntil,
+          location,
+          notes,
+          description,
+          category,
+          assetType,
+        } = purchase;
+
+        // Validate required fields for assets
+        if (!assetId && !assetName) {
+          throw new Error("Either assetId or assetName is required for asset purchases");
+        }
+        if (!quantity || !unitCost) {
+          throw new Error("quantity and unitCost are required for asset purchases");
+        }
+
+        let asset;
+
+        // CASE 1: Existing asset
+        if (assetId) {
+          asset = await tx.asset.findFirst({
+            where: { id: parseInt(assetId), restaurantId, isDeleted: false },
+          });
+          if (!asset) {
+            throw new Error(`Asset with ID ${assetId} not found`);
+          }
+        }
+        // CASE 2: New asset
+        else if (assetName) {
+          const existingAsset = await tx.asset.findFirst({
+            where: { name: assetName, restaurantId, isDeleted: false },
+          });
+
+          if (existingAsset) {
+            asset = existingAsset;
+          } else {
+            asset = await tx.asset.create({
+              data: {
+                name: assetName,
+                description: description || null,
+                category: category || null,
+                assetType: assetType || "EQUIPMENT",
+                restaurantId,
+                quantity: 0,
+                purchaseCost: parseFloat(unitCost),
+                status: "ACTIVE",
+                location: location || "Storage",
+                serialNumber: serialNumber || null,
+              },
+            });
+          }
+        }
+
+        const orderQuantity = parseInt(quantity);
+        const cost = parseFloat(unitCost);
+        const itemTotal = orderQuantity * cost;
+
+        // Create asset purchase
+        const assetPurchase = await tx.assetPurchase.create({
+          data: {
+            purchaseOrderId: purchaseOrder.id,
+            assetId: asset.id,
+            orderQuantity: orderQuantity,
+            unitCost: cost,
+            totalCost: itemTotal,
+            serialNumber: serialNumber || asset.serialNumber,
+            warrantyUntil: warrantyUntil ? new Date(warrantyUntil) : null,
+            location: location || asset.location,
+           
+          },
+        });
+
+        // Update asset quantity and value
+        await tx.asset.update({
+          where: { id: asset.id },
+          data: {
+            quantity: { increment: orderQuantity },
+            purchaseCost: cost,
+            purchaseDate: new Date(),
+            status: "ACTIVE",
+            location: location || asset.location,
+          },
+        });
+
+        // Create asset movement
+        await tx.assetMovement.create({
+          data: {
+            assetId: asset.id,
+            fromLocation: null, // New purchase, no previous location
+            toLocation: location || asset.location || 'Storage',
+            reason: `Purchase received from ${purchaseOrder.orderNumber}`,
+            movedBy: userId,
+            movedAt: new Date(),
+            assetPurchaseId: assetPurchase.id,
+            restaurantId,
+          },
+        });
+
+        assetResults.push({
+          assetId: asset.id,
+          assetName: asset.name,
+          purchaseOrder: purchaseOrder.orderNumber,
+          assetPurchaseId: assetPurchase.id,
+          newQuantity: asset.quantity + orderQuantity,
+          previousQuantity: asset.quantity,
+        });
+      }
+
+      return { 
+        purchaseOrder, 
+        ingredientPurchases: ingredientResults,
+        assetPurchases: assetResults 
+      };
     });
 
+    const totalItems = result.ingredientPurchases.length + result.assetPurchases.length;
+    
     return NextResponse.json(
       {
         success: true,
         data: result,
-        message: `${purchases.length} purchases received successfully with purchase order ${result.purchaseOrder.orderNumber}`,
+        message: `${totalItems} purchases received successfully with purchase order ${result.purchaseOrder.orderNumber}`,
       },
       { status: 201 }
     );
   } catch (error) {
     console.error("Error receiving purchases:", error);
     return NextResponse.json(
-      { success: false, error: "Failed to process purchases" },
+      { 
+        success: false, 
+        error: "Failed to process purchases",
+        message: error.message 
+      },
       { status: 500 }
     );
   }

@@ -22,22 +22,40 @@ export async function PUT(req, { params }) {
     }
 
     const body = await req.json();
-    const { supplierId, orderNotes, taxRate = 0.15, purchases } = body;
+    const { 
+      supplierId, 
+      orderNotes, 
+      taxRate = 0.15, 
+      ingredientPurchases = [],
+      assetPurchases = [] 
+    } = body;
 
-    // Validate required fields
-    if (!purchases || !Array.isArray(purchases) || purchases.length === 0) {
+    // Validate that we have at least one purchase item
+    if (ingredientPurchases.length === 0 && assetPurchases.length === 0) {
       return NextResponse.json(
         { error: "At least one purchase item is required" },
         { status: 400 }
       );
     }
 
-    // Validate purchase items
-    for (const purchase of purchases) {
-      if (!purchase.quantity || !purchase.unitId || !purchase.unitCost) {
+    // Validate ingredient purchases
+    for (const purchase of ingredientPurchases) {
+      if (!purchase.quantity || !purchase.unitId || !purchase.unitCost || !purchase.ingredientId) {
         return NextResponse.json(
           {
-            error: "Each purchase item must have quantity, unit, and unit cost",
+            error: "Each ingredient purchase must have ingredient, quantity, unit, and unit cost",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    // Validate asset purchases
+    for (const purchase of assetPurchases) {
+      if (!purchase.quantity || !purchase.unitCost || !purchase.assetId) {
+        return NextResponse.json(
+          {
+            error: "Each asset purchase must have asset, quantity, and unit cost",
           },
           { status: 400 }
         );
@@ -53,11 +71,17 @@ export async function PUT(req, { params }) {
           restaurantId,
         },
         include: {
-          items: {
+          ingredientPurchases: {
             where: { isDeleted: false },
             include: {
               ingredient: true,
               unit: true,
+            },
+          },
+          assetPurchases: {
+            where: { isDeleted: false },
+            include: {
+              asset: true,
             },
           },
         },
@@ -90,6 +114,11 @@ export async function PUT(req, { params }) {
         updateData.supplier = {
           connect: { id: parseInt(supplierId) },
         };
+      } else {
+        // Disconnect supplier if none provided
+        updateData.supplier = {
+          disconnect: true,
+        };
       }
 
       // Update the main purchase order first
@@ -104,203 +133,308 @@ export async function PUT(req, { params }) {
         },
       });
 
-      // Get existing items to track changes for stock movements
-      const existingItems = existingOrder.items;
+      let totalAmount = 0;
+      const updatedIngredientPurchases = [];
+      const updatedAssetPurchases = [];
 
-      // Update or create purchase items
-      const purchaseItems = await Promise.all(
-        purchases.map(async (purchase, index) => {
-          let ingredientId = purchase.ingredientId;
+      // Process ingredient purchases
+      for (const purchase of ingredientPurchases) {
+        const {
+          ingredientId,
+          quantity,
+          unitId,
+          unitCost,
+          batchNumber,
+          expiryDate,
+        } = purchase;
 
-          // If creating a new ingredient
-          if (!ingredientId && purchase.ingredientName) {
-            const newIngredient = await tx.ingredient.create({
+        const receivedQuantity = parseFloat(quantity);
+        const cost = parseFloat(unitCost);
+        const itemTotal = receivedQuantity * cost;
+        totalAmount += itemTotal;
+
+        // Validate ingredient exists
+        const existingIngredient = await tx.ingredient.findFirst({
+          where: {
+            id: parseInt(ingredientId),
+            restaurantId,
+            isDeleted: false,
+          },
+        });
+
+        if (!existingIngredient) {
+          throw new Error(`Ingredient with ID ${ingredientId} not found`);
+        }
+
+        // Find if this ingredient purchase already exists
+        const existingIngredientPurchase = existingOrder.ingredientPurchases.find(
+          (item) => item.ingredientId === parseInt(ingredientId)
+        );
+
+        let ingredientPurchase;
+
+        if (existingIngredientPurchase) {
+          // UPDATE existing ingredient purchase
+          ingredientPurchase = await tx.ingredientPurchase.update({
+            where: {
+              id: existingIngredientPurchase.id,
+            },
+            data: {
+              orderQuantity: receivedQuantity,
+              receivedQuantity: receivedQuantity,
+              unitCost: cost,
+              totalCost: itemTotal,
+              unitId: parseInt(unitId),
+              batchNumber: batchNumber || null,
+              expiryDate: expiryDate ? new Date(expiryDate) : null,
+            },
+            include: {
+              ingredient: true,
+              unit: true,
+            },
+          });
+
+          // Calculate stock difference for movement
+          const stockDifference = receivedQuantity - existingIngredientPurchase.orderQuantity;
+
+          if (stockDifference !== 0) {
+            const newStock = existingIngredient.currentStock + stockDifference;
+
+            // Create stock movement
+            await tx.stockMovement.create({
               data: {
-                name: purchase.ingredientName,
-                category: purchase.category || "General",
-                description: purchase.description || "",
-                minStock: purchase.minStock ? parseInt(purchase.minStock) : 0,
-                trackExpiry: purchase.trackExpiry || false,
+                ingredientId: parseInt(ingredientId),
+                movementType: "PURCHASE",
+                quantity: stockDifference,
+                unitId: parseInt(unitId),
+                ingredientPurchaseId: ingredientPurchase.id,
+                userId: session.user.id,
+                previousStock: existingIngredient.currentStock,
+                newStock: newStock,
+                cost: Math.abs(stockDifference * cost),
+                notes: `Updated purchase order ${existingOrder.orderNumber}`,
+                movementDate: new Date(),
                 restaurantId,
-                currentStock: 0,
-                unitId: parseInt(purchase.unitId),
-                costPerUnit: parseFloat(purchase.unitCost),
-              },
-            });
-            ingredientId = newIngredient.id;
-          }
-
-          // Validate ingredient exists if using existing
-          if (ingredientId && !purchase.ingredientName) {
-            const existingIngredient = await tx.ingredient.findFirst({
-              where: {
-                id: parseInt(ingredientId),
-                restaurantId,
-                isDeleted: false,
               },
             });
 
-            if (!existingIngredient) {
-              throw new Error(`Ingredient with ID ${ingredientId} not found`);
-            }
+            // Update ingredient stock
+            await tx.ingredient.update({
+              where: { id: parseInt(ingredientId) },
+              data: {
+                currentStock: newStock,
+                costPerUnit: cost,
+              },
+            });
+
+            // Handle stock alerts
+            await updateStockAlerts(
+              tx,
+              existingIngredient,
+              newStock,
+              restaurantId,
+              session.user.id
+            );
           }
+        } else {
+          // CREATE new ingredient purchase
+          ingredientPurchase = await tx.ingredientPurchase.create({
+            data: {
+              purchaseOrderId: parseInt(id),
+              ingredientId: parseInt(ingredientId),
+              orderQuantity: receivedQuantity,
+              receivedQuantity: receivedQuantity,
+              unitCost: cost,
+              totalCost: itemTotal,
+              unitId: parseInt(unitId),
+              batchNumber: batchNumber || null,
+              expiryDate: expiryDate ? new Date(expiryDate) : null,
+              restaurantId,
+            },
+            include: {
+              ingredient: true,
+              unit: true,
+            },
+          });
 
-          const quantity = parseFloat(purchase.quantity);
-          const unitCost = parseFloat(purchase.unitCost);
-          const totalCost = quantity * unitCost;
+          // Create stock movement for new item
+          const newStock = existingIngredient.currentStock + receivedQuantity;
 
-          // Find if this item already exists
-          const existingItem = existingItems.find(
-            (item) => item.ingredientId === parseInt(ingredientId)
+          await tx.stockMovement.create({
+            data: {
+              ingredientId: parseInt(ingredientId),
+              movementType: "PURCHASE",
+              quantity: receivedQuantity,
+              unitId: parseInt(unitId),
+              ingredientPurchaseId: ingredientPurchase.id,
+              userId: session.user.id,
+              previousStock: existingIngredient.currentStock,
+              newStock: newStock,
+              cost: itemTotal,
+              notes: `Purchase order ${existingOrder.orderNumber}`,
+              movementDate: new Date(),
+              restaurantId,
+            },
+          });
+
+          // Update ingredient stock
+          await tx.ingredient.update({
+            where: { id: parseInt(ingredientId) },
+            data: {
+              currentStock: newStock,
+              costPerUnit: cost,
+            },
+          });
+
+          // Handle stock alerts
+          await updateStockAlerts(
+            tx,
+            existingIngredient,
+            newStock,
+            restaurantId,
+            session.user.id
           );
+        }
 
-          let purchaseItem;
+        updatedIngredientPurchases.push(ingredientPurchase);
+      }
 
-          if (existingItem) {
-            // UPDATE existing item
-            purchaseItem = await tx.purchaseItem.update({
-              where: {
-                id: existingItem.id,
-              },
+      // Process asset purchases
+      for (const purchase of assetPurchases) {
+        const {
+          assetId,
+          quantity,
+          unitCost,
+          serialNumber,
+          warrantyUntil,
+          location,
+          notes,
+        } = purchase;
+
+        const orderQuantity = parseInt(quantity);
+        const cost = parseFloat(unitCost);
+        const itemTotal = orderQuantity * cost;
+        totalAmount += itemTotal;
+
+        // Validate asset exists
+        const existingAsset = await tx.asset.findFirst({
+          where: {
+            id: parseInt(assetId),
+            restaurantId,
+            isDeleted: false,
+          },
+        });
+
+        if (!existingAsset) {
+          throw new Error(`Asset with ID ${assetId} not found`);
+        }
+
+        // Find if this asset purchase already exists
+        const existingAssetPurchase = existingOrder.assetPurchases.find(
+          (item) => item.assetId === parseInt(assetId)
+        );
+
+        let assetPurchase;
+
+        if (existingAssetPurchase) {
+          // UPDATE existing asset purchase
+          assetPurchase = await tx.assetPurchase.update({
+            where: {
+              id: existingAssetPurchase.id,
+            },
+            data: {
+              orderQuantity: orderQuantity,
+              unitCost: cost,
+              totalCost: itemTotal,
+              serialNumber: serialNumber || null,
+              warrantyUntil: warrantyUntil ? new Date(warrantyUntil) : null,
+              location: location || null,
+              notes: notes || null,
+            },
+            include: {
+              asset: true,
+            },
+          });
+
+          // Calculate quantity difference
+          const quantityDifference = orderQuantity - existingAssetPurchase.orderQuantity;
+
+          if (quantityDifference !== 0) {
+            // Update asset quantity
+            await tx.asset.update({
+              where: { id: parseInt(assetId) },
               data: {
-                orderQuantity: quantity,
-                receivedQuantity: quantity,
-                unitCost: unitCost,
-                totalCost: totalCost,
-                unitId: parseInt(purchase.unitId),
-              },
-              include: {
-                ingredient: true,
-                unit: true,
+                quantity: { increment: quantityDifference },
+                purchaseCost: cost,
               },
             });
 
-            // Calculate stock difference for movement
-            if (ingredientId && existingItem.ingredient) {
-              const stockDifference = quantity - existingItem.orderQuantity;
-
-              if (stockDifference !== 0) {
-                const ingredient = await tx.ingredient.findFirst({
-                  where: { id: parseInt(ingredientId), restaurantId },
-                });
-
-                if (ingredient) {
-                  const newStock = ingredient.currentStock + stockDifference;
-
-                  await tx.stockMovement.create({
-                    data: {
-                      ingredientId: parseInt(ingredientId),
-                      movementType: "PURCHASE",
-                      quantity: stockDifference,
-                      unitId: parseInt(purchase.unitId),
-                      purchaseItemId: purchaseItem.id,
-                      userId: session.user.id,
-                      previousStock: ingredient.currentStock,
-                      newStock: newStock,
-                      cost: totalCost - existingItem.totalCost,
-                      notes: `Updated purchase order ${existingOrder.orderNumber}`,
-                      movementDate: new Date(),
-                      restaurantId,
-                    },
-                  });
-
-                  // Update ingredient stock
-                  await tx.ingredient.update({
-                    where: { id: parseInt(ingredientId) },
-                    data: {
-                      currentStock: newStock,
-                      costPerUnit: unitCost,
-                    },
-                  });
-
-                  // Handle stock alerts
-                  await updateStockAlerts(
-                    tx,
-                    ingredient,
-                    newStock,
-                    restaurantId,
-                    session.user.id
-                  );
-                }
-              }
-            }
-          } else {
-            // CREATE new item (only if it doesn't exist)
-            purchaseItem = await tx.purchaseItem.create({
+            // Create asset movement for quantity change
+            await tx.assetMovement.create({
               data: {
-                purchaseOrderId: parseInt(id),
-                ingredientId: ingredientId ? parseInt(ingredientId) : null,
-                orderQuantity: quantity,
-                receivedQuantity: quantity,
-                unitCost: unitCost,
-                totalCost: totalCost,
-                unitId: parseInt(purchase.unitId),
+                assetId: parseInt(assetId),
+                fromLocation: existingAssetPurchase.location,
+                toLocation: location || existingAssetPurchase.location || 'Storage',
+                reason: `Updated purchase order ${existingOrder.orderNumber}`,
+                movedBy: session.user.id,
+                movedAt: new Date(),
+                assetPurchaseId: assetPurchase.id,
                 restaurantId,
               },
-              include: {
-                ingredient: true,
-                unit: true,
-              },
             });
-
-            // Create stock movement for new item
-            if (ingredientId) {
-              const ingredient = await tx.ingredient.findFirst({
-                where: { id: parseInt(ingredientId), restaurantId },
-              });
-
-              if (ingredient) {
-                const newStock = ingredient.currentStock + quantity;
-
-                await tx.stockMovement.create({
-                  data: {
-                    ingredientId: parseInt(ingredientId),
-                    movementType: "PURCHASE",
-                    quantity: quantity,
-                    unitId: parseInt(purchase.unitId),
-                    purchaseItemId: purchaseItem.id,
-                    userId: session.user.id,
-                    previousStock: ingredient.currentStock,
-                    newStock: newStock,
-                    cost: totalCost,
-                    notes: `Purchase order ${existingOrder.orderNumber}`,
-                    movementDate: new Date(),
-                    restaurantId,
-                  },
-                });
-
-                // Update ingredient stock
-                await tx.ingredient.update({
-                  where: { id: parseInt(ingredientId) },
-                  data: {
-                    currentStock: newStock,
-                    costPerUnit: unitCost,
-                  },
-                });
-
-                // Handle stock alerts
-                await updateStockAlerts(
-                  tx,
-                  ingredient,
-                  newStock,
-                  restaurantId,
-                  session.user.id
-                );
-              }
-            }
           }
+        } else {
+          // CREATE new asset purchase
+          assetPurchase = await tx.assetPurchase.create({
+            data: {
+              purchaseOrderId: parseInt(id),
+              assetId: parseInt(assetId),
+              orderQuantity: orderQuantity,
+              unitCost: cost,
+              totalCost: itemTotal,
+              serialNumber: serialNumber || null,
+              warrantyUntil: warrantyUntil ? new Date(warrantyUntil) : null,
+              location: location || null,
+              notes: notes || null,
+              restaurantId,
+            },
+            include: {
+              asset: true,
+            },
+          });
 
-          return purchaseItem;
-        })
-      );
+          // Update asset quantity
+          await tx.asset.update({
+            where: { id: parseInt(assetId) },
+            data: {
+              quantity: { increment: orderQuantity },
+              purchaseCost: cost,
+              purchaseDate: new Date(),
+              status: "ACTIVE",
+            },
+          });
 
-      // Soft delete items that are no longer in the purchase list
-      const updatedIngredientIds = purchases
-        .map((p) => p.ingredientId)
-        .filter((id) => id)
-        .map((id) => parseInt(id));
+          // Create asset movement
+          await tx.assetMovement.create({
+            data: {
+              assetId: parseInt(assetId),
+              fromLocation: null, // New purchase, no previous location
+              toLocation: location || 'Storage',
+              reason: `Purchase received from ${existingOrder.orderNumber}`,
+              movedBy: session.user.id,
+              movedAt: new Date(),
+              assetPurchaseId: assetPurchase.id,
+              restaurantId,
+            },
+          });
+        }
 
-      await tx.purchaseItem.updateMany({
+        updatedAssetPurchases.push(assetPurchase);
+      }
+
+      // Soft delete ingredient purchases that are no longer in the list
+      const updatedIngredientIds = ingredientPurchases.map(p => parseInt(p.ingredientId));
+      await tx.ingredientPurchase.updateMany({
         where: {
           purchaseOrderId: parseInt(id),
           ingredientId: {
@@ -311,11 +445,20 @@ export async function PUT(req, { params }) {
         data: { isDeleted: true },
       });
 
+      // Soft delete asset purchases that are no longer in the list
+      const updatedAssetIds = assetPurchases.map(p => parseInt(p.assetId));
+      await tx.assetPurchase.updateMany({
+        where: {
+          purchaseOrderId: parseInt(id),
+          assetId: {
+            notIn: updatedAssetIds,
+          },
+          isDeleted: false,
+        },
+        data: { isDeleted: true },
+      });
+
       // Recalculate total amounts
-      const totalAmount = purchaseItems.reduce(
-        (sum, item) => sum + item.totalCost,
-        0
-      );
       const taxAmount = totalAmount * parseFloat(taxRate);
       const finalAmount = totalAmount + taxAmount;
 
@@ -331,10 +474,16 @@ export async function PUT(req, { params }) {
         },
         include: {
           supplier: true,
-          items: {
+          ingredientPurchases: {
             include: {
               ingredient: true,
               unit: true,
+            },
+            where: { isDeleted: false },
+          },
+          assetPurchases: {
+            include: {
+              asset: true,
             },
             where: { isDeleted: false },
           },
@@ -455,7 +604,6 @@ export async function DELETE(req, { params }) {
   }
 
   try {
-    // AWAIT THE PARAMS
     const { id } = await params;
 
     if (!id) {
@@ -472,10 +620,16 @@ export async function DELETE(req, { params }) {
         restaurantId,
       },
       include: {
-        items: {
+        ingredientPurchases: {
           where: { isDeleted: false },
           include: {
             ingredient: true,
+          },
+        },
+        assetPurchases: {
+          where: { isDeleted: false },
+          include: {
+            asset: true,
           },
         },
       },
@@ -501,8 +655,66 @@ export async function DELETE(req, { params }) {
 
     // Soft delete the purchase order and its related items
     const deletedPurchase = await prisma.$transaction(async (tx) => {
+      // Reverse stock changes for ingredient purchases
+      for (const ingredientPurchase of existingOrder.ingredientPurchases) {
+        if (ingredientPurchase.ingredient) {
+          const ingredient = ingredientPurchase.ingredient;
+          const stockReduction = ingredientPurchase.receivedQuantity;
+          const newStock = Math.max(0, ingredient.currentStock - stockReduction);
+
+          // Create reverse stock movement
+          await tx.stockMovement.create({
+            data: {
+              ingredientId: ingredient.id,
+              movementType: "ADJUSTMENT",
+              quantity: -stockReduction,
+              unitId: ingredientPurchase.unitId,
+              userId: session.user.id,
+              previousStock: ingredient.currentStock,
+              newStock: newStock,
+              cost: 0,
+              notes: `Purchase order ${existingOrder.orderNumber} deleted`,
+              movementDate: new Date(),
+              restaurantId,
+            },
+          });
+
+          // Update ingredient stock
+          await tx.ingredient.update({
+            where: { id: ingredient.id },
+            data: {
+              currentStock: newStock,
+            },
+          });
+        }
+      }
+
+      // Reverse quantity changes for asset purchases
+      for (const assetPurchase of existingOrder.assetPurchases) {
+        if (assetPurchase.asset) {
+          const asset = assetPurchase.asset;
+          const quantityReduction = assetPurchase.orderQuantity;
+          const newQuantity = Math.max(0, asset.quantity - quantityReduction);
+
+          // Update asset quantity
+          await tx.asset.update({
+            where: { id: asset.id },
+            data: {
+              quantity: newQuantity,
+            },
+          });
+        }
+      }
+
       // Mark purchase items as deleted
-      await tx.purchaseItem.updateMany({
+      await tx.ingredientPurchase.updateMany({
+        where: {
+          purchaseOrderId: parseInt(id),
+        },
+        data: { isDeleted: true },
+      });
+
+      await tx.assetPurchase.updateMany({
         where: {
           purchaseOrderId: parseInt(id),
         },

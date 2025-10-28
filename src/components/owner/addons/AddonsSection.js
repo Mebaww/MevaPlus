@@ -85,6 +85,8 @@ export function AddonSection({ addons, dishes, ingredients, units}) {
                   dishes={dishes}
                   onDelete={() => router.refresh()}
                   onUpdate={() => router.refresh()}
+                  ingredients={ingredients}
+                  units={units}
                 />
               </AccordionContent>
             </AccordionItem>

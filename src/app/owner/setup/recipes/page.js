@@ -463,14 +463,21 @@ export default function RecipesPage() {
           </p>
         </div>
 
-        <Button
-          onClick={() => setDialogOpen(true)}
-          size="lg"
-          disabled={ingredients.length === 0}
-        >
-          <PlusCircle className="w-5 h-5 mr-2" />
-          Add Recipes
-        </Button>
+        <div className="flex items-center gap-4">
+          <Link href={`/owner/setup/ingredients`}>
+            <Button size={"lg"} variant={"outline"}>
+              Manage Ingredients
+            </Button>
+          </Link>
+          <Button
+            onClick={() => setDialogOpen(true)}
+            size="lg"
+            disabled={ingredients.length === 0}
+          >
+            <PlusCircle className="w-5 h-5 mr-2" />
+            Add Recipes
+          </Button>
+        </div>
       </div>
 
       {/* Quick Stats */}

@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
-export function AddonCard({ addon, dishName, dishes, onUpdate, onDelete }) {
+export function AddonCard({ addon, dishName, dishes, ingredients, units, onUpdate, onDelete }) {
   const [loading, setLoading] = useState(false);
 
   const handleDelete = async () => {
@@ -61,7 +61,7 @@ export function AddonCard({ addon, dishName, dishes, onUpdate, onDelete }) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem asChild>
-              <AddonDialog asChild addon={addon} dishes={dishes} onUpdate={onUpdate}>
+              <AddonDialog ingredients={ingredients} units={units} asChild addon={addon} dishes={dishes} onUpdate={onUpdate}>
                 <Button variant={'icon'}>
                 <Edit2/>
                 Edit Group

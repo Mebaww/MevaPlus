@@ -801,11 +801,12 @@ export default function InventoryStocks() {
                                       <span>Unit Type:</span>
                                       <span>{item.unit?.unitType}</span>
                                     </div>
-                                  
                                   </div>
                                 </div>
                                 <div className="border rounded p-2">
-                                  <h4 className="font-semibold mb-2 underline">Notes</h4>
+                                  <h4 className="font-semibold mb-2 underline">
+                                    Notes
+                                  </h4>
                                   <p className="text-sm">
                                     {item.notes || "No notes provided"}
                                   </p>
