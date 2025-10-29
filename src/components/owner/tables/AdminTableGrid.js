@@ -39,7 +39,7 @@ import axios from "axios";
 import { useSession } from "next-auth/react";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
-import AdminTableCard from "./AdminTableCard"; 
+import AdminTableCard from "./AdminTableCard";
 import CreateTableDialog from "./CreateTableDialog";
 import SectionDialog from "./SectionsDialog";
 
@@ -152,8 +152,8 @@ export default function AdminTableGrid({ tables, onRefresh }) {
       } catch (err) {
         toast.error(err.response?.data?.error || "Request failed");
       } finally {
-          setIsLoading(false);
-        }
+        setIsLoading(false);
+      }
     },
     [editSection, restaurantId, onRefresh, router]
   );
@@ -209,7 +209,7 @@ export default function AdminTableGrid({ tables, onRefresh }) {
             <CreateTableDialog />
             <Button
               variant="outline"
-              size="sm"
+             
               onClick={() =>
                 handleEditSection({
                   id: "unassigned",
@@ -399,7 +399,6 @@ export default function AdminTableGrid({ tables, onRefresh }) {
               <CreateTableDialog />
               <Button
                 variant="outline"
-                size="sm"
                 onClick={() =>
                   handleEditSection({
                     id: "unassigned",

@@ -238,8 +238,12 @@ export async function DELETE(req, { params }) {
 
   try {
     // Check for existing associations
-    const hasDishLinks = await prisma.dishModifierGroup.count({ where: { modifierGroupId: id } });
-    const isUsedInOrders = await prisma.orderItemModifierOption.count({ where: { modifierGroupId: id } });
+    const hasDishLinks = await prisma.dishModifierGroup.count({ 
+      where: { modifierGroupId: id } 
+    });
+    const isUsedInOrders = await prisma.orderItemModifierOption.count({ 
+      where: { modifierGroupId: id } 
+    });
 
     // Perform a soft delete if the group is linked to dishes or used in orders
     if (hasDishLinks > 0 || isUsedInOrders > 0) {
@@ -255,34 +259,60 @@ export async function DELETE(req, { params }) {
           where: { modifierGroupId: id },
           data: { isDeleted: true, deletedAt: new Date() },
         });
+
+        // Soft delete associated modifier option recipes
+        const options = await tx.modifierOption.findMany({
+          where: { modifierGroupId: id },
+          select: { id: true }
+        });
+        
+        const optionIds = options.map(opt => opt.id);
+        if (optionIds.length > 0) {
+          await tx.modifierOptionRecipe.updateMany({
+            where: { modifierOptionId: { in: optionIds } },
+            data: { isDeleted: true, deletedAt: new Date() }
+          });
+        }
       });
 
       return NextResponse.json({
         success: true,
-        message: "Modifier group and its options soft-deleted due to existing associations.",
+        message: "Modifier group, its options, and recipes soft-deleted due to existing associations.",
       }, { status: 200 });
     }
 
     // If no associations exist, perform a hard delete
     await prisma.$transaction(async (tx) => {
-      // First delete recipe items
+      // First get all modifier options
       const options = await tx.modifierOption.findMany({
         where: { modifierGroupId: id },
         select: { id: true }
       });
       
       const optionIds = options.map(opt => opt.id);
+      
       if (optionIds.length > 0) {
+        // Delete all modifier option recipes
         await tx.modifierOptionRecipe.deleteMany({
           where: { modifierOptionId: { in: optionIds } }
         });
+        
+        // Delete all modifier options
+        await tx.modifierOption.deleteMany({ 
+          where: { modifierGroupId: id } 
+        });
       }
       
-      await tx.modifierOption.deleteMany({ where: { modifierGroupId: id } });
-      await tx.modifierGroup.delete({ where: { id } });
+      // Finally delete the modifier group
+      await tx.modifierGroup.delete({ 
+        where: { id } 
+      });
     });
 
-    return NextResponse.json({ success: true, message: "Modifier group and its options deleted permanently." }, { status: 200 });
+    return NextResponse.json({ 
+      success: true, 
+      message: "Modifier group, its options, and recipes deleted permanently." 
+    }, { status: 200 });
   } catch (error) {
     console.error("Delete modifierGroup error:", error);
     return NextResponse.json({ error: "Server error" }, { status: 500 });

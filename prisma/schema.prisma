@@ -490,8 +490,11 @@ model AddOnRecipe {
   unitId       Int
   unit         Unit       @relation(fields: [unitId], references: [id])
   notes        String?
+  
   isOptional   Boolean    @default(false)
   wasteFactor  Float      @default(0)
+  isDeleted        Boolean        @default(false)
+  deletedAt        DateTime?
 
   @@unique([addOnId, ingredientId])
   @@index([addOnId])
@@ -510,6 +513,8 @@ model ModifierOptionRecipe {
   notes            String?
   isOptional       Boolean        @default(false)
   wasteFactor      Float          @default(0)
+  isDeleted        Boolean        @default(false)
+  deletedAt        DateTime?
 
   @@unique([modifierOptionId, ingredientId])
   @@index([modifierOptionId])
@@ -527,6 +532,7 @@ model Unit {
   baseUnit         Unit?   @relation("UnitConversions", fields: [baseUnitId], references: [id])
   conversionFactor Float?
   isDefault        Boolean @default(false)
+  isSystem         Boolean @default(false)
   isBaseUnit       Boolean @default(false)
   priority         Int     @default(0)
 
@@ -622,6 +628,8 @@ model RecipeItem {
   notes        String?
   isOptional   Boolean    @default(false)
   wasteFactor  Float      @default(0)
+  isDeleted        Boolean        @default(false)
+  deletedAt        DateTime?
 
   @@unique([dishId, ingredientId])
   @@index([dishId])
@@ -776,6 +784,7 @@ model PurchaseOrder {
   finalAmount Float?
 
   isDeleted    Boolean    @default(false)
+  deletedAt    DateTime?
   userId       Int
   user         User       @relation(fields: [userId], references: [id])
   restaurantId Int

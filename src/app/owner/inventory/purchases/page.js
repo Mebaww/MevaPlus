@@ -21,6 +21,7 @@ export default function PurchasesPage() {
   const [supplierSearch, setSupplierSearch] = useState("");
   const [showSupplierForm, setShowSupplierForm] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState(null);
+  const [submittingPurchase, setSubmittingPurchase] = useState(false);
   const [supplierFormData, setSupplierFormData] = useState({
     name: "",
     contactPerson: "",
@@ -205,38 +206,53 @@ export default function PurchasesPage() {
   };
 
   // Purchase Management Functions
-  const handleCreateOrUpdatePurchase = async (purchaseData) => {
-    try {
-      const url = editingPurchase && !isDuplicate 
-        ? `/api/admin/inventory/purchase/${editingPurchase.id}`
-        : "/api/admin/inventory/purchase";
+const handleCreateOrUpdatePurchase = async (purchaseData) => {
+  // Prevent multiple submissions
+  if (submittingPurchase) {
+    toast.error("Please wait, purchase is being processed...");
+    return { success: false, error: "Already processing purchase" };
+  }
+
+  try {
+    setSubmittingPurchase(true);
+
+    const url = editingPurchase && !isDuplicate 
+      ? `/api/admin/inventory/purchase/${editingPurchase.id}`
+      : "/api/admin/inventory/purchase";
+    
+    const method = editingPurchase && !isDuplicate ? "PUT" : "POST";
+
+    const response = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(purchaseData),
+    });
+
+    const result = await response.json();
+
+    if (result.success) {
+      setActiveTab("list");
+      setEditingPurchase(null);
+      setIsDuplicate(false);
       
-      const method = editingPurchase && !isDuplicate ? "PUT" : "POST";
-
-      const response = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(purchaseData),
-      });
-
-      const result = await response.json();
-
-      if (result.success) {
-        setActiveTab("list");
-        setEditingPurchase(null);
-        setIsDuplicate(false);
+      // Wait a moment before refreshing to avoid race conditions
+      setTimeout(() => {
         fetchData();
-        toast.success(result.message || "Purchase processed successfully");
-        return { success: true, message: result.message };
-      } else {
-        toast.error(result.error || "Failed to process purchase");
-        return { success: false, error: result.error };
-      }
-    } catch {
-      toast.error("Network error: Failed to process purchase");
-      return { success: false, error: "Failed to process purchase" };
+      }, 500);
+      
+      toast.success(result.message || "Purchase processed successfully");
+      return { success: true, message: result.message };
+    } else {
+      toast.error(result.error || "Failed to process purchase");
+      return { success: false, error: result.error };
     }
-  };
+  } catch {
+    toast.error("Network error: Failed to process purchase");
+    return { success: false, error: "Failed to process purchase" };
+  } finally {
+    setSubmittingPurchase(false);
+  }
+};
 
   const handleDeletePurchase = async (purchaseId) => {
     if (!confirm("Are you sure you want to delete this purchase order? This action cannot be undone.")) {
