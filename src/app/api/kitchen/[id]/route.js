@@ -67,7 +67,7 @@ export async function PATCH(request, context) {
 
   try {
     const result = await prisma.$transaction(async (tx) => {
-      //  Update order status with proper recipe item includes
+      // Update order status with proper recipe item includes including modifier recipes
       const order = await tx.order.update({
         where: { id: orderId },
         data: { status },
@@ -80,37 +80,56 @@ export async function PATCH(request, context) {
                     include: {
                       ingredient: {
                         include: {
-                          unit: true, // Include ingredient's base unit
+                          unit: true,
                         },
                       },
-                      unit: true, // Include recipe's selected unit
+                      unit: true,
                     },
                   },
                 },
               },
               addOns: true,
-              modifierSelections: { include: { modifierOption: true } },
+              modifierSelections: {
+                include: {
+                  modifierOption: {
+                    include: {
+                      ModifierOptionRecipe: {
+                        where: { isDeleted: false },
+                        include: {
+                          ingredient: {
+                            include: {
+                              unit: true,
+                            },
+                          },
+                          unit: true,
+                        },
+                      },
+                    },
+                  },
+                  modifierGroup: true,
+                },
+              },
             },
           },
           table: true,
           user: { select: { id: true, name: true, role: true } },
         },
       });
-      const restaurantSettings = await prisma.restaurantSettings.findUnique({
-        where: {restaurantId}
-      })
-      // 2️⃣ Handle stock only if marking as "ready"
-     
-      if(restaurantSettings.trackIngredients === true){
-         if (status === "ready") {
+
+      const restaurantSettings = await tx.restaurantSettings.findUnique({
+        where: { restaurantId },
+      });
+
+      // Handle stock only if marking as "ready" and ingredient tracking is enabled
+      if (restaurantSettings?.trackIngredients === true && status === "ready") {
         const movementsData = [];
         let totalConsumptionCost = 0;
 
         for (const item of order.items) {
-          const recipeItems = item.dish.recipeItems;
-
-          if (recipeItems && recipeItems.length > 0) {
-            for (const recipe of recipeItems) {
+          // Process main dish recipe items
+          const dishRecipeItems = item.dish.recipeItems;
+          if (dishRecipeItems && dishRecipeItems.length > 0) {
+            for (const recipe of dishRecipeItems) {
               // Get ingredient with its base unit
               const ingredient = await tx.ingredient.findUnique({
                 where: { id: recipe.ingredientId },
@@ -125,23 +144,11 @@ export async function PATCH(request, context) {
               }
 
               const previousStock = ingredient.currentStock;
-
-              // Calculate consumption in base units
               const consumedQtyInBaseUnits = recipe.quantity * item.quantity;
-
-              // Calculate cost for this consumption using your existing cost field
               const consumptionCost =
                 consumedQtyInBaseUnits * (ingredient.costPerUnit || 0);
               totalConsumptionCost += consumptionCost;
-
               const newStock = previousStock - consumedQtyInBaseUnits;
-
-              // Prevent negative stock
-              // if (newStock < 0) {
-              //   throw new Error(
-              //     `Insufficient stock for ${ingredient.name}. Current: ${previousStock} ${ingredient.unit.symbol}, Required: ${consumedQtyInBaseUnits} ${ingredient.unit.symbol}`
-              //   );
-              // }
 
               // Update ingredient stock
               await tx.ingredient.update({
@@ -149,23 +156,23 @@ export async function PATCH(request, context) {
                 data: { currentStock: newStock },
               });
 
-              // Prepare movement entry using your existing schema
+              // Prepare movement entry for dish recipe
               movementsData.push({
                 movementType: "CONSUMPTION",
                 restaurantId,
                 ingredientId: recipe.ingredientId,
-                unitId: ingredient.unitId, // Use ingredient's BASE unit
+                unitId: ingredient.unitId,
                 quantity: consumedQtyInBaseUnits,
                 previousStock,
                 newStock,
-                cost: consumptionCost, 
+                cost: consumptionCost,
                 orderId: order.id,
                 userId: order.user.id,
                 notes: `Consumed for ${item.quantity}x ${item.dish.name} (${recipe.quantity} ${ingredient.unit.symbol} per dish)`,
               });
 
               console.log(
-                `Stock movement: ${consumedQtyInBaseUnits} ${ingredient.unit.symbol} of ${ingredient.name} for ${consumptionCost.toFixed(2)} ETB`
+                `Dish recipe: ${consumedQtyInBaseUnits} ${ingredient.unit.symbol} of ${ingredient.name} for ${consumptionCost.toFixed(2)} ETB`
               );
             }
           } else {
@@ -188,9 +195,67 @@ export async function PATCH(request, context) {
               notes: `No recipe defined for ${item.dish.name}`,
             });
           }
+
+          // Process modifier option recipe items
+          if (item.modifierSelections && item.modifierSelections.length > 0) {
+            for (const modifierSelection of item.modifierSelections) {
+              const modifierOption = modifierSelection.modifierOption;
+              const modifierRecipes = modifierOption.ModifierOptionRecipe;
+
+              if (modifierRecipes && modifierRecipes.length > 0) {
+                for (const modifierRecipe of modifierRecipes) {
+                  // Get ingredient with its base unit for modifier recipe
+                  const ingredient = await tx.ingredient.findUnique({
+                    where: { id: modifierRecipe.ingredientId },
+                    include: { unit: true },
+                  });
+
+                  if (!ingredient) {
+                    console.warn(
+                      `Ingredient ${modifierRecipe.ingredientId} not found for modifier option, skipping`
+                    );
+                    continue;
+                  }
+
+                  const previousStock = ingredient.currentStock;
+                  const consumedQtyInBaseUnits =
+                    modifierRecipe.quantity * item.quantity;
+                  const consumptionCost =
+                    consumedQtyInBaseUnits * (ingredient.costPerUnit || 0);
+                  totalConsumptionCost += consumptionCost;
+                  const newStock = previousStock - consumedQtyInBaseUnits;
+
+                  // Update ingredient stock
+                  await tx.ingredient.update({
+                    where: { id: modifierRecipe.ingredientId },
+                    data: { currentStock: newStock },
+                  });
+
+                  // Prepare movement entry for modifier option recipe
+                  movementsData.push({
+                    movementType: "CONSUMPTION",
+                    restaurantId,
+                    ingredientId: modifierRecipe.ingredientId,
+                    unitId: ingredient.unitId,
+                    quantity: consumedQtyInBaseUnits,
+                    previousStock,
+                    newStock,
+                    cost: consumptionCost,
+                    orderId: order.id,
+                    userId: order.user.id,
+                    notes: `Consumed for ${item.quantity}x ${modifierOption.name} modifier (${modifierRecipe.quantity} ${ingredient.unit.symbol} per option) with ${item.dish.name}`,
+                  });
+
+                  console.log(
+                    `Modifier recipe: ${consumedQtyInBaseUnits} ${ingredient.unit.symbol} of ${ingredient.name} for modifier ${modifierOption.name} - ${consumptionCost.toFixed(2)} ETB`
+                  );
+                }
+              }
+            }
+          }
         }
 
-        //  Record all stock movements
+        // Record all stock movements (both dish and modifier recipes)
         if (movementsData.length > 0) {
           await tx.stockMovement.createMany({ data: movementsData });
 
@@ -198,7 +263,7 @@ export async function PATCH(request, context) {
             `Created ${movementsData.length} stock movements for order #${order.id}, total ingredient cost: ${totalConsumptionCost.toFixed(2)} ETB`
           );
 
-          // Log profitability analysis
+          // Log profitability analysis including modifier costs
           const orderTotal = order.totalAmount || 0;
           const profitAfterIngredients = orderTotal - totalConsumptionCost;
           const profitMargin =
@@ -210,7 +275,6 @@ export async function PATCH(request, context) {
         }
       }
 
-      }
       return order;
     });
 

@@ -463,7 +463,7 @@ export default function RecipesPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 flex-wrap">
           <Link href={`/owner/setup/ingredients`}>
             <Button size={"lg"} variant={"outline"}>
               Manage Ingredients

@@ -29,7 +29,7 @@ export async function POST(req) {
           where: {
             status: { not: "cancelled" }
           },
-          select: { id: true } // Only need IDs for the initial check
+          select: { id: true }
         },
       },
     });
@@ -88,13 +88,14 @@ export async function POST(req) {
                 dish: {
                   include: {
                     recipeItems: {
+                      where: { isDeleted: false },
                       include: {
                         ingredient: {
                           include: {
-                            unit: true, // Include ingredient's base unit
+                            unit: true,
                           },
                         },
-                        unit: true, // Include recipe's selected unit
+                        unit: true,
                       },
                     },
                   },
@@ -102,7 +103,21 @@ export async function POST(req) {
                 addOns: true,
                 modifierSelections: { 
                   include: { 
-                    modifierOption: true,
+                    modifierOption: {
+                      include: {
+                        ModifierOptionRecipe: {
+                          where: { isDeleted: false },
+                          include: {
+                            ingredient: {
+                              include: {
+                                unit: true,
+                              },
+                            },
+                            unit: true,
+                          },
+                        },
+                      },
+                    },
                     modifierGroup: true,
                   } 
                 },
@@ -134,30 +149,20 @@ export async function POST(req) {
         // Process all orders in the visit
         for (const order of fullVisit.orders) {
           for (const item of order.items) {
-            const recipeItems = item.dish.recipeItems;
-
-            if (recipeItems && recipeItems.length > 0) {
-              for (const recipe of recipeItems) {
-                // We already have the ingredient data from the include
+            // Process main dish recipe items
+            const dishRecipeItems = item.dish.recipeItems;
+            if (dishRecipeItems && dishRecipeItems.length > 0) {
+              for (const recipe of dishRecipeItems) {
                 const ingredient = recipe.ingredient;
-
                 if (!ingredient) {
-                  console.warn(
-                    `Ingredient ${recipe.ingredientId} not found, skipping`
-                  );
+                  console.warn(`Ingredient ${recipe.ingredientId} not found, skipping`);
                   continue;
                 }
 
                 const previousStock = ingredient.currentStock;
-
-                // Calculate consumption in base units
                 const consumedQtyInBaseUnits = recipe.quantity * item.quantity;
-
-                // Calculate cost for this consumption using your existing cost field
-                const consumptionCost =
-                  consumedQtyInBaseUnits * (ingredient.costPerUnit || 0);
+                const consumptionCost = consumedQtyInBaseUnits * (ingredient.costPerUnit || 0);
                 totalConsumptionCost += consumptionCost;
-
                 const newStock = previousStock - consumedQtyInBaseUnits;
 
                 // Update ingredient stock
@@ -166,32 +171,70 @@ export async function POST(req) {
                   data: { currentStock: newStock },
                 });
 
-                // Prepare movement entry - REMOVED dishId since it's not in your schema
+                // Prepare movement entry for dish recipe
                 movementsData.push({
                   movementType: "CONSUMPTION",
                   restaurantId: session.user.restaurantId,
                   ingredientId: recipe.ingredientId,
-                  unitId: ingredient.unitId, // Use ingredient's BASE unit
+                  unitId: ingredient.unitId,
                   quantity: consumedQtyInBaseUnits,
                   previousStock,
                   newStock,
-                  cost: consumptionCost, 
+                  cost: consumptionCost,
                   orderId: order.id,
                   userId: order.user?.id || session.user.id,
                   notes: `Consumed for ${item.quantity}x ${item.dish.name} (${recipe.quantity} ${ingredient.unit.symbol} per dish) - Visit #${visitId}`,
                 });
 
-                console.log(
-                  `Stock movement: ${consumedQtyInBaseUnits} ${ingredient.unit.symbol} of ${ingredient.name} for ${consumptionCost.toFixed(2)} ETB`
-                );
+                console.log(`Dish recipe: ${consumedQtyInBaseUnits} ${ingredient.unit.symbol} of ${ingredient.name} for ${consumptionCost.toFixed(2)} ETB`);
               }
-            } else {
-              // Dish has no recipe items - SKIP creating stock movement entirely
-              // since dishId is not in your schema
-              console.log(
-                `Dish ${item.dish.name} has no recipe, skipping stock movement creation`
-              );
-              // Don't push any movement data for dishes without recipes
+            }
+
+            // Process modifier option recipe items
+            if (item.modifierSelections && item.modifierSelections.length > 0) {
+              for (const modifierSelection of item.modifierSelections) {
+                const modifierOption = modifierSelection.modifierOption;
+                const modifierRecipes = modifierOption.ModifierOptionRecipe;
+
+                if (modifierRecipes && modifierRecipes.length > 0) {
+                  for (const modifierRecipe of modifierRecipes) {
+                    const ingredient = modifierRecipe.ingredient;
+                    if (!ingredient) {
+                      console.warn(`Ingredient ${modifierRecipe.ingredientId} not found for modifier option, skipping`);
+                      continue;
+                    }
+
+                    const previousStock = ingredient.currentStock;
+                    const consumedQtyInBaseUnits = modifierRecipe.quantity * item.quantity;
+                    const consumptionCost = consumedQtyInBaseUnits * (ingredient.costPerUnit || 0);
+                    totalConsumptionCost += consumptionCost;
+                    const newStock = previousStock - consumedQtyInBaseUnits;
+
+                    // Update ingredient stock
+                    await tx.ingredient.update({
+                      where: { id: modifierRecipe.ingredientId },
+                      data: { currentStock: newStock },
+                    });
+
+                    // Prepare movement entry for modifier option recipe
+                    movementsData.push({
+                      movementType: "CONSUMPTION",
+                      restaurantId: session.user.restaurantId,
+                      ingredientId: modifierRecipe.ingredientId,
+                      unitId: ingredient.unitId,
+                      quantity: consumedQtyInBaseUnits,
+                      previousStock,
+                      newStock,
+                      cost: consumptionCost,
+                      orderId: order.id,
+                      userId: order.user?.id || session.user.id,
+                      notes: `Consumed for ${item.quantity}x ${modifierOption.name} modifier (${modifierRecipe.quantity} ${ingredient.unit.symbol} per option) with ${item.dish.name} - Visit #${visitId}`,
+                    });
+
+                    console.log(`Modifier recipe: ${consumedQtyInBaseUnits} ${ingredient.unit.symbol} of ${ingredient.name} for modifier ${modifierOption.name} - ${consumptionCost.toFixed(2)} ETB`);
+                  }
+                }
+              }
             }
           }
 
@@ -201,21 +244,15 @@ export async function POST(req) {
             .filter(m => m.orderId === order.id)
             .reduce((sum, m) => sum + m.cost, 0);
           const profitAfterIngredients = orderTotal - orderIngredientCost;
-          const profitMargin =
-            orderTotal > 0 ? (profitAfterIngredients / orderTotal) * 100 : 0;
+          const profitMargin = orderTotal > 0 ? (profitAfterIngredients / orderTotal) * 100 : 0;
 
-          console.log(
-            `Order #${order.id} profitability: ${profitMargin.toFixed(1)}% (Revenue: ${orderTotal} ETB, Ingredients: ${orderIngredientCost.toFixed(2)} ETB)`
-          );
+          console.log(`Order #${order.id} profitability: ${profitMargin.toFixed(1)}% (Revenue: ${orderTotal} ETB, Ingredients: ${orderIngredientCost.toFixed(2)} ETB)`);
         }
 
-        // Record all stock movements (only for dishes with recipes)
+        // Record all stock movements (both dish and modifier recipes)
         if (movementsData.length > 0) {
           await tx.stockMovement.createMany({ data: movementsData });
-
-          console.log(
-            `Created ${movementsData.length} stock movements for visit #${visitId}, total ingredient cost: ${totalConsumptionCost.toFixed(2)} ETB`
-          );
+          console.log(`Created ${movementsData.length} stock movements for visit #${visitId}, total ingredient cost: ${totalConsumptionCost.toFixed(2)} ETB`);
         } else {
           console.log(`No stock movements to create for visit #${visitId}`);
         }
