@@ -1,6 +1,6 @@
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_DEV")
+  url      = env("DATABASE_DEVV")
 }
 
 generator client {
@@ -86,7 +86,7 @@ enum PurchaseOrderStatus {
   PARTIAL
 }
 
-enum InventoryType {
+enum assetType {
   EQUIPMENT // Kitchen appliances, furniture
   UTENSIL // Knives, pots, pans
   SUPPLY // Disposable items like napkins, containers
@@ -106,12 +106,6 @@ enum AlertType {
   OUT_OF_STOCK
   MAINTENANCE_DUE
   EXPIRED
-}
-
-enum PurchaseItemType {
-  INGREDIENT
-  ASSET
-  SUPPLY
 }
 
 // ===== USER & SETTINGS =====
@@ -541,7 +535,7 @@ model Unit {
   ingredients          Ingredient[]
   recipeItems          RecipeItem[]
   stockMovements       StockMovement[]
-  purchaseItems        PurchaseItem[]
+ 
   isDeleted            Boolean                @default(false)
   deletedAt            DateTime?
   Unit                 Unit[]                 @relation("UnitConversions")
@@ -583,7 +577,6 @@ model Ingredient {
   batches              IngredientBatch[]
   recipeItems          RecipeItem[]
   stockMovements       StockMovement[]
-  purchaseItems        PurchaseItem[]
   stockAlerts          StockAlert[]
   AddOnRecipe          AddOnRecipe[]
   ModifierOptionRecipe ModifierOptionRecipe[]
@@ -642,7 +635,7 @@ model Asset {
   name        String
   description String?
   category    String?
-  assetType   InventoryType
+  assetType   assetType     @default(EQUIPMENT)
 
   // Asset Details
   serialNumber String?
@@ -663,7 +656,7 @@ model Asset {
 
   maintenanceLogs MaintenanceLog[]
   assetMovements  AssetMovement[]
-  purchaseItems   PurchaseItem[]
+ 
   stockAlerts     StockAlert[]
   AssetPurchase   AssetPurchase[]
 
@@ -706,7 +699,6 @@ model AssetMovement {
 
   @@index([assetId])
   @@index([movedAt])
-  PurchaseItem PurchaseItem[]
 }
 
 // ===== SHARED INVENTORY MODELS =====
@@ -746,7 +738,7 @@ model StockMovement {
   orderId        Int?
   order          Order?        @relation(fields: [orderId], references: [id])
   purchaseItemId Int?
-  purchaseItem   PurchaseItem? @relation(fields: [purchaseItemId], references: [id])
+
 
   userId Int
   user   User @relation(fields: [userId], references: [id])
@@ -798,7 +790,7 @@ model PurchaseOrder {
   @@index([orderNumber])
   @@index([status])
   @@index([orderDate])
-  PurchaseItem PurchaseItem[]
+
 }
 
 // Ingredient-specific purchases
@@ -870,36 +862,6 @@ model AssetPurchase {
   @@index([createdAt])
 }
 
-// Keep existing PurchaseItem for backward compatibility (mark as deprecated)
-model PurchaseItem {
-  id              Int @id @default(autoincrement())
-  purchaseOrderId Int
-  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
-  itemType       PurchaseItemType @default(INGREDIENT)
-
-  ingredientId Int?
-  ingredient   Ingredient? @relation(fields: [ingredientId], references: [id])
-  assetId      Int?
-  asset        Asset?      @relation(fields: [assetId], references: [id])
-
-  isDeleted  Boolean @default(false)
-  isMigrated Boolean @default(false) // Track migration status
-
-  orderQuantity    Float
-  unitId           Int
-  unit             Unit  @relation(fields: [unitId], references: [id])
-  unitCost         Float
-  receivedQuantity Float @default(0)
-  totalCost        Float
-
-  stockMovements StockMovement[]
-  assetMovements AssetMovement[]
-  @@unique([purchaseOrderId, ingredientId, assetId, itemType])
-  @@index([purchaseOrderId])
-  @@index([ingredientId])
-  @@index([assetId])
-  @@index([itemType])
-}
 
 model StockAlert {
   id           Int         @id @default(autoincrement())

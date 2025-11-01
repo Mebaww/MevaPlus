@@ -45,7 +45,7 @@ export default function PurchaseList({
       ...purchase,
       id: undefined,
       orderNumber: `${purchase.orderNumber}-COPY`,
-      status: 'PENDING',
+      status: 'Ordered',
       orderDate: new Date().toISOString().split('T')[0]
     };
     
@@ -56,7 +56,7 @@ export default function PurchaseList({
 
   const getStatusBadge = (status) => {
     const statusConfig = {
-      PENDING: { variant: "secondary", label: "Pending" },
+  
       ORDERED: { variant: "outline", label: "Ordered" },
       RECEIVED: { variant: "default", label: "Received" },
       CANCELLED: { variant: "destructive", label: "Cancelled" }

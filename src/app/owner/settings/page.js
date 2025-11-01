@@ -180,8 +180,8 @@ export default function TenantSettingsPage() {
   }
 
   return (
-    <div className="bg-background p-4 lg:p-8 pb-24">
-      <div className="max-w-4xl mx-auto space-y-10">
+    <div className="bg-background p-4 pb-24">
+      <div className="mx-auto space-y-10">
         {/* Restaurant Profile */}
         <Card className="shadow-sm border border-border">
           <CardHeader className="pb-4">

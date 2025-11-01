@@ -283,7 +283,7 @@ export default function InventoryStocks() {
           <CardContent className="p-4 md:p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs md:text-sm font-medium text-muted-foreground">
+                <p className="text-xs md:text-sm bg-card font-medium text-muted-foreground">
                   Total Movements
                 </p>
                 <p className="text-xl md:text-3xl font-bold">
@@ -301,7 +301,7 @@ export default function InventoryStocks() {
           <CardContent className="p-4 md:p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs md:text-sm font-medium text-muted-foreground">
+                <p className="text-xs md:text-sm bg-card font-medium text-muted-foreground">
                   Total Value
                 </p>
                 <p className="text-xl md:text-3xl font-bold">
@@ -319,7 +319,7 @@ export default function InventoryStocks() {
           <CardContent className="p-4 md:p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs md:text-sm font-medium text-muted-foreground">
+                <p className="text-xs md:text-sm bg-card font-medium text-muted-foreground">
                   Purchases
                 </p>
                 <p className="text-xl md:text-3xl font-bold text-blue-600">
@@ -337,7 +337,7 @@ export default function InventoryStocks() {
           <CardContent className="p-4 md:p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs md:text-sm font-medium text-muted-foreground">
+                <p className="text-xs md:text-sm bg-card font-medium text-muted-foreground">
                   Consumption
                 </p>
                 <p className="text-xl md:text-3xl font-bold text-red-600">
@@ -440,11 +440,12 @@ export default function InventoryStocks() {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 {/* Type Filter */}
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Movement Type</label>
+                  <label className="text-sm bg-card font-medium">Movement Type</label>
                   <select
+
                     value={typeFilter}
                     onChange={(e) => setTypeFilter(e.target.value)}
-                    className="w-full border rounded-md px-3 py-2 text-sm"
+                    className="w-full border rounded-md px-3 py-2 text-sm bg-card"
                   >
                     <option value="ALL">All Types</option>
                     <option value="PURCHASE">Purchase</option>
@@ -455,11 +456,11 @@ export default function InventoryStocks() {
 
                 {/* Category Filter */}
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Category</label>
+                  <label className="text-sm bg-card font-medium">Category</label>
                   <select
                     value={categoryFilter}
                     onChange={(e) => setCategoryFilter(e.target.value)}
-                    className="w-full border rounded-md px-3 py-2 text-sm"
+                    className="w-full border rounded-md px-3 py-2 text-sm bg-card"
                   >
                     <option value="ALL">All Categories</option>
                     {categories.map((cat) => (
@@ -472,7 +473,7 @@ export default function InventoryStocks() {
 
                 {/* Quick Date Ranges */}
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Quick Dates</label>
+                  <label className="text-sm bg-card font-medium">Quick Dates</label>
                   <div className="flex gap-2 flex-wrap">
                     {Object.entries(quickDateRanges).map(([label, range]) => (
                       <Button
@@ -490,7 +491,7 @@ export default function InventoryStocks() {
 
                 {/* Custom Date Range */}
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Custom Range</label>
+                  <label className="text-sm bg-card font-medium">Custom Range</label>
                   <div className="flex gap-2">
                     <Input
                       type="date"
@@ -498,7 +499,7 @@ export default function InventoryStocks() {
                       onChange={(e) =>
                         setDateRange({ ...dateRange, start: e.target.value })
                       }
-                      className="text-sm"
+                      className="text-sm bg-card"
                     />
                     <Input
                       type="date"
@@ -506,7 +507,7 @@ export default function InventoryStocks() {
                       onChange={(e) =>
                         setDateRange({ ...dateRange, end: e.target.value })
                       }
-                      className="text-sm"
+                      className="text-sm bg-card"
                     />
                   </div>
                 </div>
@@ -514,7 +515,7 @@ export default function InventoryStocks() {
 
               {/* Active Filters Display */}
               <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t">
-                <span className="text-sm text-muted-foreground">
+                <span className="text-sm bg-card text-muted-foreground">
                   Active filters:
                 </span>
                 {typeFilter !== "ALL" && (
@@ -564,7 +565,7 @@ export default function InventoryStocks() {
                             <p className="text-2xl font-bold text-primary">
                               {count}
                             </p>
-                            <p className="text-sm text-muted-foreground">
+                            <p className="text-sm bg-card text-muted-foreground">
                               {(
                                 (count / analytics.totalMovements) *
                                 100
@@ -603,12 +604,12 @@ export default function InventoryStocks() {
                         className="flex items-center justify-between p-3 border rounded-lg"
                       >
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 bg-primary text-primary-foreground rounded-full flex items-center justify-center text-sm font-bold">
+                          <div className="w-8 h-8 bg-primary text-primary-foreground rounded-full flex items-center justify-center text-sm bg-card font-bold">
                             {index + 1}
                           </div>
                           <div>
                             <p className="font-semibold">{ingredient.name}</p>
-                            <p className="text-sm text-muted-foreground">
+                            <p className="text-sm bg-card text-muted-foreground">
                               {ingredient.movements} movements •{" "}
                               {ingredient.totalQuantity}{" "}
                               {ingredient.ingredient.unit.symbol}
@@ -619,7 +620,7 @@ export default function InventoryStocks() {
                           <p className="font-bold">
                             {ingredient.totalCost.toLocaleString()} Br
                           </p>
-                          <p className="text-sm text-muted-foreground">
+                          <p className="text-sm bg-card text-muted-foreground">
                             Stock: {ingredient.ingredient.currentStock}{" "}
                             {ingredient.ingredient.unit.symbol}
                           </p>
@@ -728,7 +729,7 @@ export default function InventoryStocks() {
                           <div className="flex items-center gap-1">
                             <span
                               className={cn(
-                                "text-sm",
+                                "text-sm bg-card",
                                 item.newStock > item.previousStock
                                   ? "text-green-600"
                                   : "text-red-600"
@@ -784,7 +785,7 @@ export default function InventoryStocks() {
                                   <h4 className="font-semibold mb-2">
                                     Details
                                   </h4>
-                                  <div className="space-y-1 text-sm">
+                                  <div className="space-y-1 text-sm bg-card">
                                     <div className="flex justify-between">
                                       <span>Name:</span>
                                       <span className="font-mono">
@@ -807,7 +808,7 @@ export default function InventoryStocks() {
                                   <h4 className="font-semibold mb-2 underline">
                                     Notes
                                   </h4>
-                                  <p className="text-sm">
+                                  <p className="text-sm bg-card">
                                     {item.notes || "No notes provided"}
                                   </p>
                                 </div>
@@ -817,7 +818,7 @@ export default function InventoryStocks() {
                                   <h4 className="font-semibold mb-2">
                                     Current Ingredient Status
                                   </h4>
-                                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm bg-card">
                                     <div>
                                       <span className="text-muted-foreground">
                                         Current Stock:

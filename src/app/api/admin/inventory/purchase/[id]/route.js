@@ -22,12 +22,12 @@ export async function PUT(req, { params }) {
     }
 
     const body = await req.json();
-    const { 
-      supplierId, 
-      orderNotes, 
-      taxRate = 0.15, 
+    const {
+      supplierId,
+      orderNotes,
+      taxRate = 0.15,
       ingredientPurchases = [],
-      assetPurchases = [] 
+      assetPurchases = [],
     } = body;
 
     // Validate that we have at least one purchase item
@@ -40,10 +40,16 @@ export async function PUT(req, { params }) {
 
     // Validate ingredient purchases
     for (const purchase of ingredientPurchases) {
-      if (!purchase.quantity || !purchase.unitId || !purchase.unitCost || !purchase.ingredientId) {
+      if (
+        !purchase.quantity ||
+        !purchase.unitId ||
+        !purchase.unitCost ||
+        !purchase.ingredientId
+      ) {
         return NextResponse.json(
           {
-            error: "Each ingredient purchase must have ingredient, quantity, unit, and unit cost",
+            error:
+              "Each ingredient purchase must have ingredient, quantity, unit, and unit cost",
           },
           { status: 400 }
         );
@@ -52,10 +58,16 @@ export async function PUT(req, { params }) {
 
     // Validate asset purchases
     for (const purchase of assetPurchases) {
-      if (!purchase.quantity || !purchase.unitCost || !purchase.assetId) {
+      if (
+        !purchase.quantity ||
+        !purchase.unitCost ||
+        !purchase.assetId ||
+        !purchase.assetType
+      ) {
         return NextResponse.json(
           {
-            error: "Each asset purchase must have asset, quantity, and unit cost",
+            error:
+              "Each asset purchase must have asset, quantity, unit cost, and asset type",
           },
           { status: 400 }
         );
@@ -167,9 +179,10 @@ export async function PUT(req, { params }) {
         }
 
         // Find if this ingredient purchase already exists
-        const existingIngredientPurchase = existingOrder.ingredientPurchases.find(
-          (item) => item.ingredientId === parseInt(ingredientId)
-        );
+        const existingIngredientPurchase =
+          existingOrder.ingredientPurchases.find(
+            (item) => item.ingredientId === parseInt(ingredientId)
+          );
 
         let ingredientPurchase;
 
@@ -195,7 +208,8 @@ export async function PUT(req, { params }) {
           });
 
           // Calculate stock difference for movement
-          const stockDifference = receivedQuantity - existingIngredientPurchase.orderQuantity;
+          const stockDifference =
+            receivedQuantity - existingIngredientPurchase.orderQuantity;
 
           if (stockDifference !== 0) {
             const newStock = existingIngredient.currentStock + stockDifference;
@@ -306,6 +320,7 @@ export async function PUT(req, { params }) {
           quantity,
           unitCost,
           serialNumber,
+          assetType,
           warrantyUntil,
           location,
           notes,
@@ -346,10 +361,11 @@ export async function PUT(req, { params }) {
               orderQuantity: orderQuantity,
               unitCost: cost,
               totalCost: itemTotal,
+
               serialNumber: serialNumber || null,
               warrantyUntil: warrantyUntil ? new Date(warrantyUntil) : null,
               location: location || null,
-              notes: notes || null,
+             
             },
             include: {
               asset: true,
@@ -357,7 +373,8 @@ export async function PUT(req, { params }) {
           });
 
           // Calculate quantity difference
-          const quantityDifference = orderQuantity - existingAssetPurchase.orderQuantity;
+          const quantityDifference =
+            orderQuantity - existingAssetPurchase.orderQuantity;
 
           if (quantityDifference !== 0) {
             // Update asset quantity
@@ -374,7 +391,8 @@ export async function PUT(req, { params }) {
               data: {
                 assetId: parseInt(assetId),
                 fromLocation: existingAssetPurchase.location,
-                toLocation: location || existingAssetPurchase.location || 'Storage',
+                toLocation:
+                  location || existingAssetPurchase.location || "Storage",
                 reason: `Updated purchase order ${existingOrder.orderNumber}`,
                 movedBy: session.user.id,
                 movedAt: new Date(),
@@ -395,7 +413,6 @@ export async function PUT(req, { params }) {
               serialNumber: serialNumber || null,
               warrantyUntil: warrantyUntil ? new Date(warrantyUntil) : null,
               location: location || null,
-              notes: notes || null,
               restaurantId,
             },
             include: {
@@ -419,7 +436,7 @@ export async function PUT(req, { params }) {
             data: {
               assetId: parseInt(assetId),
               fromLocation: null, // New purchase, no previous location
-              toLocation: location || 'Storage',
+              toLocation: location || "Storage",
               reason: `Purchase received from ${existingOrder.orderNumber}`,
               movedBy: session.user.id,
               movedAt: new Date(),
@@ -433,7 +450,9 @@ export async function PUT(req, { params }) {
       }
 
       // Soft delete ingredient purchases that are no longer in the list
-      const updatedIngredientIds = ingredientPurchases.map(p => parseInt(p.ingredientId));
+      const updatedIngredientIds = ingredientPurchases.map((p) =>
+        parseInt(p.ingredientId)
+      );
       await tx.ingredientPurchase.updateMany({
         where: {
           purchaseOrderId: parseInt(id),
@@ -446,7 +465,7 @@ export async function PUT(req, { params }) {
       });
 
       // Soft delete asset purchases that are no longer in the list
-      const updatedAssetIds = assetPurchases.map(p => parseInt(p.assetId));
+      const updatedAssetIds = assetPurchases.map((p) => parseInt(p.assetId));
       await tx.assetPurchase.updateMany({
         where: {
           purchaseOrderId: parseInt(id),
@@ -660,7 +679,10 @@ export async function DELETE(req, { params }) {
         if (ingredientPurchase.ingredient) {
           const ingredient = ingredientPurchase.ingredient;
           const stockReduction = ingredientPurchase.receivedQuantity;
-          const newStock = Math.max(0, ingredient.currentStock - stockReduction);
+          const newStock = Math.max(
+            0,
+            ingredient.currentStock - stockReduction
+          );
 
           // Create reverse stock movement
           await tx.stockMovement.create({

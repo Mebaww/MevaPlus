@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 // Helper function to generate purchase order number with retry support
 async function generateOrderNumber(restaurantId, attempt = 0) {
   const year = new Date().getFullYear();
-  
+
   // Get the count of existing purchase orders for this year
   const count = await prisma.purchaseOrder.count({
     where: {
@@ -173,20 +173,21 @@ export async function POST(req) {
 
   try {
     const body = await req.json();
-    const { 
+    const {
       ingredientPurchases = [],
       assetPurchases = [],
-      supplierId, 
-      orderNotes, 
-      taxRate = 0
+      supplierId,
+      orderNotes,
+      taxRate = 0,
     } = body;
 
     // Only support new format - require explicit arrays
     if (ingredientPurchases.length === 0 && assetPurchases.length === 0) {
       return NextResponse.json(
-        { 
-          success: false, 
-          error: "At least one purchase item is required. Use 'ingredientPurchases' for ingredients or 'assetPurchases' for assets." 
+        {
+          success: false,
+          error:
+            "At least one purchase item is required. Use 'ingredientPurchases' for ingredients or 'assetPurchases' for assets.",
         },
         { status: 400 }
       );
@@ -196,7 +197,7 @@ export async function POST(req) {
     let retryCount = 0;
     const maxRetries = 5;
     let lastError = null;
-    
+
     while (retryCount < maxRetries) {
       try {
         // Generate order number with retry attempt
@@ -218,7 +219,7 @@ export async function POST(req) {
 
           // Calculate totals for asset purchases
           for (const purchase of assetPurchases) {
-            const { quantity, unitCost } = purchase;
+            const { quantity, unitCost, assetType } = purchase;
             const orderQuantity = parseInt(quantity);
             const cost = parseFloat(unitCost);
             const itemTotal = orderQuantity * cost;
@@ -265,10 +266,14 @@ export async function POST(req) {
 
             // Validate required fields for ingredients
             if (!ingredientId && !ingredientName) {
-              throw new Error("Either ingredientId or ingredientName is required for ingredient purchases");
+              throw new Error(
+                "Either ingredientId or ingredientName is required for ingredient purchases"
+              );
             }
             if (!quantity || !unitId || !unitCost) {
-              throw new Error("quantity, unitId, and unitCost are required for ingredient purchases");
+              throw new Error(
+                "quantity, unitId, and unitCost are required for ingredient purchases"
+              );
             }
 
             let ingredient;
@@ -276,7 +281,11 @@ export async function POST(req) {
             // CASE 1: Existing ingredient
             if (ingredientId) {
               ingredient = await tx.ingredient.findFirst({
-                where: { id: parseInt(ingredientId), restaurantId, isDeleted: false },
+                where: {
+                  id: parseInt(ingredientId),
+                  restaurantId,
+                  isDeleted: false,
+                },
               });
               if (!ingredient) {
                 throw new Error(`Ingredient with ID ${ingredientId} not found`);
@@ -335,8 +344,8 @@ export async function POST(req) {
               newStock <= 0
                 ? "OUT_OF_STOCK"
                 : newStock <= ingredient.minStock
-                ? "LOW_STOCK"
-                : "IN_STOCK";
+                  ? "LOW_STOCK"
+                  : "IN_STOCK";
 
             // Create stock movement
             await tx.stockMovement.create({
@@ -350,7 +359,9 @@ export async function POST(req) {
                 previousStock,
                 newStock,
                 cost: itemTotal,
-                notes: notes || `Purchase received from ${purchaseOrder.orderNumber}`,
+                notes:
+                  notes ||
+                  `Purchase received from ${purchaseOrder.orderNumber}`,
                 movementDate: new Date(),
                 restaurantId,
               },
@@ -367,12 +378,14 @@ export async function POST(req) {
             });
 
             // Create batch if needed
-            const shouldCreateBatch = batchNumber || expiryDate || ingredient.trackExpiry;
+            const shouldCreateBatch =
+              batchNumber || expiryDate || ingredient.trackExpiry;
             if (shouldCreateBatch && receivedQuantity > 0) {
               await tx.ingredientBatch.create({
                 data: {
                   ingredientId: ingredient.id,
-                  batchNumber: batchNumber || `BATCH-${Date.now()}-${ingredient.id}`,
+                  batchNumber:
+                    batchNumber || `BATCH-${Date.now()}-${ingredient.id}`,
                   quantity: receivedQuantity,
                   unitCost: cost,
                   purchaseDate: new Date(),
@@ -410,10 +423,14 @@ export async function POST(req) {
 
             // Validate required fields for assets
             if (!assetId && !assetName) {
-              throw new Error("Either assetId or assetName is required for asset purchases");
+              throw new Error(
+                "Either assetId or assetName is required for asset purchases"
+              );
             }
             if (!quantity || !unitCost) {
-              throw new Error("quantity and unitCost are required for asset purchases");
+              throw new Error(
+                "quantity and unitCost are required for asset purchases"
+              );
             }
 
             let asset;
@@ -421,7 +438,11 @@ export async function POST(req) {
             // CASE 1: Existing asset
             if (assetId) {
               asset = await tx.asset.findFirst({
-                where: { id: parseInt(assetId), restaurantId, isDeleted: false },
+                where: {
+                  id: parseInt(assetId),
+                  restaurantId,
+                  isDeleted: false,
+                },
               });
               if (!asset) {
                 throw new Error(`Asset with ID ${assetId} not found`);
@@ -488,7 +509,7 @@ export async function POST(req) {
               data: {
                 assetId: asset.id,
                 fromLocation: null, // New purchase, no previous location
-                toLocation: location || asset.location || 'Storage',
+                toLocation: location || asset.location || "Storage",
                 reason: `Purchase received from ${purchaseOrder.orderNumber}`,
                 movedBy: userId,
                 movedAt: new Date(),
@@ -507,15 +528,16 @@ export async function POST(req) {
             });
           }
 
-          return { 
-            purchaseOrder, 
+          return {
+            purchaseOrder,
             ingredientPurchases: ingredientResults,
-            assetPurchases: assetResults 
+            assetPurchases: assetResults,
           };
         });
 
-        const totalItems = result.ingredientPurchases.length + result.assetPurchases.length;
-        
+        const totalItems =
+          result.ingredientPurchases.length + result.assetPurchases.length;
+
         return NextResponse.json(
           {
             success: true,
@@ -524,38 +546,43 @@ export async function POST(req) {
           },
           { status: 201 }
         );
-
       } catch (error) {
         lastError = error;
-        
+
         // Check if it's a unique constraint violation for orderNumber
-        if (error.code === 'P2002' && error.meta?.target?.includes('orderNumber')) {
+        if (
+          error.code === "P2002" &&
+          error.meta?.target?.includes("orderNumber")
+        ) {
           retryCount++;
-          console.log(`Duplicate order number detected, retrying... (${retryCount}/${maxRetries})`);
-          
+          console.log(
+            `Duplicate order number detected, retrying... (${retryCount}/${maxRetries})`
+          );
+
           if (retryCount < maxRetries) {
             // Wait a bit before retrying (exponential backoff)
             const delay = Math.min(100 * Math.pow(2, retryCount), 2000); // Max 2 seconds
-            await new Promise(resolve => setTimeout(resolve, delay));
+            await new Promise((resolve) => setTimeout(resolve, delay));
             continue;
           }
         }
-        
+
         // If it's not a duplicate order number error or we've exhausted retries, throw it
         throw error;
       }
     }
 
     // If we get here, we've exhausted all retries
-    throw new Error(`Failed to create purchase order after ${maxRetries} retries due to duplicate order numbers: ${lastError?.message}`);
-
+    throw new Error(
+      `Failed to create purchase order after ${maxRetries} retries due to duplicate order numbers: ${lastError?.message}`
+    );
   } catch (error) {
     console.error("Error receiving purchases:", error);
     return NextResponse.json(
-      { 
-        success: false, 
+      {
+        success: false,
         error: "Failed to process purchases",
-        message: error.message 
+        message: error.message,
       },
       { status: 500 }
     );

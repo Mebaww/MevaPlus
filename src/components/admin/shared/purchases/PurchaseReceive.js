@@ -9,6 +9,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import toast from "react-hot-toast";
 import { useState, useEffect } from "react";
 import { Utensils, Cpu, Plus, Trash2 } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function PurchaseReceive({
   ingredients,
@@ -18,15 +27,29 @@ export default function PurchaseReceive({
   onSubmit,
   onCancel,
   editPurchase = null,
-  isDuplicate = false
+  isDuplicate = false,
 }) {
-  const [activeTab, setActiveTab] = useState("ingredients");
+  // Determine initial active tab based on editPurchase data
+  const getInitialActiveTab = () => {
+    if (editPurchase) {
+      // If editing, check which type of items exist
+      if (editPurchase.ingredientPurchases?.length > 0) {
+        return "ingredients";
+      } else if (editPurchase.assetPurchases?.length > 0) {
+        return "assets";
+      }
+    }
+    // Default to ingredients for new purchases
+    return "ingredients";
+  };
+
+  const [activeTab, setActiveTab] = useState(getInitialActiveTab());
   const [formData, setFormData] = useState({
     supplierId: "",
     orderNotes: "Direct purchase receive",
     taxRate: 0.15,
     ingredientPurchases: [],
-    assetPurchases: []
+    assetPurchases: [],
   });
 
   const [loading, setLoading] = useState(false);
@@ -34,65 +57,86 @@ export default function PurchaseReceive({
   // Initialize form with edit data
   useEffect(() => {
     if (editPurchase) {
-      setFormData({
+      const initialFormData = {
         supplierId: editPurchase.supplierId?.toString() || "",
         orderNotes: editPurchase.notes || "Direct purchase receive",
         taxRate: editPurchase.taxRate || 0.15,
-        ingredientPurchases: editPurchase.ingredientPurchases?.map(item => ({
-          ingredientId: item.ingredientId?.toString() || "",
-          ingredientName: item.ingredient?.name || "",
-          quantity: item.orderQuantity?.toString() || "",
-          unitId: item.unitId?.toString() || "",
-          unitCost: item.unitCost?.toString() || "",
-          category: item.ingredient?.category || "",
-          description: item.ingredient?.description || "",
-          minStock: item.ingredient?.minStock?.toString() || "",
-          trackExpiry: item.ingredient?.trackExpiry || false,
-          batchNumber: item.batchNumber || "",
-          expiryDate: item.expiryDate ? new Date(item.expiryDate).toISOString().split('T')[0] : "",
-          useExisting: !!item.ingredientId, // Determine if it was using existing ingredient
-        })) || [],
-        assetPurchases: editPurchase.assetPurchases?.map(item => ({
-          assetId: item.assetId?.toString() || "",
-          assetName: item.asset?.name || "",
-          quantity: item.orderQuantity?.toString() || "",
-          unitCost: item.unitCost?.toString() || "",
-          serialNumber: item.serialNumber || "",
-          warrantyUntil: item.warrantyUntil ? new Date(item.warrantyUntil).toISOString().split('T')[0] : "",
-          location: item.location || "",
-          notes: item.notes || "",
-          useExisting: !!item.assetId, // Determine if it was using existing asset
-        })) || []
-      });
+        ingredientPurchases:
+          editPurchase.ingredientPurchases?.map((item) => ({
+            ingredientId: item.ingredientId?.toString() || "",
+            ingredientName: item.ingredient?.name || "",
+            quantity: item.orderQuantity?.toString() || "",
+            unitId: item.unitId?.toString() || "",
+            unitCost: item.unitCost?.toString() || "",
+            category: item.ingredient?.category || "",
+            description: item.ingredient?.description || "",
+            minStock: item.ingredient?.minStock?.toString() || "",
+            trackExpiry: item.ingredient?.trackExpiry || false,
+            batchNumber: item.batchNumber || "",
+            expiryDate: item.expiryDate
+              ? new Date(item.expiryDate).toISOString().split("T")[0]
+              : "",
+            useExisting: !!item.ingredientId,
+          })) || [],
+        assetPurchases:
+          editPurchase.assetPurchases?.map((item) => ({
+            assetId: item.assetId?.toString() || "",
+            assetName: item.asset?.name || "",
+            quantity: item.orderQuantity?.toString() || "",
+            unitCost: item.unitCost?.toString() || "",
+            serialNumber: item.serialNumber || "",
+            warrantyUntil: item.warrantyUntil
+              ? new Date(item.warrantyUntil).toISOString().split("T")[0]
+              : "",
+            location: item.location || "",
+            notes: item.notes || "",
+            assetType: item.asset?.assetType || item.assetType || "", // Make sure to get assetType
+            useExisting: !!item.assetId,
+          })) || [],
+      };
+      
+      setFormData(initialFormData);
+      
+      // Auto-switch tab based on the data
+      if (editPurchase.ingredientPurchases?.length > 0) {
+        setActiveTab("ingredients");
+      } else if (editPurchase.assetPurchases?.length > 0) {
+        setActiveTab("assets");
+      }
     } else {
       // Initialize with one empty purchase for each tab
-      setFormData(prev => ({
+      setFormData((prev) => ({
         ...prev,
-        ingredientPurchases: [{
-          ingredientId: "",
-          ingredientName: "",
-          quantity: "",
-          unitId: "",
-          unitCost: "",
-          category: "",
-          description: "",
-          minStock: "",
-          trackExpiry: false,
-          batchNumber: "",
-          expiryDate: "",
-          useExisting: true, // Default to existing
-        }],
-        assetPurchases: [{
-          assetId: "",
-          assetName: "",
-          quantity: "",
-          unitCost: "",
-          serialNumber: "",
-          warrantyUntil: "",
-          location: "",
-          notes: "",
-          useExisting: true, // Default to existing
-        }]
+        ingredientPurchases: [
+          {
+            ingredientId: "",
+            ingredientName: "",
+            quantity: "",
+            unitId: "",
+            unitCost: "",
+            category: "",
+            description: "",
+            minStock: "",
+            trackExpiry: false,
+            batchNumber: "",
+            expiryDate: "",
+            useExisting: true,
+          },
+        ],
+        assetPurchases: [
+          {
+            assetId: "",
+            assetName: "",
+            quantity: "",
+            unitCost: "",
+            serialNumber: "",
+            warrantyUntil: "",
+            location: "",
+            assetType: "",
+            notes: "",
+            useExisting: true,
+          },
+        ],
       }));
     }
   }, [editPurchase]);
@@ -100,7 +144,7 @@ export default function PurchaseReceive({
   // Add purchase item based on active tab
   const addPurchase = () => {
     if (activeTab === "ingredients") {
-      setFormData(prev => ({
+      setFormData((prev) => ({
         ...prev,
         ingredientPurchases: [
           ...prev.ingredientPurchases,
@@ -117,11 +161,11 @@ export default function PurchaseReceive({
             batchNumber: "",
             expiryDate: "",
             useExisting: true,
-          }
-        ]
+          },
+        ],
       }));
     } else {
-      setFormData(prev => ({
+      setFormData((prev) => ({
         ...prev,
         assetPurchases: [
           ...prev.assetPurchases,
@@ -133,70 +177,77 @@ export default function PurchaseReceive({
             serialNumber: "",
             warrantyUntil: "",
             location: "",
+            assetType: "",
             notes: "",
             useExisting: true,
-          }
-        ]
+          },
+        ],
       }));
     }
   };
 
   const removePurchase = (index) => {
     if (activeTab === "ingredients") {
-      setFormData(prev => ({
+      setFormData((prev) => ({
         ...prev,
-        ingredientPurchases: prev.ingredientPurchases.filter((_, i) => i !== index)
+        ingredientPurchases: prev.ingredientPurchases.filter(
+          (_, i) => i !== index
+        ),
       }));
     } else {
-      setFormData(prev => ({
+      setFormData((prev) => ({
         ...prev,
-        assetPurchases: prev.assetPurchases.filter((_, i) => i !== index)
+        assetPurchases: prev.assetPurchases.filter((_, i) => i !== index),
       }));
     }
   };
 
   const updatePurchase = (index, field, value) => {
     if (activeTab === "ingredients") {
-      setFormData(prev => ({
+      setFormData((prev) => ({
         ...prev,
         ingredientPurchases: prev.ingredientPurchases.map((purchase, i) =>
           i === index ? { ...purchase, [field]: value } : purchase
-        )
+        ),
       }));
     } else {
-      setFormData(prev => ({
+      setFormData((prev) => ({
         ...prev,
         assetPurchases: prev.assetPurchases.map((purchase, i) =>
           i === index ? { ...purchase, [field]: value } : purchase
-        )
+        ),
       }));
     }
   };
 
   const toggleUseExisting = (index, value) => {
     if (activeTab === "ingredients") {
-      setFormData(prev => ({
+      setFormData((prev) => ({
         ...prev,
         ingredientPurchases: prev.ingredientPurchases.map((purchase, i) =>
-          i === index ? { 
-            ...purchase, 
-            useExisting: value,
-            ingredientId: value ? purchase.ingredientId : "",
-            ingredientName: value ? "" : purchase.ingredientName
-          } : purchase
-        )
+          i === index
+            ? {
+                ...purchase,
+                useExisting: value,
+                ingredientId: value ? purchase.ingredientId : "",
+                ingredientName: value ? "" : purchase.ingredientName,
+              }
+            : purchase
+        ),
       }));
     } else {
-      setFormData(prev => ({
+      setFormData((prev) => ({
         ...prev,
         assetPurchases: prev.assetPurchases.map((purchase, i) =>
-          i === index ? { 
-            ...purchase, 
-            useExisting: value,
-            assetId: value ? purchase.assetId : "",
-            assetName: value ? "" : purchase.assetName
-          } : purchase
-        )
+          i === index
+            ? {
+                ...purchase,
+                useExisting: value,
+                assetId: value ? purchase.assetId : "",
+                assetName: value ? "" : purchase.assetName,
+              }
+            : purchase
+        ),
       }));
     }
   };
@@ -207,28 +258,43 @@ export default function PurchaseReceive({
 
     // Filter valid purchases for each type
     const validIngredientPurchases = formData.ingredientPurchases.filter(
-      purchase => purchase.quantity && purchase.unitId && purchase.unitCost && 
+      (purchase) =>
+        purchase.quantity &&
+        purchase.unitId &&
+        purchase.unitCost &&
         (purchase.useExisting ? purchase.ingredientId : purchase.ingredientName)
     );
 
     const validAssetPurchases = formData.assetPurchases.filter(
-      purchase => purchase.quantity && purchase.unitCost && 
+      (purchase) =>
+        purchase.quantity &&
+        purchase.unitCost &&
+        purchase.assetType && // Make assetType required
         (purchase.useExisting ? purchase.assetId : purchase.assetName)
     );
 
-    if (validIngredientPurchases.length === 0 && validAssetPurchases.length === 0) {
+    if (
+      validIngredientPurchases.length === 0 &&
+      validAssetPurchases.length === 0
+    ) {
       toast.error("Please add at least one valid purchase item");
       setLoading(false);
       return;
     }
 
     const submitData = {
-      supplierId: formData.supplierId ? parseInt(formData.supplierId) : undefined,
+      supplierId: formData.supplierId
+        ? parseInt(formData.supplierId)
+        : undefined,
       orderNotes: formData.orderNotes,
       taxRate: parseFloat(formData.taxRate) || 0,
-      ingredientPurchases: validIngredientPurchases.map(purchase => ({
-        ingredientId: purchase.useExisting ? parseInt(purchase.ingredientId) : undefined,
-        ingredientName: purchase.useExisting ? undefined : purchase.ingredientName,
+      ingredientPurchases: validIngredientPurchases.map((purchase) => ({
+        ingredientId: purchase.useExisting
+          ? parseInt(purchase.ingredientId)
+          : undefined,
+        ingredientName: purchase.useExisting
+          ? undefined
+          : purchase.ingredientName,
         quantity: parseFloat(purchase.quantity),
         unitId: parseInt(purchase.unitId),
         unitCost: parseFloat(purchase.unitCost),
@@ -239,16 +305,17 @@ export default function PurchaseReceive({
         batchNumber: purchase.batchNumber || undefined,
         expiryDate: purchase.expiryDate || undefined,
       })),
-      assetPurchases: validAssetPurchases.map(purchase => ({
+      assetPurchases: validAssetPurchases.map((purchase) => ({
         assetId: purchase.useExisting ? parseInt(purchase.assetId) : undefined,
         assetName: purchase.useExisting ? undefined : purchase.assetName,
+        assetType: purchase.assetType, // Now required
         quantity: parseInt(purchase.quantity),
         unitCost: parseFloat(purchase.unitCost),
         serialNumber: purchase.serialNumber || undefined,
         warrantyUntil: purchase.warrantyUntil || undefined,
         location: purchase.location || undefined,
         notes: purchase.notes || undefined,
-      }))
+      })),
     };
 
     // Add edit data if we're editing (not duplicating)
@@ -260,8 +327,10 @@ export default function PurchaseReceive({
 
     if (result.success) {
       toast.success(
-        editPurchase 
-          ? (isDuplicate ? "Purchase duplicated successfully" : "Purchase updated successfully")
+        editPurchase
+          ? isDuplicate
+            ? "Purchase duplicated successfully"
+            : "Purchase updated successfully"
           : "Purchase received successfully"
       );
       if (!editPurchase) {
@@ -270,32 +339,38 @@ export default function PurchaseReceive({
           supplierId: "",
           orderNotes: "Direct purchase receive",
           taxRate: 0.15,
-          ingredientPurchases: [{
-            ingredientId: "",
-            ingredientName: "",
-            quantity: "",
-            unitId: "",
-            unitCost: "",
-            category: "",
-            description: "",
-            minStock: "",
-            trackExpiry: false,
-            batchNumber: "",
-            expiryDate: "",
-            useExisting: true,
-          }],
-          assetPurchases: [{
-            assetId: "",
-            assetName: "",
-            quantity: "",
-            unitCost: "",
-            serialNumber: "",
-            warrantyUntil: "",
-            location: "",
-            notes: "",
-            useExisting: true,
-          }]
+          ingredientPurchases: [
+            {
+              ingredientId: "",
+              ingredientName: "",
+              quantity: "",
+              unitId: "",
+              unitCost: "",
+              category: "",
+              description: "",
+              minStock: "",
+              trackExpiry: false,
+              batchNumber: "",
+              expiryDate: "",
+              useExisting: true,
+            },
+          ],
+          assetPurchases: [
+            {
+              assetId: "",
+              assetName: "",
+              quantity: "",
+              unitCost: "",
+              serialNumber: "",
+              warrantyUntil: "",
+              location: "",
+              assetType: "",
+              notes: "",
+              useExisting: true,
+            },
+          ],
         });
+        setActiveTab("ingredients"); // Reset to default tab
       }
     } else {
       toast.error(result.error);
@@ -305,7 +380,21 @@ export default function PurchaseReceive({
   };
 
   const getCurrentPurchases = () => {
-    return activeTab === "ingredients" ? formData.ingredientPurchases : formData.assetPurchases;
+    return activeTab === "ingredients"
+      ? formData.ingredientPurchases
+      : formData.assetPurchases;
+  };
+
+  // Get display text for asset type select
+  const getAssetTypeDisplay = (assetType) => {
+    const typeMap = {
+      EQUIPMENT: "Equipment",
+      UTENSIL: "Utensil",
+      SUPPLY: "Supply",
+      ELECTRONIC: "Electronic",
+      FURNITURE: "Furniture"
+    };
+    return typeMap[assetType] || "Select Type";
   };
 
   return (
@@ -313,23 +402,34 @@ export default function PurchaseReceive({
       <Card className="shadow-md border">
         <CardHeader>
           <CardTitle className="text-2xl font-bold text-foreground">
-            {editPurchase 
-              ? (isDuplicate ? "Duplicate Purchase Order" : "Edit Purchase Order")
-              : "Quick Purchase Receive"
-            }
+            {editPurchase
+              ? isDuplicate
+                ? "Duplicate Purchase Order"
+                : "Edit Purchase Order"
+              : "Quick Purchase Receive"}
           </CardTitle>
         </CardHeader>
 
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-8">
             {/* Purchase Type Tabs */}
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-fit border rounded-full">
+            <Tabs
+              value={activeTab}
+              onValueChange={setActiveTab}
+              className="w-fit border rounded-full"
+            >
               <TabsList className="">
-                <TabsTrigger value="ingredients" className="flex items-center gap-2 rounded-full">
+                <TabsTrigger
+                  value="ingredients"
+                  className="flex items-center gap-2 rounded-full"
+                >
                   <Utensils className="w-4 h-4" />
                   Ingredients
                 </TabsTrigger>
-                <TabsTrigger value="assets" className="flex items-center gap-2 rounded-full">
+                <TabsTrigger
+                  value="assets"
+                  className="flex items-center gap-2 rounded-full"
+                >
                   <Cpu className="w-4 h-4" />
                   Assets
                 </TabsTrigger>
@@ -345,7 +445,7 @@ export default function PurchaseReceive({
                 <select
                   value={formData.supplierId}
                   onChange={(e) =>
-                    setFormData(prev => ({
+                    setFormData((prev) => ({
                       ...prev,
                       supplierId: e.target.value,
                     }))
@@ -370,7 +470,7 @@ export default function PurchaseReceive({
                   max="100"
                   value={formData.taxRate}
                   onChange={(e) =>
-                    setFormData(prev => ({
+                    setFormData((prev) => ({
                       ...prev,
                       taxRate: parseFloat(e.target.value) || 0,
                     }))
@@ -385,7 +485,7 @@ export default function PurchaseReceive({
               <textarea
                 value={formData.orderNotes}
                 onChange={(e) =>
-                  setFormData(prev => ({
+                  setFormData((prev) => ({
                     ...prev,
                     orderNotes: e.target.value,
                   }))
@@ -402,7 +502,9 @@ export default function PurchaseReceive({
             <div>
               <div className="flex justify-between items-center mb-3">
                 <h3 className="text-lg font-semibold text-foreground">
-                  {activeTab === "ingredients" ? "Ingredient Purchases" : "Asset Purchases"}
+                  {activeTab === "ingredients"
+                    ? "Ingredient Purchases"
+                    : "Asset Purchases"}
                 </h3>
                 <Button
                   type="button"
@@ -428,7 +530,8 @@ export default function PurchaseReceive({
                           className="accent-[#03513e]"
                         />
                         <span className="text-sm font-medium text-muted-foreground">
-                          Use Existing {activeTab === "ingredients" ? "Ingredient" : "Asset"}
+                          Use Existing{" "}
+                          {activeTab === "ingredients" ? "Ingredient" : "Asset"}
                         </span>
                       </label>
                       <label className="flex items-center space-x-2">
@@ -439,7 +542,8 @@ export default function PurchaseReceive({
                           className="accent-[#03513e]"
                         />
                         <span className="text-sm font-medium text-muted-foreground">
-                          Create New {activeTab === "ingredients" ? "Ingredient" : "Asset"}
+                          Create New{" "}
+                          {activeTab === "ingredients" ? "Ingredient" : "Asset"}
                         </span>
                       </label>
                     </div>
@@ -448,18 +552,27 @@ export default function PurchaseReceive({
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         {purchase.useExisting ? (
                           <div>
-                            <Label className="text-foreground">Ingredient *</Label>
+                            <Label className="text-foreground">
+                              Ingredient *
+                            </Label>
                             <select
                               value={purchase.ingredientId}
                               onChange={(e) =>
-                                updatePurchase(index, "ingredientId", e.target.value)
+                                updatePurchase(
+                                  index,
+                                  "ingredientId",
+                                  e.target.value
+                                )
                               }
                               className="w-full border rounded-lg px-3 py-2 bg-card text-foreground"
                               required
                             >
                               <option value="">Select Ingredient</option>
                               {ingredients.map((ingredient) => (
-                                <option key={ingredient.id} value={ingredient.id}>
+                                <option
+                                  key={ingredient.id}
+                                  value={ingredient.id}
+                                >
                                   {ingredient.name}
                                 </option>
                               ))}
@@ -467,11 +580,17 @@ export default function PurchaseReceive({
                           </div>
                         ) : (
                           <div>
-                            <Label className="text-foreground">New Ingredient Name *</Label>
+                            <Label className="text-foreground">
+                              New Ingredient Name *
+                            </Label>
                             <Input
                               value={purchase.ingredientName}
                               onChange={(e) =>
-                                updatePurchase(index, "ingredientName", e.target.value)
+                                updatePurchase(
+                                  index,
+                                  "ingredientName",
+                                  e.target.value
+                                )
                               }
                               placeholder="Enter ingredient name"
                               className="text-foreground"
@@ -515,7 +634,9 @@ export default function PurchaseReceive({
                         </div>
 
                         <div>
-                          <Label className="text-foreground">Unit Cost (ETB) *</Label>
+                          <Label className="text-foreground">
+                            Unit Cost (ETB) *
+                          </Label>
                           <Input
                             type="number"
                             step="0.01"
@@ -532,11 +653,17 @@ export default function PurchaseReceive({
                         {!purchase.useExisting && (
                           <>
                             <div>
-                              <Label className="text-foreground">Category</Label>
+                              <Label className="text-foreground">
+                                Category
+                              </Label>
                               <Input
                                 value={purchase.category}
                                 onChange={(e) =>
-                                  updatePurchase(index, "category", e.target.value)
+                                  updatePurchase(
+                                    index,
+                                    "category",
+                                    e.target.value
+                                  )
                                 }
                                 placeholder="Category"
                                 className="text-foreground"
@@ -544,11 +671,17 @@ export default function PurchaseReceive({
                             </div>
 
                             <div>
-                              <Label className="text-foreground">Description</Label>
+                              <Label className="text-foreground">
+                                Description
+                              </Label>
                               <Input
                                 value={purchase.description}
                                 onChange={(e) =>
-                                  updatePurchase(index, "description", e.target.value)
+                                  updatePurchase(
+                                    index,
+                                    "description",
+                                    e.target.value
+                                  )
                                 }
                                 placeholder="Description"
                                 className="text-foreground"
@@ -558,11 +691,17 @@ export default function PurchaseReceive({
                         )}
 
                         <div>
-                          <Label className="text-foreground">Batch Number</Label>
+                          <Label className="text-foreground">
+                            Batch Number
+                          </Label>
                           <Input
                             value={purchase.batchNumber}
                             onChange={(e) =>
-                              updatePurchase(index, "batchNumber", e.target.value)
+                              updatePurchase(
+                                index,
+                                "batchNumber",
+                                e.target.value
+                              )
                             }
                             placeholder="Optional"
                             className="text-foreground"
@@ -575,7 +714,11 @@ export default function PurchaseReceive({
                             type="date"
                             value={purchase.expiryDate}
                             onChange={(e) =>
-                              updatePurchase(index, "expiryDate", e.target.value)
+                              updatePurchase(
+                                index,
+                                "expiryDate",
+                                e.target.value
+                              )
                             }
                             className="text-foreground"
                           />
@@ -604,11 +747,17 @@ export default function PurchaseReceive({
                           </div>
                         ) : (
                           <div>
-                            <Label className="text-foreground">New Asset Name *</Label>
+                            <Label className="text-foreground">
+                              New Asset Name *
+                            </Label>
                             <Input
                               value={purchase.assetName}
                               onChange={(e) =>
-                                updatePurchase(index, "assetName", e.target.value)
+                                updatePurchase(
+                                  index,
+                                  "assetName",
+                                  e.target.value
+                                )
                               }
                               placeholder="Enter asset name"
                               className="text-foreground"
@@ -616,6 +765,31 @@ export default function PurchaseReceive({
                             />
                           </div>
                         )}
+                        
+                        <div>
+                          <Label className="text-foreground">
+                            Asset Type *
+                          </Label>
+                          <select
+                            value={purchase.assetType}
+                            onChange={(e) =>
+                              updatePurchase(
+                                index,
+                                "assetType",
+                                e.target.value
+                              )
+                            }
+                            className="w-full border rounded-lg px-3 py-2 bg-card text-foreground"
+                            required
+                          >
+                            <option value="">Select Type</option>
+                            <option value="EQUIPMENT">Equipment</option>
+                            <option value="UTENSIL">Utensil</option>
+                            <option value="SUPPLY">Supply</option>
+                            <option value="ELECTRONIC">Electronic</option>
+                            <option value="FURNITURE">Furniture</option>
+                          </select>
+                        </div>
 
                         <div>
                           <Label className="text-foreground">Quantity *</Label>
@@ -632,7 +806,9 @@ export default function PurchaseReceive({
                         </div>
 
                         <div>
-                          <Label className="text-foreground">Unit Cost (ETB) *</Label>
+                          <Label className="text-foreground">
+                            Unit Cost (ETB) *
+                          </Label>
                           <Input
                             type="number"
                             step="0.01"
@@ -647,11 +823,17 @@ export default function PurchaseReceive({
                         </div>
 
                         <div>
-                          <Label className="text-foreground">Serial Number</Label>
+                          <Label className="text-foreground">
+                            Serial Number
+                          </Label>
                           <Input
                             value={purchase.serialNumber}
                             onChange={(e) =>
-                              updatePurchase(index, "serialNumber", e.target.value)
+                              updatePurchase(
+                                index,
+                                "serialNumber",
+                                e.target.value
+                              )
                             }
                             placeholder="Optional"
                             className="text-foreground"
@@ -659,12 +841,18 @@ export default function PurchaseReceive({
                         </div>
 
                         <div>
-                          <Label className="text-foreground">Warranty Until</Label>
+                          <Label className="text-foreground">
+                            Warranty Until
+                          </Label>
                           <Input
                             type="date"
                             value={purchase.warrantyUntil}
                             onChange={(e) =>
-                              updatePurchase(index, "warrantyUntil", e.target.value)
+                              updatePurchase(
+                                index,
+                                "warrantyUntil",
+                                e.target.value
+                              )
                             }
                             className="text-foreground"
                           />
@@ -723,13 +911,15 @@ export default function PurchaseReceive({
                 disabled={loading}
                 className="bg-[#03513e] hover:bg-[#03513e]/90"
               >
-                {loading ? (
-                  editPurchase ? "Updating..." : "Receiving..."
-                ) : (
-                  editPurchase 
-                    ? (isDuplicate ? "Duplicate Purchase" : "Update Purchase")
-                    : "Receive Purchase"
-                )}
+                {loading
+                  ? editPurchase
+                    ? "Updating..."
+                    : "Receiving..."
+                  : editPurchase
+                    ? isDuplicate
+                      ? "Duplicate Purchase"
+                      : "Update Purchase"
+                    : "Receive Purchase"}
               </Button>
             </div>
           </form>
