@@ -484,16 +484,16 @@ model AddOnRecipe {
   unitId       Int
   unit         Unit       @relation(fields: [unitId], references: [id])
   notes        String?
-  
   isOptional   Boolean    @default(false)
   wasteFactor  Float      @default(0)
-  isDeleted        Boolean        @default(false)
-  deletedAt        DateTime?
+  isDeleted    Boolean    @default(false)
+  deletedAt    DateTime?
 
   @@unique([addOnId, ingredientId])
   @@index([addOnId])
   @@index([ingredientId])
 }
+
 
 model ModifierOptionRecipe {
   id               Int            @id @default(autoincrement())

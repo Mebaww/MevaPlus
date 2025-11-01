@@ -398,8 +398,8 @@ export default function PurchaseReceive({
   };
 
   return (
-    <div className="p-6">
-      <Card className="shadow-md border">
+
+      <Card className="">
         <CardHeader>
           <CardTitle className="text-2xl font-bold text-foreground">
             {editPurchase
@@ -925,6 +925,6 @@ export default function PurchaseReceive({
           </form>
         </CardContent>
       </Card>
-    </div>
+  
   );
 }

@@ -41,6 +41,7 @@ export default function KitchenClientPage() {
   const handleOrderUpdate = useCallback((payload) => {
     const updatedOrder = payload.order;
 
+    
     // Remove if order is cancelled or served
     if (["cancelled", "served"].includes(updatedOrder.status)) {
       setOrders((prevOrders) =>

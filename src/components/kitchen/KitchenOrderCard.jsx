@@ -8,7 +8,7 @@ import axios from "axios";
 import { useSession } from "next-auth/react";
 import { Badge } from "../ui/badge";
 
-export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
+export function KitchenOrderCard({ order: initialOrder, socket, isConnected, onOrderUpdate }) {
   const [order, setOrder] = useState(initialOrder);
   const [loading, setLoading] = useState(false);
   const { data: session } = useSession();
@@ -32,26 +32,48 @@ export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
     }
 
     const previousOrder = { ...order };
-    setOrder((prev) => ({ ...prev, status: nextStatus })); // optimistic update
+    
+    // Optimistic update
+    setOrder((prev) => ({ ...prev, status: nextStatus }));
 
     try {
       setLoading(true);
-      const res = await axios.patch(`/api/kitchen/${order.id}`, {
+      const response = await axios.patch(`/api/kitchen/${order.id}`, {
         status: nextStatus,
       });
 
-      if (res.status === 200) {
+      if (response.data.success) {
         toast.success(`Order marked as ${nextStatus}`);
+  
+        const updatedOrder = response.data.order;
+        
+        // Update local state with the actual response data
+        setOrder(updatedOrder);
+ 
         socket.emit("order-status-update", {
-          order: res.data,
+          order: updatedOrder,
           room: restaurantId,
         });
+
+        // Call parent callback if provided
+        if (onOrderUpdate) {
+          onOrderUpdate({ order: updatedOrder });
+        }
+   
       } else {
-        throw new Error("Failed");
+        throw new Error("API returned success: false");
       }
     } catch (err) {
+      console.error("Failed to update order status:", err);
       toast.error("Update failed. Reverted.");
+      
+      // Revert optimistic update
       setOrder(previousOrder);
+      
+      // Show more specific error message
+      if (err.response?.data?.error) {
+        toast.error(`Update failed: ${err.response.data.error}`);
+      }
     } finally {
       setLoading(false);
     }
@@ -61,10 +83,9 @@ export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
     <div className="border rounded-xl p-4 shadow-sm bg-background space-y-3">
       {/* Header: Table + Time */}
       <div className="flex justify-between items-center text-sm font-medium">
-      
-           <Badge variant={'outline'}>{order.table?.name || "Delivery"}</Badge>{" "}
-          · Guests {order.guests}
-       
+        <Badge variant={'outline'}>
+          {order.table?.name || "Delivery"} · Guests {order.guests}
+        </Badge>
         <span className="text-muted-foreground">{timeWaiting}</span>
       </div>
 
@@ -117,7 +138,7 @@ export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
           <Button
             onClick={() => updateStatus("preparing")}
             disabled={loading}
-            className="w-full bg-[#03513e] text-white"
+            className="w-full bg-[#03513e] text-white hover:bg-[#03513e]/90"
           >
             {loading ? "Updating..." : "Mark as Preparing"}
           </Button>
@@ -126,10 +147,15 @@ export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
           <Button
             onClick={() => updateStatus("ready")}
             disabled={loading}
-            className="w-full bg-[#F0B949] text-white"
+            className="w-full bg-[#F0B949] text-white hover:bg-[#F0B949]/90"
           >
             {loading ? "Updating..." : "Mark as Ready"}
           </Button>
+        )}
+        {order.status === "ready" && (
+          <div className="text-center text-sm text-green-600 font-medium py-2">
+            Ready for serving
+          </div>
         )}
       </div>
     </div>
