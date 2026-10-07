@@ -59,7 +59,8 @@ export async function POST(req) {
 }
 
 export async function PATCH(req, { params }) {
-  const id = parseInt(params.id, 10);
+  const { id: rawId } = await params;
+  const id = parseInt(rawId, 10);
   const session = await getServerSession(authOptions);
   const allowedRoles = ["owner", "manager"];
 
@@ -132,18 +133,19 @@ export async function PATCH(req, { params }) {
 }
 
 export async function DELETE(req, { params }) {
-const session = await getServerSession(authOptions);
+  const session = await getServerSession(authOptions);
   const allowedRoles = ["owner", "manager"];
 
   // Check authentication
   if (!session) {
-    return new Response("Unauthorized", { status: 403 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
   if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
   try {
-    const id = parseInt(params.id);
+    const { id: rawId } = await params;
+    const id = parseInt(rawId, 10);
 
     // Verify the dish exists and belongs to the user's restaurant
     const existingDish = await prisma.dish.findUnique({

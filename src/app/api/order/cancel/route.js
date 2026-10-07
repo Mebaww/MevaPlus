@@ -22,11 +22,13 @@ export async function POST(req) {
       );
     }
 
+    const restaurantId = session.user.restaurantId;
+
     const updatedOrder = await prisma.$transaction(
       async (tx) => {
-        // Find the order to cancel and its visit/table
-        const orderToCancel = await tx.order.findUnique({
-          where: { id: orderId },
+        // Find the order to cancel and verify restaurant ownership
+        const orderToCancel = await tx.order.findFirst({
+          where: { id: orderId, restaurantId },
           select: { id: true, visitId: true, tableId: true, status: true },
         });
 
@@ -66,7 +68,7 @@ export async function POST(req) {
             where: { id: visitId },
             data: {
               endedAt: new Date(),
-              status: "closed", // optional, since you have VisitStatus enum
+              status: "closed",
             },
           });
 
@@ -78,14 +80,11 @@ export async function POST(req) {
           }
         }
 
-        // (Optional) If no active orders but some completed exist →
-        // leave visit open until cashier marks as paid
-
         return cancelledOrder;
       },
       {
-        timeout: 120_000, // max transaction time in ms (e.g., 2 minutes)
-        maxWait: 20_000, // max wait for a free connection before failing
+        timeout: 10_000,
+        maxWait: 5_000,
       }
     );
 

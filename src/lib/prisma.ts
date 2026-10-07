@@ -1,18 +1,15 @@
 
 import { PrismaClient } from "@prisma/client";
 
-const globalForPrisma = globalThis as any as { prisma?: PrismaClient };
+const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
-let prisma: PrismaClient; // Declare it as a local variable first
+export const prisma =
+  globalForPrisma.prisma ??
+  new PrismaClient({
+    log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
+  });
 
-if (process.env.NODE_ENV === "production") {
-  prisma = new PrismaClient();
-} else {
-  // Use a global variable in development to avoid creating new instances
-  if (!globalForPrisma.prisma) {
-    globalForPrisma.prisma = new PrismaClient();
-  }
-  prisma = globalForPrisma.prisma;
-}
+// Always store on globalThis to prevent connection pool exhaustion in serverless/warm lambdas
+globalForPrisma.prisma = prisma;
 
-export default prisma; // Now it's a default export
+export default prisma;

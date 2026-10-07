@@ -11,8 +11,11 @@ export async function PATCH(req, { params }) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 
+  const restaurantId = session.user.restaurantId;
+
   try {
-    const visitId = parseInt(params.id, 10);
+    const { id: rawId } = await params;
+    const visitId = parseInt(rawId, 10);
 
     if (!visitId || isNaN(visitId)) {
       return NextResponse.json(
@@ -31,163 +34,167 @@ export async function PATCH(req, { params }) {
       );
     }
 
-    const visit = await prisma.visit.findUnique({
-      where: { id: visitId },
-      include: {
-        orders: {
-          where: { status: { not: "cancelled" } },
-          include: {
-            items: {
-              where: { isVoided: false },
-              include: {
-                dish: {
-                  include: {
-                    addOns: { include: { addOn: true } },
-                  },
-                },
-                addOns: true,
-                modifierSelections: { include: { modifierOption: true } },
-              },
-            },
-            user: { select: { id: true, name: true, role: true } },
-          },
-        },
-        table: true,
-      },
-    });
-
-    if (!visit) {
-      return NextResponse.json({ error: "Visit not found" }, { status: 404 });
-    }
-
-    if (["paid", "closed"].includes(visit.status)) {
-      return NextResponse.json(
-        { error: `Visit is already ${visit.status}` },
-        { status: 400 }
-      );
-    }
-
-    // Compute total
-    const totalAmount = visit.orders.reduce(
-      (sum, order) => sum + order.total,
-      0
-    );
-
-    let visitClosed = false;
-
-    // Delivery orders → mark as paid + close immediately
- if (visit.type === "delivery") {
-  // Mark visit as closed
-  const updatedVisit = await prisma.visit.update({
-    where: { id: visitId },
-    data: {
-      status: "closed",
-      paidAt: new Date(),
-      endedAt: new Date(),
-      transactions: {
-        create: {
-          restaurantId: visit.restaurantId,
-          amount: totalAmount,
-          paymentType,
-        },
-      },
-    },
-    include: {
-      table: { select: { id: true, name: true, status: true } },
-      orders: {
-        where: { status: { not: "cancelled" } },
+    const result = await prisma.$transaction(async (tx) => {
+      const visit = await tx.visit.findFirst({
+        where: { id: visitId, restaurantId },
         include: {
-          user: { select: { id: true, name: true, role: true } },
-          items: {
-            where: { isVoided: false },
+          orders: {
+            where: { status: { not: "cancelled" } },
             include: {
-              dish: {
+              items: {
+                where: { isVoided: false },
                 include: {
-                  addOns: { include: { addOn: true } },
+                  dish: {
+                    include: {
+                      addOns: { include: { addOn: true } },
+                    },
+                  },
+                  addOns: true,
+                  modifierSelections: { include: { modifierOption: true } },
                 },
               },
-              addOns: true,
-              modifierSelections: { include: { modifierOption: true } },
+              user: { select: { id: true, name: true, role: true } },
             },
           },
+          table: true,
         },
-      },
-      transactions: true,
-    },
-  });
+      });
 
-  // Update all related orders → completed
-  await prisma.order.updateMany({
-    where: { visitId },
-    data: { status: "completed" },
-  });
+      if (!visit) {
+        throw new Error("NOT_FOUND");
+      }
 
-  // Free the table if exists
-  if (updatedVisit.table) {
-    await prisma.table.update({
-      where: { id: updatedVisit.table.id },
-      data: { status: "available" },
-    });
-  }
+      if (["paid", "closed"].includes(visit.status)) {
+        throw new Error(`ALREADY_${visit.status.toUpperCase()}`);
+      }
 
-  visitClosed = true;
+      // Compute total
+      const totalAmount = visit.orders.reduce(
+        (sum, order) => sum + order.total,
+        0
+      );
 
-  return NextResponse.json(
-    { success: true, visit: updatedVisit, visitClosed },
-    { status: 200 }
-  );
-}
+      let visitClosed = false;
 
-
-    // Dine-in → mark as paid only (billing continues until closed)
-    const updatedVisit = await prisma.visit.update({
-      where: { id: visitId },
-      data: {
-        status: "paid",
-        paidAt: new Date(),
-        transactions: {
-          create: {
-            restaurantId: visit.restaurantId,
-            amount: totalAmount,
-            paymentType,
+      // Delivery orders → mark as paid + close immediately
+      if (visit.type === "delivery") {
+        const updatedVisit = await tx.visit.update({
+          where: { id: visitId },
+          data: {
+            status: "closed",
+            paidAt: new Date(),
+            endedAt: new Date(),
+            transactions: {
+              create: {
+                restaurantId: visit.restaurantId,
+                amount: totalAmount,
+                paymentType,
+              },
+            },
           },
-        },
-      },
-      include: {
-        table: { select: { id: true, name: true, status: true } },
-        orders: {
-          where: { status: { not: "cancelled" } },
           include: {
-            user: { select: { id: true, name: true, role: true } },
-            items: {
-              where: { isVoided: false },
+            table: { select: { id: true, name: true, status: true } },
+            orders: {
+              where: { status: { not: "cancelled" } },
               include: {
-                dish: {
+                user: { select: { id: true, name: true, role: true } },
+                items: {
+                  where: { isVoided: false },
                   include: {
-                    addOns: { include: { addOn: true } },
+                    dish: {
+                      include: {
+                        addOns: { include: { addOn: true } },
+                      },
+                    },
+                    addOns: true,
+                    modifierSelections: { include: { modifierOption: true } },
                   },
                 },
-                addOns: true,
-                modifierSelections: { include: { modifierOption: true } },
               },
+            },
+            transactions: true,
+          },
+        });
+
+        // Update all related orders → completed
+        await tx.order.updateMany({
+          where: { visitId },
+          data: { status: "completed" },
+        });
+
+        // Free table if exists
+        if (updatedVisit.table) {
+          await tx.table.update({
+            where: { id: updatedVisit.table.id },
+            data: { status: "available" },
+          });
+        }
+
+        visitClosed = true;
+        return { visit: updatedVisit, visitClosed };
+      }
+
+      // Dine-in → mark as paid only
+      const updatedVisit = await tx.visit.update({
+        where: { id: visitId },
+        data: {
+          status: "paid",
+          paidAt: new Date(),
+          transactions: {
+            create: {
+              restaurantId: visit.restaurantId,
+              amount: totalAmount,
+              paymentType,
             },
           },
         },
-        transactions: true,
-      },
+        include: {
+          table: { select: { id: true, name: true, status: true } },
+          orders: {
+            where: { status: { not: "cancelled" } },
+            include: {
+              user: { select: { id: true, name: true, role: true } },
+              items: {
+                where: { isVoided: false },
+                include: {
+                  dish: {
+                    include: {
+                      addOns: { include: { addOn: true } },
+                    },
+                  },
+                  addOns: true,
+                  modifierSelections: { include: { modifierOption: true } },
+                },
+              },
+            },
+          },
+          transactions: true,
+        },
+      });
+
+      return { visit: updatedVisit, visitClosed: false };
     });
 
     return NextResponse.json(
-      { success: true, visit: updatedVisit, visitClosed },
+      { success: true, visit: result.visit, visitClosed: result.visitClosed },
       { status: 200 }
     );
   } catch (error) {
     console.error("Failed to approve visit:", error);
 
-    if (error.code === "P2025") {
+    if (error.message === "NOT_FOUND" || error.code === "P2025") {
       return NextResponse.json({ error: "Visit not found" }, { status: 404 });
+    }
+
+    if (error.message?.startsWith("ALREADY_")) {
+      const status = error.message.replace("ALREADY_", "").toLowerCase();
+      return NextResponse.json(
+        { error: `Visit is already ${status}` },
+        { status: 400 }
+      );
     }
 
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
+

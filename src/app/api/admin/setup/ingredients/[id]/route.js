@@ -7,20 +7,32 @@ import { authOptions } from "@/lib/authOptions";
 export async function PATCH(req, { params }) {
   try {
     const session = await getServerSession(authOptions);
-    // Check authentication
-    const allowedRoles = ["owner", "manager"]
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
+    const allowedRoles = ["owner", "manager"];
 
-    const { id } = params;
+    if (!session || !allowedRoles.includes(session.user?.role)) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+    }
+
+    const { id: rawId } = await params;
+    const id = Number(rawId);
+    const restaurantId = session.user.restaurantId;
+
+    if (!id || isNaN(id)) {
+      return NextResponse.json({ error: "Invalid ingredient ID" }, { status: 400 });
+    }
+
+    const existing = await prisma.ingredient.findFirst({
+      where: { id, restaurantId },
+    });
+
+    if (!existing) {
+      return NextResponse.json({ error: "Ingredient not found" }, { status: 404 });
+    }
+
     const body = await req.json();
 
     const updatedIngredient = await prisma.ingredient.update({
-      where: { id: Number(id) },
+      where: { id },
       data: {
         name: body.name,
         unitId: body.unitId ? Number(body.unitId) : undefined,
@@ -34,7 +46,7 @@ export async function PATCH(req, { params }) {
     return NextResponse.json(updatedIngredient);
   } catch (error) {
     console.error("Error updating ingredient:", error);
-    return new NextResponse("Error updating ingredient", { status: 500 });
+    return NextResponse.json({ error: "Error updating ingredient" }, { status: 500 });
   }
 }
 
@@ -42,13 +54,31 @@ export async function PATCH(req, { params }) {
 export async function DELETE(req, { params }) {
   try {
     const session = await getServerSession(authOptions);
-    if (!session) return new NextResponse("Unauthorized", { status: 401 });
+    const allowedRoles = ["owner", "manager"];
 
-    const { id } = params;
+    if (!session || !allowedRoles.includes(session.user?.role)) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+    }
+
+    const { id: rawId } = await params;
+    const id = Number(rawId);
+    const restaurantId = session.user.restaurantId;
+
+    if (!id || isNaN(id)) {
+      return NextResponse.json({ error: "Invalid ingredient ID" }, { status: 400 });
+    }
+
+    const existing = await prisma.ingredient.findFirst({
+      where: { id, restaurantId },
+    });
+
+    if (!existing) {
+      return NextResponse.json({ error: "Ingredient not found" }, { status: 404 });
+    }
 
     // Soft delete (set isDeleted=true)
     const deletedIngredient = await prisma.ingredient.update({
-      where: { id: Number(id) },
+      where: { id },
       data: {
         isDeleted: true,
         deletedAt: new Date(),

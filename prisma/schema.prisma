@@ -257,6 +257,9 @@ model Order {
   stockMovements StockMovement[]
 
   @@index([createdAt])
+  @@index([restaurantId, status])
+  @@index([restaurantId, createdAt])
+  @@index([visitId])
 }
 
 // ===== DISHES & MENU =====
@@ -356,6 +359,8 @@ model Visit {
 
   @@index([startedAt])
   @@index([status])
+  @@index([restaurantId, status])
+  @@index([tableId, restaurantId, endedAt])
 }
 
 // ===== TRANSACTIONS & SHIFTS =====

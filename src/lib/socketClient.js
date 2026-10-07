@@ -4,7 +4,11 @@ let socket;
 
 export function getSocket() {
   if (!socket) {
-    socket = io(process.env.SOCKET_SERVER_URL || "http://localhost:4000", {
+    const url =
+      process.env.NEXT_PUBLIC_SOCKET_URL ||
+      process.env.SOCKET_SERVER_URL ||
+      "http://localhost:4000";
+    socket = io(url, {
       transports: ["websocket"],
     });
   }

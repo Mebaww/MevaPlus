@@ -14,15 +14,17 @@ export async function GET() {
   const restaurantId = session.user.restaurantId;
 
   try {
-    // Ongoing visits: active or paid
-    const ongoingVisits = await prisma.visit.findMany({
-      where: { restaurantId, status: { in: ["active", "paid"] } },
+    const visits = await prisma.visit.findMany({
+      where: {
+        restaurantId,
+        status: { in: ["active", "paid", "billing"] },
+      },
       include: {
         orders: {
-         where: {status: { in: ["ordered", "preparing", "served", "ready"] } },
+          where: { status: { in: ["ordered", "preparing", "served", "ready"] } },
           include: {
             items: {
-              where: {isVoided: false}
+              where: { isVoided: false },
             },
             user: { select: { name: true } },
           },
@@ -33,24 +35,8 @@ export async function GET() {
       orderBy: { id: "desc" },
     });
 
-    // Billing visits: billing
-    const billingVisits = await prisma.visit.findMany({
-      where: { restaurantId, status: "billing" },
-      include: {
-        orders: {
-          where: {status: { in: ["ordered", "preparing", "served", "ready"] } },
-          include: {
-            items: {
-              where: {isVoided: false, }
-            },
-            user: { select: { name: true } },
-          },
-          orderBy: { id: "desc" },
-        },
-        table: true,
-      },
-      orderBy: { id: "desc" },
-    });
+    const ongoingVisits = visits.filter(v => v.status === "active" || v.status === "paid");
+    const billingVisits = visits.filter(v => v.status === "billing");
 
     return NextResponse.json({ ongoingVisits, billingVisits });
   } catch (err) {

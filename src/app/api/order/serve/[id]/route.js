@@ -4,64 +4,74 @@ import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
 
 export async function PATCH(req, { params }) {
-  const id = parseInt(params.id, 10);
   const session = await getServerSession(authOptions);
   const allowedRoles = ["cashier", "owner", "manager", "waiter"];
 
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
+  if (!session || !allowedRoles.includes(session?.user?.role)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
+
+  const restaurantId = session.user.restaurantId;
+  const { id: rawId } = await params;
+  const id = parseInt(rawId, 10);
+
   if (!id || isNaN(id)) {
-    return new Response("Missing or invalid orderId", { status: 400 });
+    return NextResponse.json({ error: "Missing or invalid orderId" }, { status: 400 });
   }
 
   try {
-    const existingOrder = await prisma.order.findUnique({
-      where: { id },
-    });
+    const updatedOrder = await prisma.$transaction(async (tx) => {
+      const existingOrder = await tx.order.findFirst({
+        where: { id, restaurantId },
+      });
 
-    if (!existingOrder) {
-      return new Response("Order not found", { status: 404 });
-    }
+      if (!existingOrder) {
+        throw new Error("Order not found");
+      }
 
-    const newStatus = "served"
-
-    const updatedOrder = await prisma.order.update({
-      where: { id },
-      data: { status: newStatus },
-      include: {
-        items: {
-          include: {
-            dish: true,
-            modifierSelections: {
-              include: {
-                modifierOption: true,
+      const order = await tx.order.update({
+        where: { id },
+        data: { status: "served" },
+        include: {
+          items: {
+            include: {
+              dish: true,
+              modifierSelections: {
+                include: {
+                  modifierOption: true,
+                },
               },
+              addOns: true,
             },
-            addOns: true,
           },
+          table: true,
+          user: true,
         },
-        table: true,
-        user: true,
-      },
+      });
+
+      if (order.tableId) {
+        await tx.visit.updateMany({
+          where: {
+            tableId: order.tableId,
+            restaurantId,
+            endedAt: null,
+          },
+          data: {
+            status: "billing",
+          },
+        });
+      }
+
+      return order;
     });
 
-    await prisma.visit.updateMany({
-      where: {
-        tableId: updatedOrder.tableId,
-        endedAt: null,
-      },
-      data: {
-        status: "billing",
-      },
-    });
-
-    return new Response(JSON.stringify(updatedOrder), { status: 200 });
+    return NextResponse.json(updatedOrder, { status: 200 });
   } catch (error) {
     console.error("Failed to update order status", error);
-    return new Response("Failed to update order", { status: 500 });
+    if (error.message === "Order not found") {
+      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
+    return NextResponse.json({ error: "Failed to update order" }, { status: 500 });
   }
 }
+

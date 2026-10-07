@@ -12,14 +12,25 @@ export async function POST(req) {
   }
 
   try {
-    const { visitId } = await req.json();
+    const body = await req.json();
+    let targetVisitId = body.visitId;
 
-    if (!visitId) {
+    if (!targetVisitId && body.orderId) {
+      const order = await prisma.order.findFirst({
+        where: { id: body.orderId, restaurantId: session.user.restaurantId },
+        select: { visitId: true },
+      });
+      targetVisitId = order?.visitId;
+    }
+
+    if (!targetVisitId) {
       return NextResponse.json(
-        { error: "Missing visitId" },
+        { error: "Missing visitId or orderId" },
         { status: 400 }
       );
     }
+
+    const visitId = targetVisitId;
 
     // Get restaurant settings first to avoid extra queries
     const restaurantSettings = await prisma.restaurantSettings.findUnique({
@@ -27,8 +38,8 @@ export async function POST(req) {
     });
 
     // Fetch the visit with all necessary data in one optimized query
-    const visit = await prisma.visit.findUnique({
-      where: { id: visitId },
+    const visit = await prisma.visit.findFirst({
+      where: { id: visitId, restaurantId: session.user.restaurantId },
       include: {
         orders: {
           where: { status: { not: "cancelled" } },

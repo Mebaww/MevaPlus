@@ -176,7 +176,10 @@ export const useOfflineCartStore = create(
 
           if (offlineOrder.actionType === 'status-update' && offlineOrder.id) {
             endpoint = offlineOrder.status === 'completed' ? '/api/order/complete' : '/api/order/cancel';
-            payload = { orderId: offlineOrder.id };
+            payload = {
+              orderId: offlineOrder.id,
+              ...(offlineOrder.visitId ? { visitId: offlineOrder.visitId } : {})
+            };
             eventType = 'order-status-update';
           } else {
             endpoint = '/api/order/create';

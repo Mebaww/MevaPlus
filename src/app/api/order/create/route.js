@@ -7,30 +7,30 @@ export async function POST(req) {
   const session = await getServerSession(authOptions);
   const allowedRoles = ["cashier", "owner", "manager", "waiter"];
 
-  if (!session || !allowedRoles.includes(session.user.role)) {
-    return new Response("Unauthorized", { status: 403 });
+  if (!session || !allowedRoles.includes(session.user?.role)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  }
+
+  const restaurantId = session.user.restaurantId;
+  const userId = session.user.id;
+
+  if (!restaurantId) {
+    return NextResponse.json(
+      { success: false, error: "User is not associated with a restaurant" },
+      { status: 400 }
+    );
   }
 
   try {
     const body = await req.json();
-    const { type, tableId, restaurantId, guests, createdAt, items, userId } =
-      body;
+    const { type, tableId, guests, createdAt, items } = body;
 
-    if (!userId)
-      return NextResponse.json(
-        { success: false, error: "User ID is required" },
-        { status: 400 }
-      );
-    if (!restaurantId)
-      return NextResponse.json(
-        { success: false, error: "Restaurant ID is required" },
-        { status: 400 }
-      );
-    if (!items || !Array.isArray(items) || items.length === 0)
+    if (!items || !Array.isArray(items) || items.length === 0) {
       return NextResponse.json(
         { success: false, error: "Order items are required" },
         { status: 400 }
       );
+    }
 
     // Determine initial order status
     const initialStatus = "ordered";
@@ -58,6 +58,15 @@ export async function POST(req) {
 
         // Always create/attach to a Visit
         if (type === "dine_in" && tableId) {
+          // Verify table exists and belongs to this restaurant
+          const table = await tx.table.findFirst({
+            where: { id: tableId, restaurantId, isDeleted: false },
+          });
+
+          if (!table) {
+            throw new Error("Table not found or does not belong to this restaurant");
+          }
+
           // For dine-in: attach to table’s active visit or create new one
           const existingVisit = await tx.visit.findFirst({
             where: { tableId, restaurantId, endedAt: null },
@@ -79,7 +88,7 @@ export async function POST(req) {
         } else {
           // For delivery/takeaway: just create a new visit
           const newVisit = await tx.visit.create({
-            data: { restaurantId, startedAt: new Date(), type },
+            data: { restaurantId, startedAt: new Date(), type: type || "delivery" },
           });
           visitId = newVisit.id;
         }
@@ -89,7 +98,7 @@ export async function POST(req) {
           data: {
             type,
             status: initialStatus,
-            guests,
+            guests: guests || 1,
             total,
             ...(createdAt && { createdAt: new Date(createdAt) }),
             ...(tableId && { table: { connect: { id: tableId } } }),
@@ -124,7 +133,7 @@ export async function POST(req) {
                   quantity: item.quantity ?? 0,
                   basePrice: item.basePrice ?? 0,
                   addOnsTotal,
-                  totalPrice: itemTotal, 
+                  totalPrice: itemTotal,
                   note: item.note ?? null,
                   addOns: {
                     create: (item.addOns ?? []).map((addon) => ({
@@ -175,8 +184,8 @@ export async function POST(req) {
         return createdOrder;
       },
       {
-        timeout: 120_000, // max transaction time in ms (e.g., 2 minutes)
-        maxWait: 20_000, // max wait for a free connection before failing
+        timeout: 15_000, // 15 seconds max transaction time
+        maxWait: 5_000,
       }
     );
 

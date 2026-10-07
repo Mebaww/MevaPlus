@@ -2,7 +2,8 @@ import prisma from "@/lib/prisma";
 import InviteSignupForm from "@/components/email/InviteSignupForm";
 
 export default async function InvitePage({ searchParams }) {
-  const token = searchParams.token;
+  const resolvedParams = await searchParams;
+  const token = resolvedParams?.token;
 
   if (!token) {
     return <div className="text-red-600 p-4">Invalid invite link.</div>;

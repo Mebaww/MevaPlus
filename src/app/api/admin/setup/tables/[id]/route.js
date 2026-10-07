@@ -35,17 +35,29 @@ export async function PUT(req, { params }) {
   const session = await getServerSession(authOptions);
   const allowedRoles = ["owner", "manager"];
 
-  // Check authentication
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
+  if (!session || !allowedRoles.includes(session.user?.role)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
+
+  const { id: rawId } = await params;
+  const tableId = parseInt(rawId, 10);
+  const restaurantId = session.user.restaurantId;
+
+  if (!tableId || isNaN(tableId)) {
+    return NextResponse.json({ error: "Invalid table ID" }, { status: 400 });
   }
 
   const { name, seats, shape } = await req.json();
-  const tableId = parseInt(params.id)
+
   try {
+    const existing = await prisma.table.findFirst({
+      where: { id: tableId, restaurantId },
+    });
+
+    if (!existing) {
+      return NextResponse.json({ error: "Table not found" }, { status: 404 });
+    }
+
     const updated = await prisma.table.update({
       where: { id: tableId },
       data: { name, seats: Number(seats), shape },
@@ -58,19 +70,29 @@ export async function PUT(req, { params }) {
 
 export async function DELETE(req, { params }) {
   const session = await getServerSession(authOptions);
-
   const allowedRoles = ["owner", "manager"];
 
-  // Check authentication
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
+  if (!session || !allowedRoles.includes(session.user?.role)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
+
+  const { id: rawId } = await params;
+  const id = parseInt(rawId, 10);
+  const restaurantId = session.user.restaurantId;
+
+  if (!id || isNaN(id)) {
+    return NextResponse.json({ error: "Invalid table ID" }, { status: 400 });
   }
-  const id = parseInt(params.id);
 
   try {
+    const existing = await prisma.table.findFirst({
+      where: { id, restaurantId },
+    });
+
+    if (!existing) {
+      return NextResponse.json({ error: "Table not found" }, { status: 404 });
+    }
+
     // Attempt to hard delete the table first
     await prisma.table.delete({
       where: { id },
