@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import TableGridClient from "./TableGridClient";
 import axios from "axios";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -9,15 +9,22 @@ import { useCacheUpdater } from "@/hooks/useCacheUpdater";
 import { useSession } from "next-auth/react";
 import { useSocket } from "@/hooks/use-socket";
 import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
+import { RestaurantSettingsSummary, Table, VisitSummary } from "@/types/pos";
+
+interface TableDataResponse {
+  tables: Table[];
+  visits: VisitSummary[];
+  settings?: RestaurantSettingsSummary;
+}
 
 export default function TableGrid() {
   const { data: session } = useSession();
   const restaurantId = session?.user?.restaurantId;
   const { socket, isConnected } = useSocket(restaurantId);
 
-  const [data, setData] = useState({ tables: [], visits: [] });
+  const [data, setData] = useState<TableDataResponse>({ tables: [], visits: [] });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
 
   useCacheUpdater();
 
@@ -28,7 +35,7 @@ export default function TableGrid() {
 
     // Try cache first for instant loading
     try {
-      const cached = await tableCache.get(restaurantId);
+      const cached = (await tableCache.get(restaurantId)) as TableDataResponse | null;
       if (cached) {
         setData(cached);
       }
@@ -40,7 +47,7 @@ export default function TableGrid() {
     if (typeof navigator !== "undefined" && navigator.onLine) {
       try {
         const res = await axios.get("/api/waiter/tables");
-        const freshData = unwrapApiData(res.data);
+        const freshData = unwrapApiData(res.data) as TableDataResponse;
 
         setData(freshData);
         await tableCache.set(freshData, restaurantId);
@@ -81,14 +88,14 @@ export default function TableGrid() {
         fetchTableData();
       };
 
-      socket.on("order-status-update", onTableUpdate);
-      socket.on("order-approved", onTableUpdate);
-      socket.on("order-placed", onTableUpdate);
+      socket.on?.("order-status-update", onTableUpdate);
+      socket.on?.("order-approved", onTableUpdate);
+      socket.on?.("order-placed", onTableUpdate);
 
       return () => {
-        socket.off("order-status-update", onTableUpdate);
-        socket.off("order-approved", onTableUpdate);
-        socket.off("order-placed", onTableUpdate);
+        socket.off?.("order-status-update", onTableUpdate);
+        socket.off?.("order-approved", onTableUpdate);
+        socket.off?.("order-placed", onTableUpdate);
       };
     }
   }, [socket, isConnected, fetchTableData]);

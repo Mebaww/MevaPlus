@@ -1,8 +1,10 @@
+import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant, toBoundedString, toPositiveInt } from "@/lib/api";
 import { fromCents, multiplyCents, toCents } from "@/lib/money";
 import { lockVisit } from "@/lib/visit-lock";
 import { rateLimit } from "@/lib/rate-limit";
+import { Prisma } from "@prisma/client";
 
 const ALLOWED_ROLES = ["cashier", "owner", "manager", "waiter"];
 const ALLOWED_TYPES = new Set(["dine_in", "delivery"]);
@@ -19,9 +21,9 @@ const ORDER_INCLUDE = {
   user: {
     select: { id: true, name: true, personalPhone: true, role: true },
   },
-};
+} satisfies Prisma.OrderInclude;
 
-function findExistingOrder(restaurantId, offlineId) {
+function findExistingOrder(restaurantId: number, offlineId: string) {
   if (!offlineId) return null;
   return prisma.order.findFirst({
     where: { restaurantId, offlineId },
@@ -29,7 +31,41 @@ function findExistingOrder(restaurantId, offlineId) {
   });
 }
 
-export async function POST(req) {
+interface CreateOrderItemAddOn {
+  addOnId?: number | string;
+  id?: number | string;
+  quantity?: number;
+}
+
+interface CreateOrderItemModifierOption {
+  modifierOptionId?: number | string;
+  id?: number | string;
+  quantity?: number;
+}
+
+interface CreateOrderItemModifierGroup {
+  groupId?: number | string;
+  id?: number | string;
+  options?: CreateOrderItemModifierOption[];
+}
+
+interface CreateOrderItemInput {
+  dishId?: number | string;
+  quantity?: number;
+  note?: string | null;
+  addOns?: CreateOrderItemAddOn[];
+  modifiers?: CreateOrderItemModifierGroup[];
+}
+
+interface CreateOrderRequestBody {
+  type?: "dine_in" | "delivery";
+  tableId?: number | string | null;
+  guests?: number;
+  offlineId?: string | null;
+  items?: CreateOrderItemInput[];
+}
+
+export async function POST(req: NextRequest) {
   const context = await requireTenant(ALLOWED_ROLES);
   if (context.error) return context.error;
 
@@ -40,9 +76,9 @@ export async function POST(req) {
     return jsonError("Too many order requests. Please wait a moment.", 429);
   }
 
-  let body;
+  let body: CreateOrderRequestBody;
   try {
-    body = await req.json();
+    body = (await req.json()) as CreateOrderRequestBody;
   } catch {
     return jsonError("Invalid JSON body", 400);
   }
@@ -85,11 +121,11 @@ export async function POST(req) {
   if (normalizedOfflineId) {
     const existing = await findExistingOrder(restaurantId, normalizedOfflineId);
     if (existing) {
-        return jsonSuccess({ order: existing, idempotent: true });
+      return jsonSuccess({ order: existing, idempotent: true });
     }
   }
 
-  const requestedDishIds = [];
+  const requestedDishIds: number[] = [];
   for (const item of items) {
     const dishId = toPositiveInt(item?.dishId);
     if (!dishId) return jsonError("Every order item must reference a valid dish", 400);
@@ -119,10 +155,10 @@ export async function POST(req) {
   const dishMap = new Map(dishes.map((dish) => [dish.id, dish]));
 
   let orderTotalCents = 0;
-  const processedItems = [];
+  const processedItems: Prisma.OrderItemCreateWithoutOrderInput[] = [];
 
   for (const item of items) {
-    const dish = dishMap.get(toPositiveInt(item.dishId));
+    const dish = dishMap.get(toPositiveInt(item.dishId)!);
     if (!dish || !dish.available) {
       return jsonError("One or more dishes are unavailable for this restaurant", 400);
     }
@@ -130,9 +166,10 @@ export async function POST(req) {
     const quantity = toPositiveInt(item.quantity) ?? 1;
     if (quantity > 100) return jsonError("Item quantity is too large", 400);
 
-    const note = item.note === undefined || item.note === null
-      ? null
-      : toBoundedString(String(item.note), { min: 0, max: 500 });
+    const note =
+      item.note === undefined || item.note === null
+        ? null
+        : toBoundedString(String(item.note), { min: 0, max: 500 });
     if (item.note !== undefined && item.note !== null && note === null) {
       return jsonError("Item notes cannot exceed 500 characters", 400);
     }
@@ -181,7 +218,7 @@ export async function POST(req) {
 
     const requestedGroups = Array.isArray(item.modifiers) ? item.modifiers : [];
     const modifierSelections = [];
-    const selectedGroupIds = new Set();
+    const selectedGroupIds = new Set<number>();
     let modifiersTotalCents = 0;
 
     for (const requestedGroup of requestedGroups) {
@@ -281,7 +318,7 @@ export async function POST(req) {
     }
 
     processedItems.push({
-      dishId: dish.id,
+      dish: { connect: { id: dish.id } },
       name: dish.name,
       quantity,
       basePrice: fromCents(dishPriceCents),
@@ -306,10 +343,10 @@ export async function POST(req) {
   try {
     const newOrder = await prisma.$transaction(
       async (tx) => {
-        let visitId;
+        let visitId: number;
 
         if (type === "dine_in") {
-          const tables = await tx.$queryRaw`
+          const tables = await tx.$queryRaw<Array<{ id: number }>>`
             SELECT id FROM "Table"
             WHERE id = ${parsedTableId}
               AND "restaurantId" = ${restaurantId}
@@ -353,7 +390,7 @@ export async function POST(req) {
             visitId = newVisit.id;
 
             await tx.table.update({
-              where: { id: parsedTableId },
+              where: { id: parsedTableId! },
               data: { status: "on_dine" },
             });
           }
@@ -374,7 +411,7 @@ export async function POST(req) {
             offlineId: normalizedOfflineId,
             ...(type === "dine_in" ? { tableId: parsedTableId } : {}),
             visitId,
-            userId: user.id,
+            userId: Number(user.id),
             restaurantId,
             items: { create: processedItems },
           },
@@ -385,15 +422,16 @@ export async function POST(req) {
     );
 
     return jsonSuccess({ order: newOrder }, { status: 201 });
-  } catch (error) {
-    if (error?.code === "P2002" && normalizedOfflineId) {
+  } catch (error: unknown) {
+    const err = error as { code?: string; message?: string };
+    if (err?.code === "P2002" && normalizedOfflineId) {
       const existing = await findExistingOrder(restaurantId, normalizedOfflineId);
       if (existing) {
-      return jsonSuccess({ order: existing, idempotent: true });
+        return jsonSuccess({ order: existing, idempotent: true });
       }
     }
 
-    if (error?.message === "TABLE_NOT_FOUND") {
+    if (err?.message === "TABLE_NOT_FOUND") {
       return jsonError("Table not found in this restaurant", 400);
     }
 

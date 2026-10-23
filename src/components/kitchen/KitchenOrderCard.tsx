@@ -1,19 +1,27 @@
 "use client";
 
+import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { formatDistanceToNow } from "date-fns";
-import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import axios from "axios";
 import { useSession } from "next-auth/react";
 import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
 import { Badge } from "../ui/badge";
+import { OrderStatus, OrderSummary } from "@/types/pos";
+import { SocketLike } from "@/types/cart";
 
-export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
-  const [order, setOrder] = useState(initialOrder);
+export interface KitchenOrderCardProps {
+  order: OrderSummary;
+  socket?: SocketLike;
+  isConnected?: boolean;
+}
+
+export function KitchenOrderCard({ order: initialOrder, socket, isConnected }: KitchenOrderCardProps) {
+  const [order, setOrder] = useState<OrderSummary>(initialOrder);
   const [loading, setLoading] = useState(false);
   const { data: session } = useSession();
-  const restaurantId = session?.user.restaurantId;
+  const restaurantId = session?.user?.restaurantId;
 
   // Sync with external changes (API fetch or socket)
   useEffect(() => {
@@ -26,7 +34,7 @@ export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
     addSuffix: true,
   });
 
-  const updateStatus = async (nextStatus) => {
+  const updateStatus = async (nextStatus: OrderStatus) => {
     if (!isConnected || !socket) {
       toast.error("Real-time updates unavailable. Refresh manually.");
       return;
@@ -40,7 +48,7 @@ export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
       const res = await axios.patch(`/api/kitchen/${order.id}`, {
         status: nextStatus,
       });
-      const updatedOrder = unwrapApiData(res.data);
+      const updatedOrder = unwrapApiData(res.data) as OrderSummary;
 
       toast.success(`Order marked as ${nextStatus}`);
       socket.emit("order-status-update", {
@@ -59,10 +67,7 @@ export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
     <div className="border rounded-xl p-4 shadow-sm bg-background space-y-3">
       {/* Header: Table + Time */}
       <div className="flex justify-between items-center text-sm font-medium">
-      
-           <Badge variant={'outline'}>{order.table?.name || "Delivery"}</Badge>{" "}
-          · Guests {order.guests}
-       
+        <Badge variant={"outline"}>{order.table?.name || "Delivery"}</Badge> · Guests {order.guests}
         <span className="text-muted-foreground">{timeWaiting}</span>
       </div>
 
@@ -81,7 +86,7 @@ export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
             )}
 
             {/* Modifiers */}
-            {item.modifierSelections?.length > 0 && (
+            {item.modifierSelections && item.modifierSelections.length > 0 && (
               <div className="text-xs text-muted-foreground mt-1">
                 <span className="font-semibold">Mods:</span>
                 <ul className="ml-2 list-disc">
@@ -93,7 +98,7 @@ export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
             )}
 
             {/* Add-ons */}
-            {item.addOns?.length > 0 && (
+            {item.addOns && item.addOns.length > 0 && (
               <div className="text-xs text-muted-foreground mt-1">
                 <span className="font-semibold">Add-ons:</span>
                 <ul className="ml-2 list-disc">

@@ -1,16 +1,24 @@
 "use client";
 
+import React from "react";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { VisitSummary } from "@/types/pos";
 
-export default function ViewOrderDialog({ open, onClose, visit }) {
+export interface ViewOrderDialogProps {
+  open: boolean;
+  onClose: (open: boolean) => void;
+  visit: VisitSummary | null;
+}
+
+export default function ViewOrderDialog({ open, onClose, visit }: ViewOrderDialogProps) {
   if (!visit) return null;
 
-  const visitTotal = visit.orders.reduce((sum, o) => sum + (o.total || 0), 0);
+  const visitTotal = (visit.orders || []).reduce((sum, o) => sum + (o.total || 0), 0);
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -33,7 +41,6 @@ export default function ViewOrderDialog({ open, onClose, visit }) {
               >
                 <div className="flex justify-between items-start mb-3">
                   <div>
-                   
                     <p className="text-sm text-muted-foreground capitalize">
                       Taken by:{" "}
                       <span className="font-medium">
@@ -52,7 +59,7 @@ export default function ViewOrderDialog({ open, onClose, visit }) {
                       className={`px-2 py-1 rounded text-xs font-medium block mb-1 ${
                         order.status === "completed"
                           ? "bg-green-100 text-green-800"
-                          : order.status === "canceled"
+                          : order.status === "cancelled"
                             ? "bg-red-100 text-red-800"
                             : "bg-blue-100 text-blue-800"
                       }`}
@@ -92,7 +99,7 @@ export default function ViewOrderDialog({ open, onClose, visit }) {
                             Note: {item.note}
                           </p>
                         )}
-                        {item.modifierSelections?.length > 0 && (
+                        {item.modifierSelections && item.modifierSelections.length > 0 && (
                           <div className="mt-1 space-y-1 text-xs text-muted-foreground">
                             {item.modifierSelections.map((selection) => (
                               <div key={selection.id}>
@@ -100,10 +107,10 @@ export default function ViewOrderDialog({ open, onClose, visit }) {
                                   {selection.modifierGroup?.name}:
                                 </span>{" "}
                                 {selection.modifierOption?.name}
-                                {selection.quantity > 1
+                                {selection.quantity && selection.quantity > 1
                                   ? ` (${selection.quantity}x)`
                                   : ""}
-                                {selection.modifierOption?.price > 0
+                                {selection.modifierOption?.price && selection.modifierOption.price > 0
                                   ? ` (+${selection.modifierOption.price.toLocaleString(
                                       "en-US",
                                       {
@@ -117,7 +124,7 @@ export default function ViewOrderDialog({ open, onClose, visit }) {
                           </div>
                         )}
 
-                        {item.addOns?.length > 0 && (
+                        {item.addOns && item.addOns.length > 0 && (
                           <div className="text-xs text-muted-foreground mt-1">
                             Add-ons:{" "}
                             {item.addOns

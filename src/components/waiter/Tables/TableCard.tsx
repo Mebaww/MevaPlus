@@ -3,8 +3,9 @@
 import React, { useState, useCallback, useEffect } from "react";
 import { MoreVertical } from "lucide-react";
 import TableActionDialog from "./TableActionModal";
+import { Dish, RestaurantSettingsSummary, TableStatus, VisitSummary } from "@/types/pos";
 
-const getStatusColor = (status) => {
+const getStatusColor = (status: TableStatus) => {
   switch (status) {
     case "available":
       return "bg-green-100 text-green-700";
@@ -16,6 +17,20 @@ const getStatusColor = (status) => {
       return "bg-gray-100 text-gray-600";
   }
 };
+
+export interface TableCardProps {
+  id: number;
+  name: string;
+  status?: TableStatus;
+  shape?: string | null;
+  capacity?: number | null;
+  dishes?: Dish[];
+  selected?: boolean;
+  visits?: VisitSummary[];
+  onSelect?: () => void;
+  settings?: RestaurantSettingsSummary;
+  onVisitClosed?: (closedVisitId: number) => void;
+}
 
 export default function TableCard({
   id,
@@ -29,10 +44,10 @@ export default function TableCard({
   onSelect,
   settings,
   onVisitClosed,
-}) {
+}: TableCardProps) {
   const [showModal, setShowModal] = useState(false);
-  const [localVisits, setLocalVisits] = useState(visits);
-  const [localStatus, setLocalStatus] = useState(status);
+  const [localVisits, setLocalVisits] = useState<VisitSummary[]>(visits);
+  const [localStatus, setLocalStatus] = useState<TableStatus>(status);
 
   // Keep state in sync when props change
   useEffect(() => {
@@ -40,7 +55,7 @@ export default function TableCard({
     setLocalStatus(status);
   }, [visits, status]);
 
-  const openModal = useCallback((e) => {
+  const openModal = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
     setShowModal(true);
   }, []);
@@ -58,7 +73,7 @@ export default function TableCard({
       ? "In Use"
       : localStatus.charAt(0).toUpperCase() + localStatus.slice(1);
 
-  //  Count all active orders (including offline)
+  // Count all active orders (including offline)
   const totalActiveOrders = localVisits.reduce((acc, visit) => {
     if (visit.endedAt) return acc;
 
@@ -68,12 +83,12 @@ export default function TableCard({
     return acc + (activeOrdersInVisit?.length || 0);
   }, 0);
 
-  //  Check for offline orders
+  // Check for offline orders
   const hasOfflineOrders = localVisits.some((visit) =>
     visit.orders?.some((o) => o.offline)
   );
 
-  //  Update table status when active visits change
+  // Update table status when active visits change
   useEffect(() => {
     const hasActiveVisit = localVisits.some((visit) => {
       if (visit.endedAt) return false;
@@ -85,7 +100,7 @@ export default function TableCard({
       return hasActiveOrders;
     });
 
-    const newStatus = hasActiveVisit ? "on_dine" : "available";
+    const newStatus: TableStatus = hasActiveVisit ? "on_dine" : "available";
     if (newStatus !== localStatus) setLocalStatus(newStatus);
   }, [localVisits, localStatus]);
 
@@ -127,7 +142,7 @@ export default function TableCard({
           </button>
         )}
 
-        {/*  Active order count badge */}
+        {/* Active order count badge */}
         {totalActiveOrders > 0 && (
           <span
             className="absolute top-2 left-2 text-xs font-semibold text-white bg-primary px-2 py-0.5 rounded-full shadow-sm select-none"
@@ -137,7 +152,7 @@ export default function TableCard({
           </span>
         )}
 
-        {/*  Offline order indicator */}
+        {/* Offline order indicator */}
         {hasOfflineOrders && (
           <span
             className="absolute bottom-2 right-2 text-[10px] bg-yellow-200 text-yellow-800 px-1.5 py-0.5 rounded font-medium shadow-sm select-none"

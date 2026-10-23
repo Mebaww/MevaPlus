@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -35,6 +35,19 @@ import AddOnModal from "../../shared/Cart/addOnModal";
 import ViewOrderDialog from "./ViewOrderDialog";
 import { useCartStore } from "@/lib/store/cart";
 import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
+import { Dish, OrderSummary, PaymentType, RestaurantSettingsSummary, VisitSummary } from "@/types/pos";
+
+export interface TableActionDialogProps {
+  open: boolean;
+  onClose: () => void;
+  tableId: number;
+  tableName: string;
+  settings?: RestaurantSettingsSummary;
+  visits?: VisitSummary[];
+  visitIds?: number[];
+  dishes?: Dish[];
+  onVisitClosed?: (closedVisitId: number) => void;
+}
 
 export default function TableActionDialog({
   open,
@@ -43,13 +56,15 @@ export default function TableActionDialog({
   tableName,
   settings,
   visits = [],
-}) {
+  onVisitClosed,
+}: TableActionDialogProps) {
   const router = useRouter();
   const { data: session } = useSession();
   const restaurantId = session?.user?.restaurantId;
   const { socket, isConnected } = useSocket(restaurantId);
+
   const assigntable = useCartStore((s) => s.assignTable);
-  const [selectedVisit, setSelectedVisit] = useState(null);
+  const [selectedVisit, setSelectedVisit] = useState<VisitSummary | null>(null);
   const [loading, setLoading] = useState(false);
 
   // Dialog states
@@ -57,25 +72,24 @@ export default function TableActionDialog({
   const [showViewOrder, setShowViewOrder] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
-  const [paymentType, setPaymentType] = useState("cash");
+  const [paymentType, setPaymentType] = useState<PaymentType>("cash");
 
   const isMounted = useRef(true);
 
-  //  Define role-based permissions
+  // Define role-based permissions
+  const userRole = session?.user?.role;
   const canManageTable = useMemo(
-    () => ["owner", "manager", "cashier"].includes(session?.user?.role),
-    [session?.user?.role]
+    () => userRole === "owner" || userRole === "manager" || userRole === "cashier",
+    [userRole]
   );
 
-  //  Waiter-specific permissions based on settings
+  // Waiter-specific permissions based on settings
   const canWaiterMarkPaid =
-    session?.user?.role === "waiter" &&
-    settings?.waiterCanMarkVisitAsPaid === true;
+    userRole === "waiter" && settings?.waiterCanMarkVisitAsPaid === true;
 
-  //  Final computed permissions
+  // Final computed permissions
   const canMarkAsPaid = canManageTable || canWaiterMarkPaid;
-  const canReleaseTable =
-    canManageTable || session?.user?.role === "waiter";
+  const canReleaseTable = canManageTable || userRole === "waiter";
 
   // Auto-select the only visit if just one exists
   useEffect(() => {
@@ -89,11 +103,13 @@ export default function TableActionDialog({
   // Gather add-ons for AddOnModal
   const allAvailableAddOns = useMemo(() => {
     if (!selectedVisit) return [];
-    const map = new Map();
+    const map = new Map<number | string, unknown>();
     selectedVisit.orders.forEach((order) => {
       order.items.forEach((item) => {
-        item.dish?.addOns?.forEach(({ addOn }) => {
-          if (!map.has(addOn.id)) map.set(addOn.id, addOn);
+        item.addOns?.forEach((addOn) => {
+          if (addOn.addOnId && !map.has(addOn.addOnId)) {
+            map.set(addOn.addOnId, addOn);
+          }
         });
       });
     });
@@ -102,11 +118,13 @@ export default function TableActionDialog({
 
   const initialSelectedAddOns = useMemo(() => {
     if (!selectedVisit) return {};
-    const selected = {};
+    const selected: Record<string | number, number> = {};
     selectedVisit.orders.forEach((order) => {
       order.items.forEach((item) => {
         item.addOns?.forEach(({ addOnId, quantity }) => {
-          selected[addOnId] = (selected[addOnId] || 0) + quantity;
+          if (addOnId) {
+            selected[addOnId] = (selected[addOnId] || 0) + quantity;
+          }
         });
       });
     });
@@ -115,32 +133,32 @@ export default function TableActionDialog({
 
   const placeholderDishId = useMemo(() => {
     for (const order of selectedVisit?.orders || []) {
-      if (order.items?.length) return order.items[0].dishId;
+      if (order.items?.length && order.items[0].dishId) return order.items[0].dishId;
     }
     return null;
   }, [selectedVisit]);
 
-  //  Assign new order
+  // Assign new order
   const handleAssignNewOrder = () => {
     router.push("/waiter");
     assigntable({ id: tableId, name: tableName });
   };
 
   // Mark visit as paid
-  const handleMarkAsPaid = async (paymentType, verificationId) => {
+  const handleMarkAsPaid = async (paymentTypeValue: PaymentType, verificationId?: number | string | null) => {
     if (!selectedVisit) return;
     setLoading(true);
     try {
       const response = await axios.patch(
         `/api/order/approve/cashier/${selectedVisit.id}`,
-        { paymentType, verificationId }
+        { paymentType: paymentTypeValue, verificationId }
       );
-      const data = unwrapApiData(response.data);
+      const data = unwrapApiData(response.data) as { visit: VisitSummary };
       setSelectedVisit(data.visit);
       if (socket && isConnected) {
         socket.emit("visit-paid", { visit: data.visit, room: restaurantId });
       }
-      toast.success(`Visit marked as paid (${paymentType}) successfully!`);
+      toast.success(`Visit marked as paid (${paymentTypeValue}) successfully!`);
       setShowPaymentDialog(false);
     } catch (err) {
       console.error("Mark as paid failed", err);
@@ -150,8 +168,8 @@ export default function TableActionDialog({
     }
   };
 
-  // 🔹 Cancel order (from cancel dialog)
-  const handleCancelOrder = async (orderId) => {
+  // Cancel order (from cancel dialog)
+  const handleCancelOrder = async (orderId: number) => {
     const order = visitOrders.find((o) => o.id === orderId);
 
     // Check if order is already being prepared
@@ -163,7 +181,7 @@ export default function TableActionDialog({
     setLoading(true);
     try {
       const response = await axios.post("/api/order/cancel", { orderId });
-      const updatedOrder = unwrapApiData(response.data);
+      const updatedOrder = unwrapApiData(response.data) as OrderSummary;
 
       // Emit as order-status-update with cancelled status
       if (socket && isConnected) {
@@ -174,22 +192,26 @@ export default function TableActionDialog({
       }
 
       toast.success(`Order #${updatedOrder.id} canceled.`);
-      
-      // Manually update selectedVisit's orders
-      setSelectedVisit(prev => ({
-        ...prev,
-        orders: prev.orders.map(o => o.id === orderId ? { ...o, status: "cancelled" } : o)
-      }));
 
-      // Close the main dialog if all remaining active orders are cancelled
-      const remainingActiveOrders = visitOrders.filter(o => o.id !== orderId && o.status !== "cancelled");
+      // Manually update selectedVisit's orders
+      setSelectedVisit((prev) =>
+        prev
+          ? {
+              ...prev,
+              orders: prev.orders.map((o) =>
+                o.id === orderId ? { ...o, status: "cancelled" as const } : o
+              ),
+            }
+          : null
+      );
+
+      // Close the cancel dialog if all remaining active orders are cancelled
+      const remainingActiveOrders = visitOrders.filter(
+        (o) => o.id !== orderId && o.status !== "cancelled"
+      );
       if (remainingActiveOrders.length === 0) {
         setShowCancelDialog(false);
-        // Note: Decided not to close the main dialog on all orders cancelled, 
-        // as the visit may still be 'open' until released/paid.
       }
-
-
     } catch (err) {
       console.error("Cancel failed", err);
       toast.error(getApiErrorMessage(err, "Cancel failed"));
@@ -198,7 +220,7 @@ export default function TableActionDialog({
     }
   };
 
-  //  Release table
+  // Release table
   const handleReleaseTable = async () => {
     if (!selectedVisit) return;
 
@@ -217,6 +239,7 @@ export default function TableActionDialog({
         socket.emit("visit-closed", { visit: selectedVisit, room: restaurantId });
       }
       toast.success("Table released successfully!");
+      onVisitClosed?.(selectedVisit.id);
       onClose();
     } catch (err) {
       console.error("Release table failed", err);
@@ -241,7 +264,9 @@ export default function TableActionDialog({
     }
   }, [open]);
 
-  useEffect(() => () => (isMounted.current = false), []);
+  useEffect(() => () => {
+    isMounted.current = false;
+  }, []);
 
   return (
     <>
@@ -368,7 +393,7 @@ export default function TableActionDialog({
           </AlertDialogHeader>
 
           <div className="mt-4">
-            <Select value={paymentType} onValueChange={setPaymentType}>
+            <Select value={paymentType} onValueChange={(val: string) => setPaymentType(val as PaymentType)}>
               <SelectTrigger className="w-full">
                 <SelectValue placeholder="Select payment method" />
               </SelectTrigger>
@@ -389,8 +414,8 @@ export default function TableActionDialog({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      
-      {/* Cancel Orders Dialog (Copied from second snippet) */}
+
+      {/* Cancel Orders Dialog */}
       {showCancelDialog && selectedVisit && (
         <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
           <DialogContent className="max-w-md">
@@ -400,56 +425,58 @@ export default function TableActionDialog({
               </DialogTitle>
             </DialogHeader>
             <div className="space-y-2 max-h-[70vh] overflow-y-auto">
-              {visitOrders.filter(o => o.status !== "cancelled" && o.status !== "completed").map((order) => (
-                <div
-                  key={order.id}
-                  className="flex items-center justify-between border p-2 rounded-md"
-                >
-                  <div>
-                    <p className="text-sm font-medium">
-                      Order:
-                      <br />
-                      {order.items.map((item, i) => (
-                        <span key={i}>
-                          {item.dish?.name || item.name}
-                          <br />
-                        </span>
-                      ))}
-                    </p>
-                    <p className="text-xs text-gray-500 capitalize">
-                      {order.status} • {order.items.length} items
-                      {["preparing", "ready", "served"].includes(
-                        order.status
-                      ) && (
-                        <span className="text-orange-600 ml-1">
-                          (Being prepared)
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    onClick={() => handleCancelOrder(order.id)}
-                    disabled={
-                      loading ||
-                      [
-                        "preparing",
-                        "ready",
-                        "served",
-                        "completed",
-                        "cancelled",
-                      ].includes(order.status)
-                    }
+              {visitOrders
+                .filter((o) => o.status !== "cancelled" && o.status !== "completed")
+                .map((order) => (
+                  <div
+                    key={order.id}
+                    className="flex items-center justify-between border p-2 rounded-md"
                   >
-                    {["preparing", "ready", "served"].includes(order.status)
-                      ? "Cannot Cancel"
-                      : "Cancel"}
-                  </Button>
-                </div>
-              ))}
-              {visitOrders.filter(o => o.status !== "cancelled" && o.status !== "completed").length === 0 && (
-                <p className="text-center text-sm text-muted-foreground py-4">No active orders to cancel.</p>
+                    <div>
+                      <div className="text-sm font-medium">
+                        Order:
+                        <br />
+                        {order.items.map((item, i) => (
+                          <span key={i}>
+                            {item.dish?.name || item.name}
+                            <br />
+                          </span>
+                        ))}
+                      </div>
+                      <p className="text-xs text-gray-500 capitalize">
+                        {order.status} • {order.items.length} items
+                        {["preparing", "ready", "served"].includes(order.status) && (
+                          <span className="text-orange-600 ml-1">
+                            (Being prepared)
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => handleCancelOrder(order.id)}
+                      disabled={
+                        loading ||
+                        [
+                          "preparing",
+                          "ready",
+                          "served",
+                          "completed",
+                          "cancelled",
+                        ].includes(order.status)
+                      }
+                    >
+                      {["preparing", "ready", "served"].includes(order.status)
+                        ? "Cannot Cancel"
+                        : "Cancel"}
+                    </Button>
+                  </div>
+                ))}
+              {visitOrders.filter((o) => o.status !== "cancelled" && o.status !== "completed").length === 0 && (
+                <p className="text-center text-sm text-muted-foreground py-4">
+                  No active orders to cancel.
+                </p>
               )}
             </div>
           </DialogContent>
@@ -459,9 +486,18 @@ export default function TableActionDialog({
   );
 }
 
-function ActionButton({ label, icon, onClick, disabled, className }) {
+interface ActionButtonProps {
+  label: string;
+  icon: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  className?: string;
+}
+
+function ActionButton({ label, icon, onClick, disabled, className }: ActionButtonProps) {
   return (
     <button
+      type="button"
       onClick={onClick}
       disabled={disabled}
       className={`flex flex-col items-center justify-center p-3 text-white rounded-xl disabled:opacity-50 transition-colors ${className}`}

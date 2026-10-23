@@ -1,14 +1,19 @@
+import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { canCancelOrder } from "@/lib/order-status";
 import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
 
 const ALLOWED_ROLES = ["cashier", "owner", "manager", "waiter"];
 
-export async function POST(req) {
+interface CancelOrderRequestBody {
+  orderId?: number | string;
+}
+
+export async function POST(req: NextRequest) {
   const context = await requireTenant(ALLOWED_ROLES);
   if (context.error) return context.error;
 
-  let body;
+  let body: CancelOrderRequestBody;
   try {
     body = await req.json();
   } catch {
@@ -32,7 +37,7 @@ export async function POST(req) {
   if (orderToCancel.status === "cancelled") {
     return jsonSuccess(null, { message: "Order is already cancelled" });
   }
-  if (["paid", "closed"].includes(orderToCancel.visit.status)) {
+  if (orderToCancel.visit && ["paid", "closed"].includes(orderToCancel.visit.status)) {
     return jsonError("Cannot cancel orders on a paid or closed visit", 400);
   }
   if (!canCancelOrder(orderToCancel.status)) {
@@ -56,29 +61,31 @@ export async function POST(req) {
         data: { isVoided: true },
       });
 
-      const allOrders = await tx.order.findMany({
-        where: { visitId: orderToCancel.visitId, restaurantId: context.restaurantId },
-        select: { status: true },
-      });
-
-      const allCancelled =
-        allOrders.length > 0 && allOrders.every((order) => order.status === "cancelled");
-
-      if (allCancelled) {
-        await tx.visit.updateMany({
-          where: {
-            id: orderToCancel.visitId,
-            restaurantId: context.restaurantId,
-            status: { notIn: ["paid", "closed"] },
-          },
-          data: { status: "closed", endedAt: new Date() },
+      if (orderToCancel.visitId) {
+        const allOrders = await tx.order.findMany({
+          where: { visitId: orderToCancel.visitId, restaurantId: context.restaurantId },
+          select: { status: true },
         });
 
-        if (orderToCancel.visit.tableId) {
-          await tx.table.update({
-            where: { id: orderToCancel.visit.tableId },
-            data: { status: "available" },
+        const allCancelled =
+          allOrders.length > 0 && allOrders.every((order) => order.status === "cancelled");
+
+        if (allCancelled) {
+          await tx.visit.updateMany({
+            where: {
+              id: orderToCancel.visitId,
+              restaurantId: context.restaurantId,
+              status: { notIn: ["paid", "closed"] },
+            },
+            data: { status: "closed", endedAt: new Date() },
           });
+
+          if (orderToCancel.visit?.tableId) {
+            await tx.table.update({
+              where: { id: orderToCancel.visit.tableId },
+              data: { status: "available" },
+            });
+          }
         }
       }
 
@@ -88,8 +95,9 @@ export async function POST(req) {
     });
 
     return jsonSuccess(cancelledOrder);
-  } catch (error) {
-    if (error?.message === "STATUS_CONFLICT") {
+  } catch (error: unknown) {
+    const err = error as { message?: string };
+    if (err?.message === "STATUS_CONFLICT") {
       return jsonError("Order status changed. Refresh and try again.", 409);
     }
     console.error("Cancel order failed:", error);

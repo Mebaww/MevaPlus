@@ -1,14 +1,21 @@
+import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
-import { jsonError, jsonSuccess, requireTenant } from "@/lib/api";
+import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
 
-export async function POST(req) {
+interface CompleteVisitRequestBody {
+  visitId?: number;
+  orderId?: number;
+}
+
+export async function POST(req: NextRequest) {
   const context = await requireTenant(["cashier", "owner", "manager"]);
   if (context.error) return context.error;
   const { restaurantId } = context;
 
   try {
-    const body = await req.json();
-    let { visitId, orderId } = body;
+    const body = (await req.json()) as CompleteVisitRequestBody;
+    let visitId = toPositiveInt(body.visitId) ?? undefined;
+    const orderId = toPositiveInt(body.orderId) ?? undefined;
 
     // Support offline sync when only orderId is provided
     if (!visitId && orderId) {
@@ -16,7 +23,7 @@ export async function POST(req) {
         where: { id: orderId },
         select: { visitId: true, restaurantId: true },
       });
-      if (order && order.restaurantId === restaurantId) {
+      if (order && order.restaurantId === restaurantId && order.visitId) {
         visitId = order.visitId;
       }
     }
@@ -61,7 +68,7 @@ export async function POST(req) {
 
       if (claimed.count === 0) {
         const error = new Error("VISIT_NOT_PAYABLE");
-        error.code = "VISIT_NOT_PAYABLE";
+        (error as unknown as { code: string }).code = "VISIT_NOT_PAYABLE";
         throw error;
       }
 
@@ -100,14 +107,15 @@ export async function POST(req) {
     });
 
     return jsonSuccess({ visit: updatedVisit });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Visit complete error:", error);
 
-    if (error.code === "P2025") {
+    const err = error as { code?: string };
+    if (err.code === "P2025") {
       return jsonError("Visit not found", 404);
     }
 
-    if (error.code === "VISIT_NOT_PAYABLE") {
+    if (err.code === "VISIT_NOT_PAYABLE") {
       return jsonError("Visit must be marked as paid before closing", 409);
     }
 

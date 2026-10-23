@@ -1,15 +1,21 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import { MenuCard } from "./MenuCard";
 import CategorySelector from "@/components/shared/categories/CategorySelector";
+import { Category, Dish } from "@/types/pos";
 
-export default function Menu({ categories, allDishes }) {
+export interface MenuProps {
+  categories: Category[];
+  allDishes: Dish[];
+}
+
+export default function Menu({ categories, allDishes }: MenuProps) {
   const [activeCategory, setActiveCategory] = useState("All");
   const [search, setSearch] = useState("");
 
   const filteredDishes = useMemo(() => {
-    let dishes = allDishes;
+    let dishes = allDishes || [];
 
     if (activeCategory !== "All") {
       dishes = dishes.filter((dish) =>
@@ -38,7 +44,7 @@ export default function Menu({ categories, allDishes }) {
         searchValue={search}
         onSearchChange={setSearch}
       />
-      <div className="max-w-7xl ">
+      <div className="max-w-7xl">
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4 mt-4">
           {filteredDishes.map((item) => (
             <MenuCard

@@ -1,14 +1,28 @@
-import { useCartStore } from "@/lib/store/cart";
+import React from "react";
 import Image from "next/image";
+import { useCartStore } from "@/lib/store/cart";
+import { AddOnItem, ModifierGroup } from "@/types/cart";
 
-export const MenuCard = ({
+export interface MenuCardProps {
+  dishId: number;
+  name: string;
+  modifierGroups?: ModifierGroup[];
+  AddOns?: AddOnItem[];
+  image: string;
+  price: number;
+  isFasting?: boolean;
+  category?: string;
+  description?: string | null;
+}
+
+export const MenuCard: React.FC<MenuCardProps> = ({
   name,
   modifierGroups,
-  AddOns, 
+  AddOns,
   image,
   price,
-  isFasting,
-  category,
+  isFasting = false,
+  category = "Uncategorized",
   dishId,
 }) => {
   const addToCart = useCartStore((s) => s.addToCart);
@@ -40,7 +54,7 @@ export const MenuCard = ({
         <button
           onClick={() => {
             if (!isSelected) {
-              addToCart({ name, image, price, modifierGroups, dishId, AddOns });
+              addToCart({ name, image, price, modifierGroups, dishId, AddOns, quantity: 1 });
             }
           }}
           disabled={isSelected}

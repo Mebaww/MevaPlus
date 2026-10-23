@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { useSession } from "next-auth/react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { KitchenOrderCard } from "@/components/kitchen/KitchenOrderCard";
@@ -12,15 +12,17 @@ import { Settings, Monitor } from "lucide-react";
 import { ModeToggle } from "@/components/mode-toggle";
 import Link from "next/link";
 import { unwrapApiData } from "@/lib/api-client";
+import { OrderSummary } from "@/types/pos";
+
+type KitchenStatus = "ordered" | "preparing" | "ready";
 
 export default function KitchenClientPage() {
   const { data: session, status } = useSession();
-  const restaurantId = session?.user.restaurantId;
+  const restaurantId = session?.user?.restaurantId;
 
-  const [orders, setOrders] = useState([]);
+  const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const { socket, isConnected } = useSocket(restaurantId);
-  const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Fetch orders (API should already exclude cancelled/served)
   const fetchOrders = useCallback(async () => {
@@ -39,7 +41,7 @@ export default function KitchenClientPage() {
   }, [status, restaurantId]);
 
   // Update order state
-  const handleOrderUpdate = useCallback((payload) => {
+  const handleOrderUpdate = useCallback((payload: { order: OrderSummary }) => {
     const updatedOrder = payload.order;
 
     // Remove if order is cancelled or served
@@ -75,24 +77,28 @@ export default function KitchenClientPage() {
   useEffect(() => {
     if (!socket || !isConnected) return;
 
-    socket.on("order-status-update", handleOrderUpdate);
-    socket.on("order-placed", handleOrderUpdate);
-    socket.on("order-served", handleOrderUpdate);
-    socket.on("order-cancelled", handleOrderUpdate);
+    socket.on?.("order-status-update", handleOrderUpdate as (...args: unknown[]) => void);
+    socket.on?.("order-placed", handleOrderUpdate as (...args: unknown[]) => void);
+    socket.on?.("order-served", handleOrderUpdate as (...args: unknown[]) => void);
+    socket.on?.("order-cancelled", handleOrderUpdate as (...args: unknown[]) => void);
 
     return () => {
-      socket.off("order-status-update", handleOrderUpdate);
-      socket.off("order-placed", handleOrderUpdate);
-      socket.off("order-served", handleOrderUpdate);
-      socket.off("order-cancelled", handleOrderUpdate);
+      socket.off?.("order-status-update", handleOrderUpdate as (...args: unknown[]) => void);
+      socket.off?.("order-placed", handleOrderUpdate as (...args: unknown[]) => void);
+      socket.off?.("order-served", handleOrderUpdate as (...args: unknown[]) => void);
+      socket.off?.("order-cancelled", handleOrderUpdate as (...args: unknown[]) => void);
     };
   }, [socket, isConnected, handleOrderUpdate]);
 
   // Group orders (exclude cancelled automatically)
-  const grouped = { ordered: [], preparing: [], ready: [] };
+  const grouped: Record<KitchenStatus, OrderSummary[]> = {
+    ordered: [],
+    preparing: [],
+    ready: [],
+  };
   for (const order of orders) {
-    if (grouped[order.status]) {
-      grouped[order.status].push(order);
+    if (order.status in grouped) {
+      grouped[order.status as KitchenStatus].push(order);
     }
   }
 
@@ -100,16 +106,16 @@ export default function KitchenClientPage() {
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen();
-      setIsFullscreen(true);
     } else {
       document.exitFullscreen();
-      setIsFullscreen(false);
     }
   };
 
   if (loading || status === "loading") {
     return <KitchenSkeleton />;
   }
+
+  const columns: KitchenStatus[] = ["ordered", "preparing", "ready"];
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -141,20 +147,20 @@ export default function KitchenClientPage() {
 
       {/* Orders grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 flex-1">
-        {["ordered", "preparing", "ready"].map((status) => (
-          <section key={status}>
+        {columns.map((columnStatus) => (
+          <section key={columnStatus}>
             <Card>
               <CardHeader>
                 <CardTitle>
-                  {status[0].toUpperCase() + status.slice(1)} Orders
+                  {columnStatus[0].toUpperCase() + columnStatus.slice(1)} Orders
                   <span className="ml-2 text-sm font-normal text-muted-foreground">
-                    ({grouped[status].length})
+                    ({grouped[columnStatus].length})
                   </span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 max-h-[calc(100vh-180px)] overflow-y-auto">
-                {grouped[status].length > 0 ? (
-                  grouped[status].map((order) => (
+                {grouped[columnStatus].length > 0 ? (
+                  grouped[columnStatus].map((order) => (
                     <KitchenOrderCard
                       key={order.id}
                       order={order}
@@ -164,7 +170,7 @@ export default function KitchenClientPage() {
                   ))
                 ) : (
                   <p className="text-muted-foreground text-center">
-                    No {status} orders.
+                    No {columnStatus} orders.
                   </p>
                 )}
               </CardContent>

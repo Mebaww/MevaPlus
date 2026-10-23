@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import {
   Card,
   CardContent,
@@ -9,24 +9,23 @@ import {
   CardTitle,
 } from "../ui/card";
 import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
-import { CheckCircle, XCircle } from "lucide-react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "../ui/alert-dialog";
 import PaymentDialog from "./PaymentDialog";
+import { PaymentType, VisitSummary } from "@/types/pos";
 
-const CashierCard = ({ visits, onApproveVisit, onCancelOrder }) => {
- 
+export interface CashierCardProps {
+  visits?: VisitSummary[];
+  onApproveVisit: (
+    visit: VisitSummary,
+    paymentType: PaymentType,
+    verificationId?: number | string | null
+  ) => void;
+  onCancelOrder?: (orderId: number, status: string, visitId: number) => void;
+}
 
+export const CashierCard: React.FC<CashierCardProps> = ({
+  visits,
+  onApproveVisit,
+}) => {
   if (!visits || visits.length === 0) {
     return (
       <div className="text-center py-10 text-muted-foreground">
@@ -40,8 +39,8 @@ const CashierCard = ({ visits, onApproveVisit, onCancelOrder }) => {
   return (
     <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 auto-rows-max">
       {visits.map((visit) => {
-        const totalAmount = visit.orders.reduce(
-          (sum, order) => sum + order.total,
+        const totalAmount = (visit.orders || []).reduce(
+          (sum, order) => sum + (order.total || 0),
           0
         );
 
@@ -82,15 +81,16 @@ const CashierCard = ({ visits, onApproveVisit, onCancelOrder }) => {
                         </span>
                       </div>
 
-                      {item.modifierSelections?.length > 0 && (
+                      {item.modifierSelections && item.modifierSelections.length > 0 && (
                         <p className="text-xs text-muted-foreground ml-2 mt-1">
                           <span className="font-medium">Modifiers:</span>{" "}
                           {item.modifierSelections
                             .map((ms) => ms.modifierOption?.name)
+                            .filter(Boolean)
                             .join(", ")}
                         </p>
                       )}
-                      {item.addOns?.length > 0 && (
+                      {item.addOns && item.addOns.length > 0 && (
                         <p className="text-xs text-muted-foreground ml-2 mt-1">
                           <span className="font-medium">Add-ons:</span>{" "}
                           {item.addOns
@@ -107,7 +107,7 @@ const CashierCard = ({ visits, onApproveVisit, onCancelOrder }) => {
                   ))
                 )}
               </ul>
-              {visit.orders && (
+              {visit.orders && visit.orders.length > 0 && (
                 <p className="text-xs text-muted-foreground">
                   <span className="font-semibold">Server:</span>{" "}
                   {visit.orders[0]?.user?.name}
@@ -124,12 +124,13 @@ const CashierCard = ({ visits, onApproveVisit, onCancelOrder }) => {
                 Birr
               </span>
               <div className="flex gap-2 w-full sm:w-auto">
-             
                 {/* Approve */}
-              <PaymentDialog
-                triggerLabel="Mark as Paid"
-                onConfirm={(paymentType, verificationId) => onApproveVisit(visit, paymentType, verificationId)}
-              />
+                <PaymentDialog
+                  triggerLabel="Mark as Paid"
+                  onConfirm={(paymentType: PaymentType, verificationId?: number | string | null) =>
+                    onApproveVisit(visit, paymentType, verificationId)
+                  }
+                />
               </div>
             </CardFooter>
           </Card>

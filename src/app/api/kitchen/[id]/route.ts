@@ -1,44 +1,49 @@
+import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { canTransitionOrder } from "@/lib/order-status";
 import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
-
-
+import { OrderStatus } from "@/types/pos";
 
 export async function GET() {
   const context = await requireTenant(["cashier", "owner", "manager", "waiter", "kitchen"]);
   if (context.error) return context.error;
   const { restaurantId } = context;
 
-  try{
-      const kitchenOrders = await prisma.order.findMany({
-    where: {
-      restaurantId,
-      status: { in: ["ordered", "preparing", "ready"] },
-    },
-    include: {
-      items: {
-        include: {
-          dish: true,
-          modifierSelections: {
-              include: {
-              modifierOption: true,
-              modifierGroup: true,
-            },
-          },
-          addOns: true,
-        },
+  try {
+    const kitchenOrders = await prisma.order.findMany({
+      where: {
+        restaurantId,
+        status: { in: ["ordered", "preparing", "ready"] },
       },
-      table: true,
-    },
-    orderBy: { createdAt: "asc" },
-  });
+      include: {
+        items: {
+          include: {
+            dish: true,
+            modifierSelections: {
+              include: {
+                modifierOption: true,
+                modifierGroup: true,
+              },
+            },
+            addOns: true,
+          },
+        },
+        table: true,
+      },
+      orderBy: { createdAt: "asc" },
+    });
 
-  return jsonSuccess(kitchenOrders);
-} catch (error) {
-  return jsonError("Failed to fetch order", 500);
+    return jsonSuccess(kitchenOrders);
+  } catch (error) {
+    console.error("Failed to fetch kitchen orders", error);
+    return jsonError("Failed to fetch order", 500);
+  }
 }
-}
-export async function PATCH(request, { params }) {
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
   const context = await requireTenant(["cashier", "owner", "manager", "waiter", "kitchen"]);
   if (context.error) return context.error;
   const { restaurantId } = context;
@@ -47,7 +52,7 @@ export async function PATCH(request, { params }) {
   const orderId = toPositiveInt(paramId);
   if (!orderId) return jsonError("Invalid orderId", 400);
 
-  let body;
+  let body: { status?: OrderStatus };
   try {
     body = await request.json();
   } catch {
@@ -55,7 +60,7 @@ export async function PATCH(request, { params }) {
   }
 
   const { status } = body;
-  if (!["preparing", "ready"].includes(status)) {
+  if (!status || !["preparing", "ready"].includes(status)) {
     return jsonError("Invalid status", 400);
   }
 
