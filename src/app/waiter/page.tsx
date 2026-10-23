@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import axios from "axios";
 import Menu from "@/components/waiter/menu/Menu";
 import OngoingOrders from "@/components/waiter/orders/onGoingOrders";
@@ -22,17 +22,31 @@ import {
 import { menuCache } from "@/lib/cache/client-cache";
 import { useCacheUpdater } from "@/hooks/useCacheUpdater";
 import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
+import { Category, Dish, OrderSummary } from "@/types/pos";
+
+interface WaiterDataState {
+  categories: Category[];
+  allDishes: Dish[];
+  ongoingOrders: OrderSummary[];
+  completedOrders: OrderSummary[];
+}
+
+interface CachedMenuData {
+  categories?: Category[];
+  allDishes?: Dish[];
+  orders?: OrderSummary[];
+}
 
 // Utility functions
-const sortOrders = (orders) => {
+const sortOrders = (orders: OrderSummary[]): OrderSummary[] => {
   return [...orders].sort((a, b) => {
     if (a.status === "ready" && b.status !== "ready") return -1;
     if (a.status !== "ready" && b.status === "ready") return 1;
-    return new Date(b.createdAt) - new Date(a.createdAt);
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
   });
 };
 
-const filterOrders = (orders) => {
+const filterOrders = (orders: OrderSummary[]) => {
   const ongoing = orders.filter(
     (order) => order.status !== "completed" && order.status !== "cancelled"
   );
@@ -45,7 +59,7 @@ const filterOrders = (orders) => {
 export default function POSDashboard() {
   const { data: session, status } = useSession();
   const [loading, setLoading] = useState(true);
-  const [data, setData] = useState({
+  const [data, setData] = useState<WaiterDataState>({
     categories: [],
     allDishes: [],
     ongoingOrders: [],
@@ -59,43 +73,51 @@ export default function POSDashboard() {
   useCacheUpdater();
 
   // Helper: notify if order becomes ready
-  const handleOrderReadyNotification = useCallback((currentOrders, updatedOrder) => {
-    if (updatedOrder.status === "ready") {
-      const wasAlreadyReady = currentOrders.some(
-        (o) => o.id === updatedOrder.id && o.status === "ready"
-      );
+  const handleOrderReadyNotification = useCallback(
+    (currentOrders: OrderSummary[], updatedOrder: OrderSummary) => {
+      if (updatedOrder.status === "ready") {
+        const wasAlreadyReady = currentOrders.some(
+          (o) => o.id === updatedOrder.id && o.status === "ready"
+        );
 
-      if (
-        !wasAlreadyReady &&
-        typeof window !== "undefined" &&
-        "Notification" in window &&
-        Notification.permission === "granted"
-      ) {
-        new Notification(`Order #${updatedOrder.id} is Ready!`, {
-          body: "The order is now ready for service.",
-          icon: "/icon512_maskable.png",
-        });
+        if (
+          !wasAlreadyReady &&
+          typeof window !== "undefined" &&
+          "Notification" in window &&
+          Notification.permission === "granted"
+        ) {
+          new Notification(`Order #${updatedOrder.id} is Ready!`, {
+            body: "The order is now ready for service.",
+            icon: "/icon512_maskable.png",
+          });
+        }
       }
-    }
-  }, []);
+    },
+    []
+  );
 
   // Helper: update IndexedDB cache
-  const updateCacheWithOrder = useCallback(async (updatedOrder) => {
-    const cached = await menuCache.get(restaurantId);
-    if (cached?.orders) {
-      const updatedOrders = cached.orders.map((order) =>
-        order.id === updatedOrder.id ? updatedOrder : order
-      );
-      menuCache.set({ ...cached, orders: updatedOrders }, restaurantId);
-    }
-  }, [restaurantId]);
+  const updateCacheWithOrder = useCallback(
+    async (updatedOrder: OrderSummary) => {
+      if (!restaurantId) return;
+      const cached = (await menuCache.get(restaurantId)) as CachedMenuData | null;
+      if (cached?.orders) {
+        const updatedOrders = cached.orders.map((order) =>
+          order.id === updatedOrder.id ? updatedOrder : order
+        );
+        menuCache.set({ ...cached, orders: updatedOrders }, restaurantId);
+      }
+    },
+    [restaurantId]
+  );
 
   // Data fetching
   const fetchData = useCallback(async () => {
+    if (!restaurantId) return;
     setLoading(true);
     try {
       // Try cache first
-      const cachedMenu = await menuCache.get(restaurantId);
+      const cachedMenu = (await menuCache.get(restaurantId)) as CachedMenuData | null;
       if (cachedMenu) {
         const orders = cachedMenu.orders || [];
         const { ongoing, completed } = filterOrders(orders);
@@ -115,11 +137,14 @@ export default function POSDashboard() {
           axios.get("/api/order/get"),
         ]);
 
-        const menuData = unwrapApiData(menuRes.data);
-        const orders = unwrapApiData(ordersRes.data) || [];
+        const menuData = unwrapApiData(menuRes.data) as {
+          categories?: Category[];
+          allDishes?: Dish[];
+        };
+        const orders = (unwrapApiData(ordersRes.data) || []) as OrderSummary[];
         const { ongoing, completed } = filterOrders(orders);
 
-        const freshData = {
+        const freshData: WaiterDataState = {
           categories: menuData?.categories || [],
           allDishes: menuData?.allDishes || [],
           ongoingOrders: sortOrders(ongoing),
@@ -129,10 +154,13 @@ export default function POSDashboard() {
         setData(freshData);
 
         // Cache the menu data with orders
-        await menuCache.set({
-          ...menuData,
-          orders,
-        }, restaurantId);
+        await menuCache.set(
+          {
+            ...menuData,
+            orders,
+          },
+          restaurantId
+        );
       }
     } catch (error) {
       console.error("Data fetch failed:", error);
@@ -155,27 +183,36 @@ export default function POSDashboard() {
   }, [restaurantId]);
 
   // Socket event handlers
-  const handleNewOrder = useCallback((payload) => {
-    const newOrder = payload?.order;
-    if (!newOrder) return;
+  const handleNewOrder = useCallback(
+    (payload: { order: OrderSummary }) => {
+      const newOrder = payload?.order;
+      if (!newOrder) return;
 
-    setData((prev) => ({
-      ...prev,
-      ongoingOrders: sortOrders([...prev.ongoingOrders, newOrder]),
-    }));
+      setData((prev) => ({
+        ...prev,
+        ongoingOrders: sortOrders([...prev.ongoingOrders, newOrder]),
+      }));
 
-    menuCache.get(restaurantId).then((cached) => {
-      if (cached) {
-        menuCache.set({
-          ...cached,
-          orders: [...(cached.orders || []), newOrder],
-        }, restaurantId);
+      if (restaurantId) {
+        menuCache.get(restaurantId).then((cached) => {
+          const cachedMenu = cached as CachedMenuData | null;
+          if (cachedMenu) {
+            menuCache.set(
+              {
+                ...cachedMenu,
+                orders: [...(cachedMenu.orders || []), newOrder],
+              },
+              restaurantId
+            );
+          }
+        });
       }
-    });
-  }, [restaurantId]);
+    },
+    [restaurantId]
+  );
 
   const handleStatusUpdate = useCallback(
-    (payload) => {
+    (payload: { order: OrderSummary }) => {
       const updatedOrder = payload?.order;
       if (!updatedOrder) return;
 
@@ -185,11 +222,15 @@ export default function POSDashboard() {
         if (isFinalStatus) {
           return {
             ...prev,
-            ongoingOrders: prev.ongoingOrders.filter((order) => order.id !== updatedOrder.id),
+            ongoingOrders: prev.ongoingOrders.filter(
+              (order) => order.id !== updatedOrder.id
+            ),
             completedOrders: [...prev.completedOrders, updatedOrder],
           };
         } else {
-          const orderExists = prev.ongoingOrders.some((o) => o.id === updatedOrder.id);
+          const orderExists = prev.ongoingOrders.some(
+            (o) => o.id === updatedOrder.id
+          );
           const newOngoingOrders = orderExists
             ? prev.ongoingOrders.map((order) =>
                 order.id === updatedOrder.id ? updatedOrder : order
@@ -209,7 +250,7 @@ export default function POSDashboard() {
 
   // Order actions
   const serveOrder = useCallback(
-    async (orderId) => {
+    async (orderId: number) => {
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         toast.error("You are offline. Cannot serve orders.");
         return;
@@ -222,7 +263,7 @@ export default function POSDashboard() {
       setData((prev) => ({
         ...prev,
         ongoingOrders: prev.ongoingOrders.map((order) =>
-          order.id === orderId ? { ...order, status: "served" } : order
+          order.id === orderId ? { ...order, status: "served" as const } : order
         ),
       }));
 
@@ -237,7 +278,7 @@ export default function POSDashboard() {
         }
         updateCacheWithOrder({ ...orderToServe, status: "served" });
       } catch (error) {
-          console.error("Serve order failed:", error);
+        console.error("Serve order failed:", error);
         toast.error(getApiErrorMessage(error, "Failed to serve order"));
 
         // Revert optimistic update
@@ -283,14 +324,14 @@ export default function POSDashboard() {
 
   useEffect(() => {
     if (socket && isConnected) {
-      socket.on("order-placed", handleNewOrder);
-      socket.on("order-status-update", handleStatusUpdate);
-      socket.on("order-approved", handleStatusUpdate);
+      socket.on?.("order-placed", handleNewOrder as (...args: unknown[]) => void);
+      socket.on?.("order-status-update", handleStatusUpdate as (...args: unknown[]) => void);
+      socket.on?.("order-approved", handleStatusUpdate as (...args: unknown[]) => void);
 
       return () => {
-        socket.off("order-placed", handleNewOrder);
-        socket.off("order-status-update", handleStatusUpdate);
-        socket.off("order-approved", handleStatusUpdate);
+        socket.off?.("order-placed", handleNewOrder as (...args: unknown[]) => void);
+        socket.off?.("order-status-update", handleStatusUpdate as (...args: unknown[]) => void);
+        socket.off?.("order-approved", handleStatusUpdate as (...args: unknown[]) => void);
       };
     }
   }, [socket, isConnected, handleNewOrder, handleStatusUpdate]);
@@ -356,7 +397,13 @@ function LoadingSkeleton() {
   );
 }
 
-function NotificationPrompt({ open, onOpenChange, onEnable }) {
+interface NotificationPromptProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onEnable: () => void;
+}
+
+function NotificationPrompt({ open, onOpenChange, onEnable }: NotificationPromptProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>

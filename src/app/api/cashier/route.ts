@@ -33,7 +33,7 @@ export async function GET() {
 
     return jsonSuccess({ ongoingVisits, billingVisits });
   } catch (err) {
-    console.error(err);
+    console.error("Failed to fetch cashier visits:", err);
     return jsonError("Failed to fetch visits", 500);
   }
 }

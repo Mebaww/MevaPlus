@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { useSession } from "next-auth/react";
 import { useSocket } from "@/hooks/use-socket";
 import axios from "axios";
@@ -15,6 +15,12 @@ import Link from "next/link";
 import { HandPlatter, Settings } from "lucide-react";
 import PaymentVerifier from "@/components/cashier/PaymentVerify";
 import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
+import { OrderStatus, OrderSummary, PaymentType, VisitSummary } from "@/types/pos";
+
+interface CashierVisitsData {
+  billingVisits?: VisitSummary[];
+  ongoingVisits?: VisitSummary[];
+}
 
 export default function CashierClient() {
   // --- Session & Socket ---
@@ -23,65 +29,67 @@ export default function CashierClient() {
   const { socket, isConnected } = useSocket(restaurantId);
 
   // --- Local State ---
-  const [billingVisits, setBillingVisits] = useState([]);
-  const [allVisits, setAllVisits] = useState([]); 
+  const [billingVisits, setBillingVisits] = useState<VisitSummary[]>([]);
+  const [allVisits, setAllVisits] = useState<VisitSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
   // --- Helper functions ---
-  const areAllOrdersServed = useCallback((visit) => {
-    const activeOrders = visit.orders?.filter(order => order.status !== "cancelled") || [];
-    return activeOrders.length > 0 && activeOrders.every(order => order.status === "served");
+  const areAllOrdersServed = useCallback((visit: VisitSummary) => {
+    const activeOrders = visit.orders?.filter((order) => order.status !== "cancelled") || [];
+    return activeOrders.length > 0 && activeOrders.every((order) => order.status === "served");
   }, []);
 
-  const shouldBeInBilling = useCallback((visit) => {
-    return visit.status === "billing" || areAllOrdersServed(visit);
-  }, [areAllOrdersServed]);
+  const shouldBeInBilling = useCallback(
+    (visit: VisitSummary) => {
+      return visit.status === "billing" || areAllOrdersServed(visit);
+    },
+    [areAllOrdersServed]
+  );
 
   // --- Remove cancelled order from visits ---
-  const removeCancelledOrder = useCallback((orderId) => {
-    setAllVisits(prev => 
-      prev.map(visit => ({
-        ...visit,
-        orders: visit.orders?.filter(order => order.id !== orderId) || []
-      })).filter(visit => 
-        // Remove visits that have no orders left after filtering
-        (visit.orders?.length || 0) > 0
-      )
+  const removeCancelledOrder = useCallback((orderId: number) => {
+    setAllVisits((prev) =>
+      prev
+        .map((visit) => ({
+          ...visit,
+          orders: visit.orders?.filter((order) => order.id !== orderId) || [],
+        }))
+        .filter((visit) => (visit.orders?.length || 0) > 0)
     );
 
-    setBillingVisits(prev => 
-      prev.map(visit => ({
-        ...visit,
-        orders: visit.orders?.filter(order => order.id !== orderId) || []
-      })).filter(visit => 
-        (visit.orders?.length || 0) > 0
-      )
+    setBillingVisits((prev) =>
+      prev
+        .map((visit) => ({
+          ...visit,
+          orders: visit.orders?.filter((order) => order.id !== orderId) || [],
+        }))
+        .filter((visit) => (visit.orders?.length || 0) > 0)
     );
   }, []);
 
   // --- Merge order into existing visit or create new visit ---
-  const mergeOrderIntoVisits = useCallback((order, currentVisits) => {
+  const mergeOrderIntoVisits = useCallback((order: OrderSummary, currentVisits: VisitSummary[]) => {
     const visitId = order.visitId || order.visit?.id;
     if (!visitId) return currentVisits;
 
-    const existingVisitIndex = currentVisits.findIndex(v => v.id === visitId);
-    
+    const existingVisitIndex = currentVisits.findIndex((v) => v.id === visitId);
+
     if (existingVisitIndex >= 0) {
       // Update existing visit
       return currentVisits.map((visit, index) => {
         if (index !== existingVisitIndex) return visit;
-        
+
         // Check if order already exists in visit
-        const orderExists = visit.orders?.some(o => o.id === order.id);
-        
+        const orderExists = visit.orders?.some((o) => o.id === order.id);
+
         if (orderExists) {
           // Update existing order
           return {
             ...visit,
-            orders: visit.orders.map(o => o.id === order.id ? order : o),
+            orders: visit.orders.map((o) => (o.id === order.id ? order : o)),
             status: order.visit?.status || visit.status,
             table: order.table || visit.table,
-            user: order.user || visit.user
+            user: order.user || visit.user,
           };
         } else {
           // Add new order to visit
@@ -90,19 +98,23 @@ export default function CashierClient() {
             orders: [...(visit.orders || []), order],
             status: order.visit?.status || visit.status,
             table: order.table || visit.table,
-            user: order.user || visit.user
+            user: order.user || visit.user,
           };
         }
       });
     } else {
       // Create new visit
-      return [...currentVisits, {
-        id: visitId,
-        ...order.visit,
-        table: order.table,
-        user: order.user,
-        orders: [order]
-      }];
+      return [
+        ...currentVisits,
+        {
+          id: visitId,
+          restaurantId: order.restaurantId,
+          status: order.visit?.status || "active",
+          table: order.table,
+          user: order.user,
+          orders: [order],
+        },
+      ];
     }
   }, []);
 
@@ -112,17 +124,17 @@ export default function CashierClient() {
     setLoading(true);
     try {
       const res = await axios.get("/api/cashier/");
-      const data = unwrapApiData(res.data);
-      
+      const data = unwrapApiData(res.data) as CashierVisitsData;
+
       const allVisitsData = [
         ...(data.billingVisits || []),
-        ...(data.ongoingVisits || [])
+        ...(data.ongoingVisits || []),
       ];
 
       setAllVisits(allVisitsData);
 
-      const finalBillingVisits = allVisitsData.filter(visit => 
-        shouldBeInBilling(visit) && visit.status !== "paid"
+      const finalBillingVisits = allVisitsData.filter(
+        (visit) => shouldBeInBilling(visit) && visit.status !== "paid"
       );
 
       setBillingVisits(finalBillingVisits);
@@ -136,7 +148,7 @@ export default function CashierClient() {
 
   // --- Update order status ---
   const onUpdateStatus = useCallback(
-    async (orderId, newStatus, visitId) => {
+    async (orderId: number, newStatus: string, visitId: number) => {
       if (!isConnected) {
         toast.error("You are offline. Cannot update orders.");
         return;
@@ -146,9 +158,9 @@ export default function CashierClient() {
         if (newStatus === "cancelled") {
           // Handle cancellation separately
           const res = await axios.post("/api/order/cancel", { orderId });
-          const cancelledOrder = unwrapApiData(res.data);
+          const cancelledOrder = unwrapApiData(res.data) as OrderSummary;
           toast.success("Order cancelled successfully");
-          
+
           // Remove the cancelled order from state
           removeCancelledOrder(orderId);
 
@@ -166,16 +178,18 @@ export default function CashierClient() {
             visitId,
             newStatus,
           });
-          const updatedOrder = unwrapApiData(res.data);
+          const updatedOrder = unwrapApiData(res.data) as OrderSummary;
 
           // Update the order in state
-          setAllVisits(prev => mergeOrderIntoVisits(updatedOrder, prev));
-          
+          setAllVisits((prev) => mergeOrderIntoVisits(updatedOrder, prev));
+
           // Broadcast the update
-          socket.emit("order-status-update", {
-            order: updatedOrder,
-            room: restaurantId,
-          });
+          if (socket) {
+            socket.emit("order-status-update", {
+              order: updatedOrder,
+              room: restaurantId,
+            });
+          }
         }
       } catch (err) {
         console.error("Error updating order status:", err);
@@ -186,58 +200,60 @@ export default function CashierClient() {
     [socket, isConnected, restaurantId, fetchAllOrders, removeCancelledOrder, mergeOrderIntoVisits]
   );
 
-// --- Approve a billing visit (mark as paid) ---
-const onMarkAsPaid = async (visit, paymentType, verificationId) => {
-  if (!visit?.id) return;
-  try {
-    const response = await axios.patch(
-      `/api/order/approve/cashier/${visit.id}`,
-      { paymentType, verificationId }
-    );
-    const data = unwrapApiData(response.data);
-
-    if (data?.visit) {
-      toast.success("Visit marked as paid!");
-
-      // Remove from billing tab
-      setBillingVisits(prev => prev.filter(v => v.id !== visit.id));
-      
-      // Update in all visits (for management tab)
-      setAllVisits(prev => 
-        prev.map(v => 
-          v.id === visit.id 
-            ? data.visit
-            : v
-        )
+  // --- Approve a billing visit (mark as paid) ---
+  const onMarkAsPaid = async (
+    visit: VisitSummary,
+    paymentType: PaymentType,
+    verificationId?: number | string | null
+  ) => {
+    if (!visit?.id) return;
+    try {
+      const response = await axios.patch(
+        `/api/order/approve/cashier/${visit.id}`,
+        { paymentType, verificationId }
       );
+      const data = unwrapApiData(response.data) as {
+        visit: VisitSummary;
+        visitClosed?: boolean;
+      };
 
-      // Emit socket events
-      if (socket && restaurantId) {
-        socket.emit("visit-paid", { 
-          visit: data.visit,
-          room: restaurantId 
-        });
+      if (data?.visit) {
+        toast.success("Visit marked as paid!");
 
-        // 🔑 Emit visit-closed if backend said so
-        if (data.visitClosed) {
-          socket.emit("visit-closed", {
+        // Remove from billing tab
+        setBillingVisits((prev) => prev.filter((v) => v.id !== visit.id));
+
+        // Update in all visits (for management tab)
+        setAllVisits((prev) =>
+          prev.map((v) => (v.id === visit.id ? data.visit : v))
+        );
+
+        // Emit socket events
+        if (socket && restaurantId) {
+          socket.emit("visit-paid", {
             visit: data.visit,
-            room: restaurantId
+            room: restaurantId,
           });
-        }
-      }
-    } else {
-      toast.error("Failed to mark visit as paid");
-    }
-  } catch (err) {
-    console.error("Error marking visit as paid:", err);
-    toast.error(getApiErrorMessage(err, "Failed to mark visit as paid"));
-  }
-};
 
-  
+          // Emit visit-closed if backend indicated closed
+          if (data.visitClosed) {
+            socket.emit("visit-closed", {
+              visit: data.visit,
+              room: restaurantId,
+            });
+          }
+        }
+      } else {
+        toast.error("Failed to mark visit as paid");
+      }
+    } catch (err) {
+      console.error("Error marking visit as paid:", err);
+      toast.error(getApiErrorMessage(err, "Failed to mark visit as paid"));
+    }
+  };
+
   // --- Release table after payment ---
-  const handleReleaseTable = async (visit) => {
+  const handleReleaseTable = async (visit: VisitSummary) => {
     if (!visit) return;
 
     if (visit.status !== "paid") {
@@ -253,8 +269,8 @@ const onMarkAsPaid = async (visit, paymentType, verificationId) => {
       toast.success("Table released successfully!");
 
       // Remove from both tabs
-      setAllVisits(prev => prev.filter(v => v.id !== visit.id));
-      setBillingVisits(prev => prev.filter(v => v.id !== visit.id));
+      setAllVisits((prev) => prev.filter((v) => v.id !== visit.id));
+      setBillingVisits((prev) => prev.filter((v) => v.id !== visit.id));
 
       // Emit event
       if (socket && isConnected) {
@@ -270,28 +286,37 @@ const onMarkAsPaid = async (visit, paymentType, verificationId) => {
   useEffect(() => {
     if (!socket || !isConnected) return;
 
-    const handleNewOrder = (payload) => {
+    const handleNewOrder = (payload: { order: OrderSummary }) => {
       const order = payload.order;
-      setAllVisits(prev => mergeOrderIntoVisits(order, prev));
+      setAllVisits((prev) => mergeOrderIntoVisits(order, prev));
     };
 
-    const handleOrderUpdate = (payload) => {
+    const handleOrderUpdate = (payload: { order: OrderSummary }) => {
       const order = payload.order;
-      setAllVisits(prev => {
+      setAllVisits((prev) => {
         const updated = mergeOrderIntoVisits(order, prev);
-        
+
         // Check if any visits should move to billing
-        const visitsReadyForBilling = updated.filter(visit => 
-          shouldBeInBilling(visit) && 
-          visit.status !== "billing" && 
-          visit.status !== "paid"
+        const visitsReadyForBilling = updated.filter(
+          (visit) =>
+            shouldBeInBilling(visit) &&
+            visit.status !== "billing" &&
+            visit.status !== "paid"
         );
 
         if (visitsReadyForBilling.length > 0) {
-          setBillingVisits(billingPrev => {
-            const existingBillingIds = new Set(billingPrev.map(v => v.id));
-            const newBillingVisits = visitsReadyForBilling.filter(v => !existingBillingIds.has(v.id));
-            return [...billingPrev, ...newBillingVisits.map(v => ({ ...v, status: "billing" }))];
+          setBillingVisits((billingPrev) => {
+            const existingBillingIds = new Set(billingPrev.map((v) => v.id));
+            const newBillingVisits = visitsReadyForBilling.filter(
+              (v) => !existingBillingIds.has(v.id)
+            );
+            return [
+              ...billingPrev,
+              ...newBillingVisits.map((v) => ({
+                ...v,
+                status: "billing" as const,
+              })),
+            ];
           });
         }
 
@@ -299,46 +324,43 @@ const onMarkAsPaid = async (visit, paymentType, verificationId) => {
       });
     };
 
-    const handleOrderCancelled = (payload) => {
+    const handleOrderCancelled = (payload: { order: OrderSummary }) => {
       const order = payload.order;
-      // Remove the cancelled order from state
       removeCancelledOrder(order.id);
     };
 
-    const handleVisitPaid = (payload) => {
+    const handleVisitPaid = (payload: { visit: VisitSummary }) => {
       const visit = payload.visit;
       const visitId = visit.id;
-      
-      setBillingVisits(prev => prev.filter(v => v.id !== visitId));
-      setAllVisits(prev => 
-        prev.map(v => 
-          v.id === visitId 
-            ? { ...v, ...visit, status: "paid" }
-            : v
+
+      setBillingVisits((prev) => prev.filter((v) => v.id !== visitId));
+      setAllVisits((prev) =>
+        prev.map((v) =>
+          v.id === visitId ? { ...v, ...visit, status: "paid" as const } : v
         )
       );
     };
 
-    const handleVisitClosed = (payload) => {
+    const handleVisitClosed = (payload: { visit: VisitSummary }) => {
       const visit = payload.visit;
       const visitId = visit.id;
-      
-      setAllVisits(prev => prev.filter(v => v.id !== visitId));
-      setBillingVisits(prev => prev.filter(v => v.id !== visitId));
+
+      setAllVisits((prev) => prev.filter((v) => v.id !== visitId));
+      setBillingVisits((prev) => prev.filter((v) => v.id !== visitId));
     };
 
-    socket.on("order-placed", handleNewOrder);
-    socket.on("order-status-update", handleOrderUpdate);
-    socket.on("order-cancelled", handleOrderCancelled);
-    socket.on("visit-paid", handleVisitPaid);
-    socket.on("visit-closed", handleVisitClosed);
+    socket.on?.("order-placed", handleNewOrder as (...args: unknown[]) => void);
+    socket.on?.("order-status-update", handleOrderUpdate as (...args: unknown[]) => void);
+    socket.on?.("order-cancelled", handleOrderCancelled as (...args: unknown[]) => void);
+    socket.on?.("visit-paid", handleVisitPaid as (...args: unknown[]) => void);
+    socket.on?.("visit-closed", handleVisitClosed as (...args: unknown[]) => void);
 
     return () => {
-      socket.off("order-placed", handleNewOrder);
-      socket.off("order-status-update", handleOrderUpdate);
-      socket.off("order-cancelled", handleOrderCancelled);
-      socket.off("visit-paid", handleVisitPaid);
-      socket.off("visit-closed", handleVisitClosed);
+      socket.off?.("order-placed", handleNewOrder as (...args: unknown[]) => void);
+      socket.off?.("order-status-update", handleOrderUpdate as (...args: unknown[]) => void);
+      socket.off?.("order-cancelled", handleOrderCancelled as (...args: unknown[]) => void);
+      socket.off?.("visit-paid", handleVisitPaid as (...args: unknown[]) => void);
+      socket.off?.("visit-closed", handleVisitClosed as (...args: unknown[]) => void);
     };
   }, [socket, isConnected, mergeOrderIntoVisits, shouldBeInBilling, removeCancelledOrder]);
 
@@ -359,7 +381,7 @@ const onMarkAsPaid = async (visit, paymentType, verificationId) => {
 
   return (
     <div className="p-6">
-      {/* Header and Tabs remain the same */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
         <div className="flex items-center gap-3">
           <h1 className="text-3xl font-bold text-popover-foreground">
@@ -411,7 +433,9 @@ const onMarkAsPaid = async (visit, paymentType, verificationId) => {
             <CashierCard
               visits={billingVisits}
               onApproveVisit={onMarkAsPaid}
-              onCancelOrder={onUpdateStatus}
+              onCancelOrder={(orderId, statusVal, visitId) =>
+                onUpdateStatus(orderId, statusVal as OrderStatus, visitId)
+              }
             />
           )}
         </TabsContent>
@@ -423,7 +447,9 @@ const onMarkAsPaid = async (visit, paymentType, verificationId) => {
             <CashierManagementCard
               visits={allVisits}
               onReleaseTable={handleReleaseTable}
-              onUpdateStatus={onUpdateStatus}
+              onUpdateStatus={(orderId: number, statusVal: string, visitId: number) =>
+                onUpdateStatus(orderId, statusVal as OrderStatus, visitId)
+              }
               onMarkAsPaid={onMarkAsPaid}
             />
           )}

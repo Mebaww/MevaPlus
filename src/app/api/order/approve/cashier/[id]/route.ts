@@ -1,10 +1,13 @@
+import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
 import { fromCents, moneyEquals, toCents } from "@/lib/money";
 import { lockVisit } from "@/lib/visit-lock";
+import { PaymentType } from "@/types/pos";
+import { Prisma } from "@prisma/client";
 
 const ALLOWED_ROLES = ["cashier", "owner", "manager", "waiter"];
-const VALID_PAYMENT_TYPES = new Set(["cash", "card", "mobile_money", "other"]);
+const VALID_PAYMENT_TYPES = new Set<string>(["cash", "card", "mobile_money", "other"]);
 
 const VISIT_INCLUDE = {
   table: { select: { id: true, name: true, status: true } },
@@ -28,9 +31,17 @@ const VISIT_INCLUDE = {
   },
   transactions: true,
   paymentVerifications: true,
-};
+} satisfies Prisma.VisitInclude;
 
-export async function PATCH(req, { params }) {
+interface ApproveCashierRequestBody {
+  paymentType?: PaymentType;
+  verificationId?: number | string | null;
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
   const context = await requireTenant(ALLOWED_ROLES);
   if (context.error) return context.error;
 
@@ -38,9 +49,9 @@ export async function PATCH(req, { params }) {
   const visitId = toPositiveInt(paramId);
   if (!visitId) return jsonError("Invalid visit ID", 400);
 
-  let body;
+  let body: ApproveCashierRequestBody;
   try {
-    body = await req.json();
+    body = (await req.json()) as ApproveCashierRequestBody;
   } catch {
     return jsonError("Invalid JSON body", 400);
   }
@@ -50,9 +61,10 @@ export async function PATCH(req, { params }) {
     return jsonError("Invalid payment type", 400);
   }
 
-  const verificationId = body?.verificationId === undefined || body?.verificationId === null
-    ? null
-    : toPositiveInt(body.verificationId);
+  const verificationId =
+    body?.verificationId === undefined || body?.verificationId === null
+      ? null
+      : toPositiveInt(body.verificationId);
   if (body?.verificationId !== undefined && body?.verificationId !== null && !verificationId) {
     return jsonError("Invalid payment verification", 400);
   }
@@ -191,26 +203,27 @@ export async function PATCH(req, { params }) {
       visit: updatedVisit,
       visitClosed: updatedVisit?.status === "closed",
     });
-  } catch (error) {
-    if (error?.message === "VISIT_NOT_FOUND") {
+  } catch (error: unknown) {
+    const err = error as { message?: string };
+    if (err?.message === "VISIT_NOT_FOUND") {
       return jsonError("Visit not found", 404);
     }
-    if (error?.message === "VISIT_NOT_PAYABLE") {
+    if (err?.message === "VISIT_NOT_PAYABLE") {
       return jsonError("Visit has no payable items", 400);
     }
-    if (error?.message === "VISIT_INVALID_AMOUNT") {
+    if (err?.message === "VISIT_INVALID_AMOUNT") {
       return jsonError("Visit contains an invalid amount", 409);
     }
-    if (error?.message === "VERIFICATION_NOT_FOUND") {
+    if (err?.message === "VERIFICATION_NOT_FOUND") {
       return jsonError("Verified payment receipt not found or already used", 400);
     }
-    if (error?.message === "VERIFICATION_AMOUNT_MISMATCH") {
+    if (err?.message === "VERIFICATION_AMOUNT_MISMATCH") {
       return jsonError("The verified amount does not match the visit total", 409);
     }
-    if (error?.message === "VERIFICATION_ALREADY_USED") {
+    if (err?.message === "VERIFICATION_ALREADY_USED") {
       return jsonError("This payment receipt has already been used", 409);
     }
-    if (error?.message === "VISIT_ALREADY_PAID") {
+    if (err?.message === "VISIT_ALREADY_PAID") {
       return jsonError("Visit has already been paid", 409);
     }
     console.error("Failed to mark visit as paid:", error);

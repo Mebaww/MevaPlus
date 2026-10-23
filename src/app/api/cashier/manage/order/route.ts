@@ -1,9 +1,12 @@
+import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { canTransitionOrder } from "@/lib/order-status";
 import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
+import { Prisma } from "@prisma/client";
+import { OrderStatus } from "@/types/pos";
 
 const ALLOWED_ROLES = ["cashier", "owner", "manager"];
-const ALLOWED_STATUSES = new Set(["preparing", "ready", "served", "cancelled"]);
+const ALLOWED_STATUSES = new Set<string>(["preparing", "ready", "served", "cancelled"]);
 
 const ORDER_INCLUDE = {
   items: {
@@ -16,15 +19,21 @@ const ORDER_INCLUDE = {
   },
   table: true,
   user: { select: { name: true, role: true } },
-};
+} satisfies Prisma.OrderInclude;
 
-export async function PATCH(req) {
+interface ManageOrderRequestBody {
+  orderId?: number | string;
+  visitId?: number | string;
+  newStatus?: OrderStatus;
+}
+
+export async function PATCH(req: NextRequest) {
   const context = await requireTenant(ALLOWED_ROLES);
   if (context.error) return context.error;
 
-  let body;
+  let body: ManageOrderRequestBody;
   try {
-    body = await req.json();
+    body = (await req.json()) as ManageOrderRequestBody;
   } catch {
     return jsonError("Invalid JSON body", 400);
   }
@@ -47,7 +56,7 @@ export async function PATCH(req) {
   if (requestedVisitId && requestedVisitId !== existingOrder.visitId) {
     return jsonError("Order does not belong to this visit", 400);
   }
-  if (["paid", "closed"].includes(existingOrder.visit.status)) {
+  if (existingOrder.visit && ["paid", "closed"].includes(existingOrder.visit.status)) {
     return jsonError("Cannot change orders on a paid or closed visit", 400);
   }
 
@@ -79,7 +88,7 @@ export async function PATCH(req) {
 
       if (updated.count !== 1) throw new Error("STATUS_CONFLICT");
 
-      if (newStatus === "served") {
+      if (newStatus === "served" && existingOrder.visitId) {
         await tx.visit.updateMany({
           where: {
             id: existingOrder.visitId,
@@ -96,33 +105,35 @@ export async function PATCH(req) {
           data: { isVoided: true },
         });
 
-        const remainingOrders = await tx.order.findMany({
-          where: {
-            visitId: existingOrder.visitId,
-            restaurantId: context.restaurantId,
-          },
-          select: { status: true },
-        });
-
-        const allCancelled =
-          remainingOrders.length > 0 &&
-          remainingOrders.every((entry) => entry.status === "cancelled");
-
-        if (allCancelled) {
-          await tx.visit.updateMany({
+        if (existingOrder.visitId) {
+          const remainingOrders = await tx.order.findMany({
             where: {
-              id: existingOrder.visitId,
+              visitId: existingOrder.visitId,
               restaurantId: context.restaurantId,
-              status: { notIn: ["paid", "closed"] },
             },
-            data: { status: "closed", endedAt: new Date() },
+            select: { status: true },
           });
 
-          if (existingOrder.visit.tableId) {
-            await tx.table.update({
-              where: { id: existingOrder.visit.tableId },
-              data: { status: "available" },
+          const allCancelled =
+            remainingOrders.length > 0 &&
+            remainingOrders.every((entry) => entry.status === "cancelled");
+
+          if (allCancelled) {
+            await tx.visit.updateMany({
+              where: {
+                id: existingOrder.visitId,
+                restaurantId: context.restaurantId,
+                status: { notIn: ["paid", "closed"] },
+              },
+              data: { status: "closed", endedAt: new Date() },
             });
+
+            if (existingOrder.visit?.tableId) {
+              await tx.table.update({
+                where: { id: existingOrder.visit.tableId },
+                data: { status: "available" },
+              });
+            }
           }
         }
       }
@@ -134,8 +145,9 @@ export async function PATCH(req) {
     });
 
     return jsonSuccess(order);
-  } catch (error) {
-    if (error?.message === "STATUS_CONFLICT") {
+  } catch (error: unknown) {
+    const err = error as { message?: string };
+    if (err?.message === "STATUS_CONFLICT") {
       return jsonError("Order status changed. Refresh and try again.", 409);
     }
     console.error("Failed to update order status:", error);

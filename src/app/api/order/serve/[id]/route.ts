@@ -1,6 +1,8 @@
+import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { canTransitionOrder } from "@/lib/order-status";
 import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
+import { Prisma } from "@prisma/client";
 
 const ALLOWED_ROLES = ["cashier", "owner", "manager", "waiter"];
 
@@ -14,9 +16,12 @@ const ORDER_INCLUDE = {
   },
   table: true,
   user: true,
-};
+} satisfies Prisma.OrderInclude;
 
-export async function PATCH(req, { params }) {
+export async function PATCH(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
   const context = await requireTenant(ALLOWED_ROLES);
   if (context.error) return context.error;
 
@@ -30,7 +35,7 @@ export async function PATCH(req, { params }) {
   });
 
   if (!existingOrder) return jsonError("Order not found", 404);
-  if (["paid", "closed"].includes(existingOrder.visit.status)) {
+  if (existingOrder.visit && ["paid", "closed"].includes(existingOrder.visit.status)) {
     return jsonError("Cannot serve orders on a paid or closed visit", 400);
   }
   if (!canTransitionOrder(existingOrder.status, "served")) {
@@ -49,14 +54,16 @@ export async function PATCH(req, { params }) {
       });
       if (updated.count !== 1) throw new Error("STATUS_CONFLICT");
 
-      await tx.visit.updateMany({
-        where: {
-          id: existingOrder.visitId,
-          restaurantId: context.restaurantId,
-          status: { notIn: ["paid", "closed"] },
-        },
-        data: { status: "billing" },
-      });
+      if (existingOrder.visitId) {
+        await tx.visit.updateMany({
+          where: {
+            id: existingOrder.visitId,
+            restaurantId: context.restaurantId,
+            status: { notIn: ["paid", "closed"] },
+          },
+          data: { status: "billing" },
+        });
+      }
 
       return tx.order.findFirst({
         where: { id: orderId, restaurantId: context.restaurantId },
@@ -65,8 +72,9 @@ export async function PATCH(req, { params }) {
     });
 
     return jsonSuccess(order);
-  } catch (error) {
-    if (error?.message === "STATUS_CONFLICT") {
+  } catch (error: unknown) {
+    const err = error as { message?: string };
+    if (err?.message === "STATUS_CONFLICT") {
       return jsonError("Order status changed. Refresh and try again.", 409);
     }
     console.error("Failed to serve order:", error);
