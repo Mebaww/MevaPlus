@@ -24,15 +24,16 @@ import toast from "react-hot-toast";
 import useCartCalculations from "@/hooks/cart/useCartCalculation";
 import useOrderPlacement from "@/hooks/cart/useOrderPlacement";
 import { calculateCartItemTotals } from "@/lib/cart-totals";
+import type { CartItem, ModifierOption } from "@/types/cart";
 
 export default function MobileCart() {
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [noteTargetItem, setNoteTargetItem] = useState(null);
-  const [expandedItems, setExpandedItems] = useState({});
-  const [showWarning, setShowWarning] = useState(false);
-  const prevCartItemsCount = useRef(0);
-  const hasAutoExpanded = useRef({});
-  const isOnTablesPage = useRef(false);
+  const [isExpanded, setIsExpanded] = useState<boolean>(false);
+  const [noteTargetItem, setNoteTargetItem] = useState<CartItem | null>(null);
+  const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
+  const [showWarning, setShowWarning] = useState<boolean>(false);
+  const prevCartItemsCount = useRef<number>(0);
+  const hasAutoExpanded = useRef<Record<string, boolean>>({});
+  const isOnTablesPage = useRef<boolean>(false);
 
   const {
     cart,
@@ -53,7 +54,7 @@ export default function MobileCart() {
   const user = session?.user;
   const restaurantId = session?.user?.restaurantId;
   const { socket, isConnected } = useSocket(restaurantId);
-  const cartItems = Object.values(cart);
+  const cartItems: CartItem[] = Object.values(cart);
 
   const { total } = useCartCalculations(cartItems);
   const { placeOrder, loading } = useOrderPlacement(
@@ -66,7 +67,10 @@ export default function MobileCart() {
   );
 
   // Calculate total item count (sum of all quantities)
-  const totalItemCount = cartItems.reduce((total, item) => total + item.quantity, 0);
+  const totalItemCount = cartItems.reduce(
+    (acc, item) => acc + (item.quantity || 0),
+    0
+  );
 
   // Track if we're on the tables page
   useEffect(() => {
@@ -75,47 +79,49 @@ export default function MobileCart() {
 
   useEffect(() => {
     if (socket) {
-      useCartStore.getState().setSocket(socket, restaurantId);
+      useCartStore.getState().setSocket(socket, restaurantId ?? null);
     }
   }, [socket, restaurantId]);
 
   useEffect(() => {
     const currentCartItemsCount = cartItems.length;
-    
+
     // Don't auto-expand when on tables page
     if (isOnTablesPage.current) {
       prevCartItemsCount.current = currentCartItemsCount;
       return;
     }
-    
+
     if (currentCartItemsCount > prevCartItemsCount.current) {
-      const itemsToExpand = {};
+      const itemsToExpand: Record<string, boolean> = {};
       let shouldExpandCart = false;
 
       // Find the newly added item(s)
       const currentCart = useCartStore.getState().cart;
       const previousItemCount = prevCartItemsCount.current;
-      
-      // Simple approach: if we have more items now, we added something
+
       if (currentCartItemsCount > previousItemCount) {
-        const newItemNames = Object.keys(currentCart).filter(itemName => 
-          !hasAutoExpanded.current[itemName]
+        const newItemNames = Object.keys(currentCart).filter(
+          (itemName) => !hasAutoExpanded.current[itemName]
         );
 
         for (const itemName of newItemNames) {
           const item = currentCart[itemName];
-          const hasModifierGroups = item.modifierGroups && item.modifierGroups.length > 0;
-          
+          const hasModifierGroups =
+            item?.modifierGroups && item.modifierGroups.length > 0;
+
           if (hasModifierGroups) {
-            // Mark this item for auto-expansion
             itemsToExpand[itemName] = true;
             hasAutoExpanded.current[itemName] = true;
             shouldExpandCart = true;
 
             // Auto-select first option for required radio button groups
-            item.modifierGroups.forEach((group) => {
+            item.modifierGroups?.forEach((group) => {
               if (group.required && group.options && group.options.length > 0) {
-                if (!group.selectedOptions || group.selectedOptions.length === 0) {
+                if (
+                  !group.selectedOptions ||
+                  group.selectedOptions.length === 0
+                ) {
                   const firstOption = group.options[0];
                   selectModifierOption(itemName, group.name, firstOption.id);
                 }
@@ -141,16 +147,19 @@ export default function MobileCart() {
     prevCartItemsCount.current = currentCartItemsCount;
   }, [cartItems, isExpanded, selectModifierOption, pathname]);
 
-  const toggleExpand = (itemName) => {
+  const toggleExpand = (itemName: string) => {
     setExpandedItems((prev) => ({
       ...prev,
       [itemName]: !prev[itemName],
     }));
   };
 
-  const validateRequiredModifiers = () => {
+  const validateRequiredModifiers = (): boolean => {
     let isValid = true;
-    const itemsWithMissingModifiers = [];
+    const itemsWithMissingModifiers: Array<{
+      itemName: string;
+      groupName: string;
+    }> = [];
 
     for (const item of cartItems) {
       for (const group of item.modifierGroups || []) {
@@ -252,7 +261,7 @@ export default function MobileCart() {
               title={`Note for ${noteTargetItem.name}`}
               initialNote={noteTargetItem.note || ""}
               onClose={() => setNoteTargetItem(null)}
-              onSave={(note) => {
+              onSave={(note: string) => {
                 updateNote(noteTargetItem.name, note);
                 setNoteTargetItem(null);
               }}
@@ -270,7 +279,7 @@ export default function MobileCart() {
               const selectedModifiers = (item.modifierGroups || []).flatMap(
                 (group) =>
                   (group.selectedOptions || []).filter(
-                    (opt) => opt.quantity > 0
+                    (opt) => (opt.quantity ?? 0) > 0
                   )
               );
 
@@ -280,8 +289,10 @@ export default function MobileCart() {
                   (!group.selectedOptions || group.selectedOptions.length === 0)
               );
 
-              const hasModifierGroups = item.modifierGroups && item.modifierGroups.length > 0;
+              const hasModifierGroups =
+                item.modifierGroups && item.modifierGroups.length > 0;
               const hasAddons = item.AddOns && item.AddOns.length > 0;
+              const numericPrice = Number(item.price) || 0;
 
               return (
                 <div
@@ -300,7 +311,7 @@ export default function MobileCart() {
                         {item.name}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {item.quantity} × {item.price.toFixed(2)} ETB
+                        {item.quantity} × {numericPrice.toFixed(2)} ETB
                       </p>
                       <p className="font-semibold text-popover-foreground">
                         {totalPrice.toFixed(2)} ETB
@@ -362,7 +373,7 @@ export default function MobileCart() {
                                 <span className="text-secondary font-medium">
                                   {opt.name}
                                 </span>
-                                {opt.quantity > 1 && ` x${opt.quantity}`}
+                                {(opt.quantity ?? 1) > 1 && ` x${opt.quantity}`}
                               </li>
                             ))}
                           </ul>
@@ -421,7 +432,7 @@ export default function MobileCart() {
                           <p className="font-semibold text-sm mb-1">
                             Modifiers
                           </p>
-                          {item.modifierGroups.map((group) => (
+                          {item.modifierGroups?.map((group) => (
                             <div key={group.id} className="mb-2">
                               <p className="font-normal text-sm text-muted-foreground">
                                 {group.name}
@@ -431,7 +442,7 @@ export default function MobileCart() {
                                   </span>
                                 )}
                               </p>
-                              {(group.options || []).map((opt) => {
+                              {(group.options || []).map((opt: ModifierOption) => {
                                 const isSelected = (
                                   group.selectedOptions || []
                                 ).some((sel) => sel.id === opt.id);
@@ -461,12 +472,12 @@ export default function MobileCart() {
                       {hasAddons && (
                         <div className="mt-2">
                           <p className="font-semibold text-sm">Add-ons</p>
-                          {item.AddOns.map((addon) => (
+                          {item.AddOns?.map((addon) => (
                             <AddonControl
                               key={addon.id}
                               itemName={item.name}
                               addon={addon}
-                              onAddonChange={(itemName, addonId, qty) =>
+                              onAddonChange={(itemName: string, addonId: number | string, qty: number) =>
                                 updateAddOnQuantity(itemName, addonId, qty)
                               }
                             />

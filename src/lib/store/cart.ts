@@ -1,31 +1,47 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { createIDBStorage } from "./idb";
+import type {
+  CartStore,
+  CartItem,
+  CartTable,
+  SocketLike,
+  ModifierGroup,
+  ModifierOption,
+  AddOnItem,
+} from "@/types/cart";
 
-export const useCartStore = create(
+type CartPersistedState = {
+  selectedTable: CartTable | null;
+  cart: Record<string, CartItem>;
+};
+
+export const useCartStore = create<CartStore>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       // ========== STATE ==========
       cart: {},
       selectedTable: null,
-      
+
       // Socket for real-time updates (online only)
       socket: null,
       isConnected: false,
       restaurantId: null,
 
+      addonEditOnlyItemName: null,
+
       // ========== SOCKET ACTIONS ==========
-      setSocket: (socket, restaurantId) =>
-        set({ socket, isConnected: !!socket, restaurantId }),
+      setSocket: (socket: SocketLike, restaurantId: number | null) =>
+        set({ socket, isConnected: Boolean(socket), restaurantId }),
 
       // ========== CART ACTIONS ==========
-      addToCart: (item) =>
+      addToCart: (item: CartItem) =>
         set((state) => {
           if (
             !item ||
             typeof item.name !== "string" ||
-            typeof item.price !== "number" ||
-            isNaN(item.price)
+            (typeof item.price !== "number" && typeof item.price !== "string") ||
+            (typeof item.price === "number" && isNaN(item.price))
           ) {
             console.warn("Invalid item for cart:", item);
             return state;
@@ -45,25 +61,25 @@ export const useCartStore = create(
             };
           }
 
-          const initializedAddons = (item.AddOns || []).map((a) => ({
+          const initializedAddons: AddOnItem[] = (item.AddOns || []).map((a) => ({
             ...a,
             quantity: 0,
           }));
-          
-          const initializedModifierGroups = (item.modifierGroups || []).map(
-            (group) => {
-              let initialSelectedOptions = [];
-              const groupType = "single";
-              if (group.options && group.options.length > 0) {
-                initialSelectedOptions = [{ ...group.options[0], quantity: 1 }];
-              }
-              return {
-                ...group,
-                type: groupType,
-                selectedOptions: initialSelectedOptions,
-              };
+
+          const initializedModifierGroups: ModifierGroup[] = (
+            item.modifierGroups || []
+          ).map((group) => {
+            let initialSelectedOptions: ModifierOption[] = [];
+            const groupType = group.type || "single";
+            if (groupType === "single" && group.options && group.options.length > 0) {
+              initialSelectedOptions = [{ ...group.options[0], quantity: 1 }];
             }
-          );
+            return {
+              ...group,
+              type: groupType,
+              selectedOptions: initialSelectedOptions,
+            };
+          });
 
           return {
             cart: {
@@ -78,7 +94,11 @@ export const useCartStore = create(
           };
         }),
 
-      selectModifierOption: (itemName, groupName, optionId) =>
+      selectModifierOption: (
+        itemName: string,
+        groupName: string,
+        optionId: number | string
+      ) =>
         set((state) => {
           const cartEntry = state.cart[itemName];
           if (!cartEntry) return state;
@@ -92,7 +112,7 @@ export const useCartStore = create(
               );
               if (!optionToSelect) return group;
 
-              if (group.type === "single") {
+              if (group.type === "single" || !group.type) {
                 return {
                   ...group,
                   selectedOptions: [{ ...optionToSelect, quantity: 1 }],
@@ -126,7 +146,7 @@ export const useCartStore = create(
           };
         }),
 
-      removeFromCart: (itemName) =>
+      removeFromCart: (itemName: string) =>
         set((state) => {
           const updated = { ...state.cart };
           const existing = updated[itemName];
@@ -135,20 +155,27 @@ export const useCartStore = create(
           if (existing.quantity <= 1) {
             delete updated[itemName];
           } else {
-            updated[itemName].quantity -= 1;
+            updated[itemName] = {
+              ...existing,
+              quantity: existing.quantity - 1,
+            };
           }
 
           return { cart: updated };
         }),
 
-      deleteFromCartCompletely: (itemName) =>
+      deleteFromCartCompletely: (itemName: string) =>
         set((state) => {
           const updatedCart = { ...state.cart };
           delete updatedCart[itemName];
           return { cart: updatedCart };
         }),
 
-      updateAddOnQuantity: (itemName, addonId, quantity) =>
+      updateAddOnQuantity: (
+        itemName: string,
+        addonId: number | string,
+        quantity: number
+      ) =>
         set((state) => {
           const cartEntry = state.cart[itemName];
           if (!cartEntry) return state;
@@ -165,7 +192,7 @@ export const useCartStore = create(
           };
         }),
 
-      updateNote: (itemName, note) =>
+      updateNote: (itemName: string, note: string) =>
         set((state) => {
           const item = state.cart[itemName];
           if (!item) return state;
@@ -175,20 +202,21 @@ export const useCartStore = create(
       clearCart: () => set({ cart: {}, selectedTable: null }),
 
       // ========== TABLE MANAGEMENT ==========
-      setSelectedTable: (table) => set({ selectedTable: table }),
-      assignTable: (table) => set({ selectedTable: table }),
+      setSelectedTable: (table: CartTable | null) =>
+        set({ selectedTable: table }),
+      assignTable: (table: CartTable | null) =>
+        set({ selectedTable: table }),
       clearSelectedTable: () => set({ selectedTable: null }),
 
       // ========== ADDON EDIT MANAGEMENT ==========
-      addonEditOnlyItemName: null,
-      setAddonEditOnlyItem: (name) => set({ addonEditOnlyItemName: name }),
+      setAddonEditOnlyItem: (name: string | null) =>
+        set({ addonEditOnlyItemName: name }),
       clearAddonEditOnlyItem: () => set({ addonEditOnlyItemName: null }),
-
     }),
     {
       name: "cart-storage",
-      storage: createIDBStorage(),
-      partialize: (state) => ({
+      storage: createIDBStorage<CartPersistedState>(),
+      partialize: (state): CartPersistedState => ({
         selectedTable: state.selectedTable,
         cart: state.cart,
       }),

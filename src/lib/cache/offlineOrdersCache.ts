@@ -1,36 +1,43 @@
 "use client";
 
-import { get, set, del, createStore } from "idb-keyval";
+import { get, set, del, createStore, type UseStore } from "idb-keyval";
+import type { OfflineOrder } from "@/types/cart";
 
-let offlineOrdersStore = null;
+let offlineOrdersStore: UseStore | null = null;
 
-const getStore = () => {
+const getStore = (): UseStore | null => {
   if (typeof window === "undefined" || typeof indexedDB === "undefined") {
     return null;
   }
   if (!offlineOrdersStore) {
-    offlineOrdersStore = createStore("pos-offline-orders", "offline-orders");
+    try {
+      offlineOrdersStore = createStore("pos-offline-orders", "offline-orders");
+    } catch {
+      return null;
+    }
   }
   return offlineOrdersStore;
 };
 
-const initializeOfflineOrdersDB = async () => {
+const initializeOfflineOrdersDB = async (): Promise<void> => {
   if (typeof window === "undefined" || typeof indexedDB === "undefined") return;
   getStore();
 };
 
-const keyForScope = (scope) => {
+const keyForScope = (scope: number | string | null | undefined): string => {
   if (!scope) throw new Error("A restaurant scope is required for offline orders");
   return `offline-orders:${scope}`;
 };
 
 export const offlineOrdersCache = {
-  initialize: async () => {
+  initialize: async (): Promise<void> => {
     await initializeOfflineOrdersDB();
   },
 
-  // Save offline orders
-  setOrders: async (orders, scope) => {
+  setOrders: async (
+    orders: OfflineOrder[],
+    scope: number | string | null | undefined
+  ): Promise<void> => {
     const store = getStore();
     if (!store) return;
     try {
@@ -40,21 +47,23 @@ export const offlineOrdersCache = {
     }
   },
 
-  // Get offline orders with proper error handling
-  getOrders: async (scope) => {
+  getOrders: async (
+    scope: number | string | null | undefined
+  ): Promise<OfflineOrder[]> => {
     const store = getStore();
     if (!store) return [];
     try {
-      const orders = await get(keyForScope(scope), store);
-      return orders || [];
+      const orders = await get<OfflineOrder[]>(keyForScope(scope), store);
+      return Array.isArray(orders) ? orders : [];
     } catch (error) {
       console.error("Failed to get offline orders:", error);
       return [];
     }
   },
 
-  // Clear all offline orders
-  clearOrders: async (scope) => {
+  clearOrders: async (
+    scope: number | string | null | undefined
+  ): Promise<void> => {
     const store = getStore();
     if (!store) return;
     try {
@@ -64,16 +73,20 @@ export const offlineOrdersCache = {
     }
   },
 
-  // Add single order
-  addOrder: async (order, scope) => {
+  addOrder: async (
+    order: OfflineOrder,
+    scope: number | string | null | undefined
+  ): Promise<OfflineOrder[]> => {
     const currentOrders = await offlineOrdersCache.getOrders(scope);
     const updatedOrders = [...currentOrders, order];
     await offlineOrdersCache.setOrders(updatedOrders, scope);
     return updatedOrders;
   },
 
-  // Remove single order
-  removeOrder: async (offlineId, scope) => {
+  removeOrder: async (
+    offlineId: string,
+    scope: number | string | null | undefined
+  ): Promise<OfflineOrder[]> => {
     const currentOrders = await offlineOrdersCache.getOrders(scope);
     const updatedOrders = currentOrders.filter(
       (order) => order.offlineId !== offlineId
@@ -82,8 +95,11 @@ export const offlineOrdersCache = {
     return updatedOrders;
   },
 
-  // Update order
-  updateOrder: async (offlineId, updates, scope) => {
+  updateOrder: async (
+    offlineId: string,
+    updates: Partial<OfflineOrder>,
+    scope: number | string | null | undefined
+  ): Promise<OfflineOrder[]> => {
     const currentOrders = await offlineOrdersCache.getOrders(scope);
     const updatedOrders = currentOrders.map((order) =>
       order.offlineId === offlineId ? { ...order, ...updates } : order

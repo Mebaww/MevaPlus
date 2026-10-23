@@ -23,6 +23,7 @@ import useCartCalculations from "@/hooks/cart/useCartCalculation";
 import useOrderPlacement from "@/hooks/cart/useOrderPlacement";
 import { useOfflineCartStore } from "@/lib/store/offlineCart";
 import { calculateCartItemTotals } from "@/lib/cart-totals";
+import type { CartItem, ModifierOption } from "@/types/cart";
 
 const CartDrawer = () => {
   const cart = useCartStore((state) => state.cart);
@@ -32,22 +33,24 @@ const CartDrawer = () => {
   const updateAddOnQuantity = useCartStore(
     (state) => state.updateAddOnQuantity
   );
-  const selectModifierOption = useCartStore((state) => state.selectModifierOption);
+  const selectModifierOption = useCartStore(
+    (state) => state.selectModifierOption
+  );
   const selectedTable = useCartStore((state) => state.selectedTable);
   const { data: session } = useSession();
   const user = session?.user;
   const restaurantId = session?.user?.restaurantId;
-  const items = Object.values(cart);
+  const items: CartItem[] = Object.values(cart);
   const pathname = usePathname();
   const isDelivery = pathname === "/waiter/delivery";
 
   const router = useRouter();
   const { socket, isConnected } = useSocket(restaurantId);
-  const [noteModalItem, setNoteModalItem] = useState(null);
-  const [expandedItems, setExpandedItems] = useState({});
-  const [showWarning, setShowWarning] = useState(false);
-  const initialRender = useRef(true);
-  const hasManuallyToggled = useRef({}); // Track manual toggles
+  const [noteModalItem, setNoteModalItem] = useState<CartItem | null>(null);
+  const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
+  const [showWarning, setShowWarning] = useState<boolean>(false);
+  const initialRender = useRef<boolean>(true);
+  const hasManuallyToggled = useRef<Record<string, boolean>>({});
 
   const { total } = useCartCalculations(items);
 
@@ -62,8 +65,8 @@ const CartDrawer = () => {
 
   useEffect(() => {
     if (socket) {
-      useCartStore.getState().setSocket(socket, restaurantId);
-      useOfflineCartStore.getState().setSocket(socket, restaurantId);
+      useCartStore.getState().setSocket(socket, restaurantId ?? null);
+      useOfflineCartStore.getState().setSocket(socket, restaurantId ?? null);
     }
   }, [socket, restaurantId]);
 
@@ -83,13 +86,11 @@ const CartDrawer = () => {
         (group) => group.required
       );
 
-      // Only auto-expand if:
-      // 1. Item has required modifiers
-      // 2. Item is not already expanded
-      // 3. Item hasn't been manually toggled by user
-      if (hasRequiredModifiers && 
-          !expandedItems[item.name] && 
-          !hasManuallyToggled.current[item.name]) {
+      if (
+        hasRequiredModifiers &&
+        !expandedItems[item.name] &&
+        !hasManuallyToggled.current[item.name]
+      ) {
         newExpandedItems[item.name] = true;
         hasNewRequiredItems = true;
       }
@@ -102,21 +103,23 @@ const CartDrawer = () => {
       const timer = setTimeout(() => setShowWarning(false), 5000);
       return () => clearTimeout(timer);
     }
-  }, [expandedItems, items, items.length]); // Only run when item count changes
+  }, [expandedItems, items, items.length]);
 
-  const toggleExpand = (itemName) => {
-    // Mark this item as manually toggled
+  const toggleExpand = (itemName: string) => {
     hasManuallyToggled.current[itemName] = true;
-    
+
     setExpandedItems((prev) => ({
       ...prev,
       [itemName]: !prev[itemName],
     }));
   };
 
-  const validateRequiredModifiers = () => {
+  const validateRequiredModifiers = (): boolean => {
     let isValid = true;
-    const itemsWithMissingModifiers = [];
+    const itemsWithMissingModifiers: Array<{
+      itemName: string;
+      groupName: string;
+    }> = [];
 
     for (const item of items) {
       for (const group of item.modifierGroups || []) {
@@ -130,7 +133,6 @@ const CartDrawer = () => {
           });
           isValid = false;
 
-          // Ensure this item is expanded to show the required modifier
           setExpandedItems((prev) => ({
             ...prev,
             [item.name]: true,
@@ -204,7 +206,6 @@ const CartDrawer = () => {
             const { addOnsTotal, modifiersTotal, totalPrice } =
               calculateCartItemTotals(item);
 
-            // Check if this item has required modifiers that aren't selected
             const hasUnselectedRequiredModifiers = item.modifierGroups?.some(
               (group) =>
                 group.required &&
@@ -212,7 +213,11 @@ const CartDrawer = () => {
             );
 
             const isExpanded = expandedItems[item.name];
-            const hasOptions = item.AddOns?.length > 0 || item.modifierGroups?.length > 0;
+            const hasOptions =
+              (item.AddOns && item.AddOns.length > 0) ||
+              (item.modifierGroups && item.modifierGroups.length > 0);
+
+            const numericPrice = Number(item.price) || 0;
 
             return (
               <div
@@ -229,7 +234,7 @@ const CartDrawer = () => {
                       {item.name}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {item.quantity} × {item.price.toFixed(2)} Birr
+                      {item.quantity} × {numericPrice.toFixed(2)} Birr
                     </p>
                     {item.note && (
                       <p className="text-[11px] text-card-foreground italic mt-1">
@@ -252,7 +257,7 @@ const CartDrawer = () => {
                     )}
                   </div>
                 </div>
-                
+
                 {/* Options section */}
                 {hasOptions && (
                   <>
@@ -286,10 +291,10 @@ const CartDrawer = () => {
                                 <span className="text-red-500">* REQUIRED</span>
                               )}
                             </p>
-                            {(group.options || []).map((opt, oi) => {
-                              const isSelected = (group.selectedOptions || []).some(
-                                (sel) => sel.id === opt.id
-                              );
+                            {(group.options || []).map((opt: ModifierOption, oi: number) => {
+                              const isSelected = (
+                                group.selectedOptions || []
+                              ).some((sel) => sel.id === opt.id);
                               return (
                                 <ModifierOptionRadio
                                   key={oi}
@@ -298,13 +303,19 @@ const CartDrawer = () => {
                                   option={opt}
                                   isSelected={isSelected}
                                   required={group.required}
-                                  onSelect={() => selectModifierOption(item.name, group.name, opt.id)}
+                                  onSelect={() =>
+                                    selectModifierOption(
+                                      item.name,
+                                      group.name,
+                                      opt.id
+                                    )
+                                  }
                                 />
                               );
                             })}
                           </div>
                         ))}
-                        {item.AddOns?.length > 0 && (
+                        {item.AddOns && item.AddOns.length > 0 && (
                           <div>
                             <p className="font-semibold text-sm">Add-ons</p>
                             {item.AddOns.map((addon, i) => (
@@ -312,8 +323,16 @@ const CartDrawer = () => {
                                 key={i}
                                 itemName={item.name}
                                 addon={addon}
-                                onAddonChange={(itemName, addonId, quantity) =>
-                                  updateAddOnQuantity(itemName, addonId, quantity)
+                                onAddonChange={(
+                                  itemName: string,
+                                  addonId: number | string,
+                                  quantity: number
+                                ) =>
+                                  updateAddOnQuantity(
+                                    itemName,
+                                    addonId,
+                                    quantity
+                                  )
                                 }
                               />
                             ))}
@@ -343,7 +362,7 @@ const CartDrawer = () => {
                       <Plus size={14} />
                     </button>
                   </div>
-                  
+
                   {/* If no options, show only Add Note button */}
                   {!hasOptions && (
                     <button
@@ -362,7 +381,9 @@ const CartDrawer = () => {
         <div className="px-5 py-4 border-t bg-card">
           <div className="flex justify-between text-sm font-semibold text-foreground mb-3">
             <span>Total</span>
-            <span>{total.toLocaleString("en-us", {minimumFractionDigits: 2})} Birr</span>
+            <span>
+              {total.toLocaleString("en-us", { minimumFractionDigits: 2 })} Birr
+            </span>
           </div>
           <button
             onClick={handlePlaceOrder}
@@ -391,7 +412,7 @@ const CartDrawer = () => {
         <Modal
           title={`Note for ${noteModalItem.name}`}
           onClose={() => setNoteModalItem(null)}
-          onSave={(note) => {
+          onSave={(note: string) => {
             updateNote(noteModalItem.name, note);
             setNoteModalItem(null);
           }}
