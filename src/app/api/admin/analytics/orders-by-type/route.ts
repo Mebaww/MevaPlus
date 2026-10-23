@@ -35,7 +35,7 @@ export async function GET(request: Request) {
         GROUP BY t."visitId"
       )
       SELECT to_char(
-               timezone('Africa/Addis_Ababa', pv.paid_at AT TIME ZONE 'UTC'),
+               timezone('Africa/Addis_Ababa', pv.paid_at),
                'YYYY-MM-DD'
              ) AS day,
              v.type::text AS type,

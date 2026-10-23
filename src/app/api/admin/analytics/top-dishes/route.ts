@@ -19,11 +19,11 @@ export async function GET(request: Request) {
         order: {
           restaurantId: context.restaurantId,
           status: { not: "cancelled" },
+          createdAt: { gte: range.currentStart, lte: range.currentEnd },
           visit: {
             transactions: {
               some: {
                 restaurantId: context.restaurantId,
-                createdAt: { gte: range.currentStart, lte: range.currentEnd },
               },
             },
           },

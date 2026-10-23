@@ -11,19 +11,51 @@ const SOCKET_URL =
 let globalSocket: TypedSocket | null = null;
 let activeSubscribers = 0;
 let cachedToken: string | null = null;
+let cachedTokenRestaurantId: string | number | null = null;
 let tokenExpiresAt = 0;
 
-async function fetchSocketToken(): Promise<string | null> {
-  if (cachedToken && Date.now() < tokenExpiresAt) {
+/**
+ * Completely resets and disconnects any active socket session and clears cached tokens.
+ * Called during user logout or tenant switch to prevent cross-tenant data leaks.
+ */
+export function resetSocketSession(): void {
+  if (globalSocket) {
+    try {
+      globalSocket.disconnect();
+    } catch {
+      // Ignore disconnection errors during cleanup
+    }
+    globalSocket = null;
+  }
+  cachedToken = null;
+  cachedTokenRestaurantId = null;
+  tokenExpiresAt = 0;
+  activeSubscribers = 0;
+}
+
+async function fetchSocketToken(
+  expectedRoomId?: string | number | null
+): Promise<string | null> {
+  const isMatch =
+    !expectedRoomId ||
+    !cachedTokenRestaurantId ||
+    String(cachedTokenRestaurantId) === String(expectedRoomId);
+
+  if (cachedToken && Date.now() < tokenExpiresAt && isMatch) {
     return cachedToken;
   }
+
   try {
     const res = await fetch("/api/socket/token");
-    if (!res.ok) return null;
+    if (!res.ok) {
+      resetSocketSession();
+      return null;
+    }
     const data = await res.json();
-    if (data?.token) {
+    if (data?.token && data?.restaurantId) {
       cachedToken = data.token;
-      tokenExpiresAt = Date.now() + 10 * 60 * 60 * 1000; // Cache for 10 hours
+      cachedTokenRestaurantId = data.restaurantId;
+      tokenExpiresAt = Date.now() + 10 * 60 * 60 * 1000; // 10 hours
       return data.token;
     }
   } catch (err) {
@@ -70,8 +102,19 @@ export function useSocket(roomId?: string | number | null): UseSocketReturn {
     socket.on("disconnect", onDisconnect);
 
     const initConnection = async () => {
+      const token = await fetchSocketToken(roomId);
+
+      // If token belongs to a different tenant, reconnect with fresh token
+      if (
+        cachedTokenRestaurantId &&
+        roomId &&
+        String(cachedTokenRestaurantId) !== String(roomId)
+      ) {
+        resetSocketSession();
+        return;
+      }
+
       if (!socket.connected) {
-        const token = await fetchSocketToken();
         if (token) {
           socket.auth = { token };
         }

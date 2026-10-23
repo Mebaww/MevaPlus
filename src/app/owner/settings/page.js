@@ -147,6 +147,10 @@ export default function TenantSettingsPage() {
   };
 
   const handleSaveSettings = async () => {
+    if (Object.keys(changedSettings).length === 0) {
+      toast.success("Settings are already up to date.");
+      return;
+    }
     setSavingSettings(true);
     try {
       const res = await axios.patch(

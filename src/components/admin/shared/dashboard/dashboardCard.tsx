@@ -116,7 +116,7 @@ export const DashBoardCards: React.FC<DashboardCardProps> = ({
             {topDish?.label ?? "N/A"}
           </div>
           <p className="text-xs text-muted-foreground">
-            {topDish?.quantity ?? 0} orders
+            {topDish?.quantity ?? 0} items sold
           </p>
         </CardContent>
       </Card>

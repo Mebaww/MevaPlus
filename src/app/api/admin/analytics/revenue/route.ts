@@ -53,7 +53,7 @@ export async function GET(request: Request) {
       prisma.$queryRaw<RevenueBucketRow[]>`
         SELECT date_trunc(
                  ${bucketUnit},
-                 timezone('Africa/Addis_Ababa', t."createdAt" AT TIME ZONE 'UTC')
+                 timezone('Africa/Addis_Ababa', t."createdAt")
                ) AS bucket,
                v.type::text AS type,
                ROUND(SUM(t.amount::numeric), 2)::text AS total
@@ -93,7 +93,7 @@ export async function GET(request: Request) {
         SELECT EXTRACT(
                  HOUR FROM timezone(
                    'Africa/Addis_Ababa',
-                   o."createdAt" AT TIME ZONE 'UTC'
+                   o."createdAt"
                  )
                )::int AS hour,
                COUNT(*)::int AS count

@@ -32,6 +32,15 @@ export default function TableGridClient({
   const [localTables, setLocalTables] = useState<Table[]>(tables);
   const [localVisits, setLocalVisits] = useState<VisitSummary[]>(visits);
 
+  // Sync state when props are refreshed from server
+  useEffect(() => {
+    setLocalTables(tables);
+  }, [tables]);
+
+  useEffect(() => {
+    setLocalVisits(visits);
+  }, [visits]);
+
   const selectedTable = useCartStore((s) => s.selectedTable);
   const setSelectedTable = useCartStore((s) => s.setSelectedTable);
 
@@ -41,38 +50,58 @@ export default function TableGridClient({
   const restaurantId = session?.user?.restaurantId;
   const { socket, isConnected } = useSocket(restaurantId);
 
-  // Merge online visits and offline orders
+  // Merge online visits and offline orders keyed per table
   const mergedVisits = useMemo(() => {
-    const offlineMapped: VisitSummary[] = (offlineOrders ?? []).map((o) => ({
-      id: Number(o.offlineId) || 0,
-      tableId: o.tableId,
-      status: "active",
-      orders: [o as unknown as OrderSummary],
-      endedAt: null,
-    }));
-
-    const combined = [...localVisits, ...offlineMapped];
-
     const visitMap = new Map<number, VisitSummary>();
-    combined.forEach((v) => {
-      if (visitMap.has(v.id)) {
-        visitMap.get(v.id)!.orders.push(...v.orders);
+
+    localVisits.forEach((v) => {
+      visitMap.set(v.id, { ...v, orders: [...v.orders] });
+    });
+
+    (offlineOrders ?? []).forEach((o) => {
+      if (!o.tableId) return;
+
+      // If the table already has an active online visit, attach the offline order to it
+      const existingVisit = Array.from(visitMap.values()).find(
+        (v) => v.tableId === o.tableId && v.endedAt === null
+      );
+
+      if (existingVisit) {
+        existingVisit.orders.push(o as unknown as OrderSummary);
       } else {
-        visitMap.set(v.id, { ...v, orders: [...v.orders] });
+        // Otherwise create or append to a table-specific negative visit ID
+        const offlineVisitId = -Math.abs(Number(o.tableId));
+        if (visitMap.has(offlineVisitId)) {
+          visitMap.get(offlineVisitId)!.orders.push(o as unknown as OrderSummary);
+        } else {
+          visitMap.set(offlineVisitId, {
+            id: offlineVisitId,
+            tableId: o.tableId,
+            status: "active",
+            orders: [o as unknown as OrderSummary],
+            endedAt: null,
+          });
+        }
       }
     });
 
     return Array.from(visitMap.values());
   }, [localVisits, offlineOrders]);
 
-  // Update table status based on visits (visit must be open to block table)
+  // Update table status based on visits while preserving reserved status
   useEffect(() => {
     setLocalTables((prevTables) =>
       prevTables.map((table) => {
         const tableVisits = mergedVisits.filter((v) => v.tableId === table.id);
         const hasActiveVisit = tableVisits.some((v) => v.endedAt === null);
 
-        return { ...table, status: hasActiveVisit ? "on_dine" : "available" };
+        if (hasActiveVisit) {
+          return { ...table, status: "on_dine" };
+        }
+        if (table.status === "reserved") {
+          return table;
+        }
+        return { ...table, status: "available" };
       })
     );
   }, [mergedVisits]);

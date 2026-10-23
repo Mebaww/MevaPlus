@@ -47,8 +47,8 @@ export function ChartTooltipAdvanced({
   return (
     <Card className="bg-card">
       <CardHeader>
-        <CardTitle>Orders by Type ({timeRange})</CardTitle>
-        <CardDescription>Stacked chart of dine-in and delivery orders.</CardDescription>
+        <CardTitle>Items Ordered by Type ({timeRange})</CardTitle>
+        <CardDescription>Stacked chart of dine-in and delivery items.</CardDescription>
       </CardHeader>
       <CardContent className="px-0">
         {hasData ? (
@@ -92,7 +92,7 @@ export function ChartTooltipAdvanced({
                         <div className="text-foreground ml-auto flex items-baseline gap-0.5 font-mono font-medium tabular-nums">
                           {value}
                           <span className="text-muted-foreground dark:text-white font-normal">
-                            Orders
+                            Items
                           </span>
                         </div>
                         {index === 1 && (
@@ -102,7 +102,7 @@ export function ChartTooltipAdvanced({
                               {(Number(item?.payload?.dineIn) || 0) +
                                 (Number(item?.payload?.delivery) || 0)}
                               <span className="text-muted-foreground dark:text-white font-normal">
-                                Orders
+                                Items
                               </span>
                             </div>
                           </div>
