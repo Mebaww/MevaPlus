@@ -1,6 +1,6 @@
 "use client";
 
-import * as React from "react";
+import React from "react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import {
   Card,
@@ -10,6 +10,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
+  ChartConfig,
   ChartContainer,
   ChartLegend,
   ChartLegendContent,
@@ -24,18 +25,24 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useSession } from "next-auth/react";
+import { formatMoney } from "@/lib/money";
+import type { RevenueChartPoint, TimeRange } from "@/types/analytics";
 
-const chartConfig = {
+const chartConfig: ChartConfig = {
   dineIn: { label: "Dine In", color: "var(--color-chart-1)" },
   delivery: { label: "Delivery", color: "var(--color-chart-2)" },
   total: { label: "Total Revenue", color: "var(--color-chart-3)" },
 };
 
-export function ChartAreaInteractive({ chartData }) {
+export interface ChartAreaInteractiveProps {
+  chartData?: RevenueChartPoint[];
+}
+
+export function ChartAreaInteractive({ chartData = [] }: ChartAreaInteractiveProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const currentTimeRange = searchParams.get("timeRange") || "7d";
+  const currentTimeRange = (searchParams.get("timeRange") as TimeRange) || "7d";
+
   const granularity =
     currentTimeRange === "7d" || currentTimeRange === "lastMonth"
       ? "day"
@@ -43,11 +50,13 @@ export function ChartAreaInteractive({ chartData }) {
         ? "week"
         : "month";
 
-  const handleTimeRangeChange = (newRange) => {
+  const handleTimeRangeChange = (newRange: string) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set("timeRange", newRange);
     router.replace(`?${params.toString()}`, { scroll: false });
   };
+
+  const hasData = Array.isArray(chartData) && chartData.length > 0;
 
   return (
     <Card className="pt-0 bg-card border text-card-foreground">
@@ -63,7 +72,7 @@ export function ChartAreaInteractive({ chartData }) {
           onValueChange={handleTimeRangeChange}
         >
           <SelectTrigger className="hidden w-[160px] rounded-lg sm:ml-auto sm:flex">
-            <SelectValue placeholder="Last 3 months" />
+            <SelectValue placeholder="Time range" />
           </SelectTrigger>
           <SelectContent className="rounded-xl dark:bg-[#000] dark:border-none dark:text-white">
             <SelectItem value="7d">Last 7 days</SelectItem>
@@ -77,7 +86,7 @@ export function ChartAreaInteractive({ chartData }) {
       </CardHeader>
 
       <CardContent className="px-2 pt-4 sm:px-6">
-        {chartData && chartData.length > 0 ? (
+        {hasData ? (
           <ChartContainer config={chartConfig} className="h-[250px] w-full">
             <AreaChart data={chartData}>
               <defs>
@@ -95,36 +104,64 @@ export function ChartAreaInteractive({ chartData }) {
                 </linearGradient>
               </defs>
               <CartesianGrid vertical={false} />
-              <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={12} minTickGap={30} />
-              <YAxis tickLine={false} axisLine={false} tickFormatter={(v) => `ETB ${v}`} domain={["auto", "auto"]} />
-              
+              <XAxis
+                dataKey="label"
+                tickLine={false}
+                axisLine={false}
+                tickMargin={12}
+                minTickGap={24}
+              />
+              <YAxis
+                tickLine={false}
+                axisLine={false}
+                tickFormatter={(v: number) => `ETB ${Number(v || 0).toLocaleString()}`}
+                domain={[0, "auto"]}
+              />
+
               <ChartTooltip
                 cursor={false}
                 content={
                   <ChartTooltipContent
-                    labelFormatter={(value) => value}
+                    labelFormatter={(value) => String(value)}
                     indicator="dot"
                     nameKey={{
                       dineIn: "Dine In",
                       delivery: "Delivery",
                       total: "Total Revenue",
                     }}
-                    valueFormatter={(value) => `ETB ${parseFloat(value).toFixed(2)}`}
+                    valueFormatter={(value) => formatMoney(value as number | string)}
                   />
                 }
               />
 
-             
-              <Area dataKey="dineIn" type="monotone" fill="url(#fillDineIn)" stroke="var(--color-chart-1)" strokeWidth={2} />
-              <Area dataKey="delivery" type="monotone" fill="url(#fillDelivery)" stroke="var(--color-chart-2)" strokeWidth={2} />
-              <Area dataKey="total" type="monotone" fill="url(#fillTotal)" stroke="var(--color-chart-3)" strokeWidth={2} />
+              <Area
+                dataKey="dineIn"
+                type="monotone"
+                fill="url(#fillDineIn)"
+                stroke="var(--color-chart-1)"
+                strokeWidth={2}
+              />
+              <Area
+                dataKey="delivery"
+                type="monotone"
+                fill="url(#fillDelivery)"
+                stroke="var(--color-chart-2)"
+                strokeWidth={2}
+              />
+              <Area
+                dataKey="total"
+                type="monotone"
+                fill="url(#fillTotal)"
+                stroke="var(--color-chart-3)"
+                strokeWidth={2}
+              />
 
               <ChartLegend content={<ChartLegendContent />} />
             </AreaChart>
           </ChartContainer>
         ) : (
-          <div className="h-[250px] w-full flex items-center justify-center text-gray-500">
-            No data available for this range.
+          <div className="h-[250px] w-full flex items-center justify-center text-muted-foreground text-sm">
+            No revenue recorded for this time range.
           </div>
         )}
       </CardContent>

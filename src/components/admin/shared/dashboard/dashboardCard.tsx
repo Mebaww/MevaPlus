@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { format, subMonths } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatMoney } from "@/lib/money";
 import type { DashboardCardProps } from "@/types/analytics";
 
 export const DashBoardCards: React.FC<DashboardCardProps> = ({
@@ -53,7 +54,7 @@ export const DashBoardCards: React.FC<DashboardCardProps> = ({
         </CardHeader>
         <CardContent className="flex flex-col items-start">
           <div className="text-2xl font-bold text-emerald-600">
-            ETB {totalRevenue?.toLocaleString() ?? 0}
+            {formatMoney(totalRevenue ?? 0)}
           </div>
           <p className="text-xs text-muted-foreground">
             Includes dine-in and delivery

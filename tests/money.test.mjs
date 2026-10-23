@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  formatMoney,
   centsToDecimalString,
   fromCents,
   hasAtMostTwoDecimals,
@@ -63,3 +64,13 @@ test("compares money exactly and validates decimal precision", () => {
   assert.equal(hasAtMostTwoDecimals(10.001), false);
   assert.equal(hasAtMostTwoDecimals("abc"), false);
 });
+
+test("formats currency values cleanly with exact two decimals", () => {
+  assert.equal(formatMoney(0), "ETB 0.00");
+  assert.equal(formatMoney(1234.5), "ETB 1,234.50");
+  assert.equal(formatMoney("99.9"), "ETB 99.90");
+  assert.equal(formatMoney(null), "ETB 0.00");
+  assert.equal(formatMoney(undefined), "ETB 0.00");
+  assert.equal(formatMoney(2500000), "ETB 2,500,000.00");
+});
+

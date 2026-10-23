@@ -91,3 +91,14 @@ export function hasAtMostTwoDecimals(value: MoneyInput): boolean {
   const fraction = match[3] ?? match[4] ?? "";
   return fraction.length <= 2;
 }
+
+export function formatMoney(value: MoneyInput, currency = "ETB"): string {
+  const cents = toCents(value);
+  if (cents === null) return `${currency} 0.00`;
+  const formatted = (cents / 100).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `${currency} ${formatted}`;
+}
+
