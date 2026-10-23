@@ -1,22 +1,25 @@
 "use client";
+
+import React from "react";
 import DashBoardCards from "./dashboardCard";
 import { ChartAreaInteractive } from "@/components/owner/charts/ChartArea";
 import { ChartTooltipAdvanced } from "@/components/owner/charts/chart-tooltip-advanced";
 import { ChartBarMixed } from "@/components/owner/charts/BarChart";
 import TimeRangeSelector from "@/components/owner/analytics/TimeRangeSelector";
+import type { BaseDashboardProps } from "@/types/analytics";
 
 export default function BaseDashboard({
   title,
   timeRange,
   totalRevenue = 0,
   growth = null,
-  peakOrderingHour,
-  topDish,
+  peakOrderingHour = "N/A",
+  topDish = null,
   chartData = [],
   orderByType = [],
   topDishes = [],
   role,
-}) {
+}: BaseDashboardProps) {
   return (
     <div className="bg-background">
       <main className="flex-1 px-4 md:px-3 lg:px-5">
@@ -46,8 +49,6 @@ export default function BaseDashboard({
           />
           <ChartBarMixed chartData={topDishes} timeRange={timeRange} />
         </div>
-
-        {/* Role-based features go here */}
       </main>
     </div>
   );

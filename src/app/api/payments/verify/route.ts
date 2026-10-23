@@ -1,13 +1,21 @@
 import prisma from "@/lib/prisma";
 import { verifyExternalPayment } from "@/lib/payments";
-import { getClientIp, jsonError, jsonSuccess, requireTenant, toBoundedString } from "@/lib/api";
+import {
+  getClientIp,
+  jsonError,
+  jsonSuccess,
+  requireTenant,
+  toBoundedString,
+} from "@/lib/api";
 import { rateLimit } from "@/lib/rate-limit";
 import { fromCents, hasAtMostTwoDecimals, moneyEquals, toCents } from "@/lib/money";
+import type { PaymentProvider, VerifyPaymentRequestBody } from "@/types/payment";
+import { Prisma } from "@prisma/client";
 
 const ALLOWED_ROLES = ["cashier", "owner", "manager", "waiter"];
-const PROVIDERS = new Set(["cbe", "telebirr", "abyssinia", "dashen"]);
+const PROVIDERS = new Set<string>(["cbe", "telebirr", "abyssinia", "dashen"]);
 
-export async function POST(req) {
+export async function POST(req: Request) {
   const context = await requireTenant(ALLOWED_ROLES);
   if (context.error) return context.error;
 
@@ -16,27 +24,34 @@ export async function POST(req) {
     { windowMs: 10 * 60 * 1000, max: 30 }
   );
   if (!limit.allowed) {
-    return jsonError("Too many verification attempts. Please try again later.", 429, {
-      headers: { "Retry-After": String(limit.retryAfterSeconds) },
-    });
+    return jsonError(
+      "Too many verification attempts. Please try again later.",
+      429,
+      {
+        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+      }
+    );
   }
 
-  let body;
+  let body: VerifyPaymentRequestBody;
   try {
-    body = await req.json();
+    body = (await req.json()) as VerifyPaymentRequestBody;
   } catch {
     return jsonError("Invalid JSON body", 400);
   }
 
-  const provider = toBoundedString(body?.provider, { min: 2, max: 20 })?.toLowerCase();
+  const rawProvider = toBoundedString(body?.provider, { min: 2, max: 20 })?.toLowerCase();
   const reference = toBoundedString(body?.reference, { min: 3, max: 100 });
-  const suffix = body?.suffix === undefined || body.suffix === null
-    ? null
-    : toBoundedString(String(body.suffix), { min: 1, max: 20 });
+  const suffix =
+    body?.suffix === undefined || body.suffix === null
+      ? null
+      : toBoundedString(String(body.suffix), { min: 1, max: 20 });
 
-  if (!provider || !PROVIDERS.has(provider)) {
+  if (!rawProvider || !PROVIDERS.has(rawProvider)) {
     return jsonError("Unsupported payment provider", 400);
   }
+  const provider = rawProvider as PaymentProvider;
+
   if (!reference) {
     return jsonError("A transaction reference is required", 400);
   }
@@ -47,8 +62,11 @@ export async function POST(req) {
   let verified;
   try {
     verified = await verifyExternalPayment({ provider, reference, suffix });
-  } catch (error) {
-    return jsonError(error.message || "Payment verification failed", 400);
+  } catch (error: unknown) {
+    return jsonError(
+      error instanceof Error ? error.message : "Payment verification failed",
+      400
+    );
   }
 
   const hasExpectedAmount =
@@ -72,7 +90,10 @@ export async function POST(req) {
   }
 
   if (expectedAmountCents !== null && verifiedCents !== expectedAmountCents) {
-    return jsonError("The verified amount does not match the expected amount", 409);
+    return jsonError(
+      "The verified amount does not match the expected amount",
+      409
+    );
   }
 
   try {
@@ -91,7 +112,10 @@ export async function POST(req) {
         return jsonError("This transaction receipt has already been used", 409);
       }
       if (!moneyEquals(existing.amount, fromCents(verifiedCents))) {
-        return jsonError("This transaction receipt does not match the payment", 409);
+        return jsonError(
+          "This transaction receipt does not match the payment",
+          409
+        );
       }
       return jsonSuccess({ verification: existing });
     }
@@ -108,9 +132,15 @@ export async function POST(req) {
     });
 
     return jsonSuccess({ verification }, { status: 201 });
-  } catch (error) {
-    if (error?.code === "P2002") {
-      return jsonError("This transaction receipt is already being processed", 409);
+  } catch (error: unknown) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return jsonError(
+        "This transaction receipt is already being processed",
+        409
+      );
     }
     console.error("Payment verification error:", error);
     return jsonError("Failed to save payment verification", 500);

@@ -1,8 +1,9 @@
 import prisma from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant } from "@/lib/api";
 import { getAnalyticsRange, normalizeTimeRange } from "@/lib/analytics-range";
+import type { TopDishItem } from "@/types/analytics";
 
-export async function GET(request) {
+export async function GET(request: Request) {
   const context = await requireTenant(["owner", "manager"]);
   if (context.error) return context.error;
 
@@ -33,7 +34,7 @@ export async function GET(request) {
       take: 6,
     });
 
-    if (grouped.length === 0) return jsonSuccess([]);
+    if (grouped.length === 0) return jsonSuccess<TopDishItem[]>([]);
 
     const dishes = await prisma.dish.findMany({
       where: {
@@ -44,12 +45,12 @@ export async function GET(request) {
     });
     const names = new Map(dishes.map((dish) => [dish.id, dish.name]));
 
-    return jsonSuccess(
-      grouped.map((entry) => ({
-        label: names.get(entry.dishId) || "Unknown",
-        quantity: entry._sum.quantity || 0,
-      }))
-    );
+    const result: TopDishItem[] = grouped.map((entry) => ({
+      label: names.get(entry.dishId) || "Unknown",
+      quantity: entry._sum.quantity || 0,
+    }));
+
+    return jsonSuccess<TopDishItem[]>(result);
   } catch (error) {
     console.error("API Error: Failed to fetch top dishes", error);
     return jsonError("Failed to fetch analytics", 500);

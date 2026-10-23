@@ -1,8 +1,14 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import type { TimeRange } from "@/types/analytics";
 
-const timeRanges = [
+type TimeRangeOption = {
+  label: string;
+  value: TimeRange;
+};
+
+const timeRanges: TimeRangeOption[] = [
   { label: "Week", value: "7d" },
   { label: "Month", value: "30d" },
   { label: "Last Month", value: "lastMonth" },
@@ -15,10 +21,10 @@ export default function TimeRangeSelector() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const current = searchParams.get("timeRange") || "7d";
+  const current = (searchParams.get("timeRange") as TimeRange) || "7d";
 
-  const handleChange = (value) => {
-    const params = new URLSearchParams(searchParams);
+  const handleChange = (value: TimeRange) => {
+    const params = new URLSearchParams(searchParams.toString());
     params.set("timeRange", value);
     router.replace(`${pathname}?${params.toString()}`);
   };

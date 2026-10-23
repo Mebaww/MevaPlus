@@ -10,16 +10,15 @@ import {
 } from "lucide-react";
 import { format, subMonths } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { DashboardCardProps } from "@/types/analytics";
 
-const DashBoardCards = ({
+export const DashBoardCards: React.FC<DashboardCardProps> = ({
   timeRange,
   totalRevenue,
   growth,
-  role,
   peakOrderingHour,
   topDish,
 }) => {
-  // growth handling
   const isGrowthAvailable = growth !== null && growth !== undefined;
   const isPositive = isGrowthAvailable && isFinite(growth) && growth > 0;
   const isNegative = isGrowthAvailable && isFinite(growth) && growth < 0;
@@ -62,7 +61,6 @@ const DashBoardCards = ({
         </CardContent>
       </Card>
 
-    
       {/* Growth Card */}
       <Card className="bg-card shadow-sm">
         <CardHeader className="flex items-center justify-between pb-2">
@@ -119,12 +117,9 @@ const DashBoardCards = ({
           <p className="text-xs text-muted-foreground">
             {topDish?.quantity ?? 0} orders
           </p>
-          
         </CardContent>
       </Card>
-       
-       {/* Owner specific cards go here */}
-           </div>
+    </div>
   );
 };
 

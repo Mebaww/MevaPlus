@@ -2,7 +2,7 @@
 
 import { clear, createStore } from "idb-keyval";
 
-const IDB_STORES = [
+const IDB_STORES: Array<[string, string]> = [
   ["pos-cache-tables", "tables"],
   ["pos-cache-menu", "menu"],
   ["pos-cache-OngoingOrders", "ongoingOrders"],
@@ -14,7 +14,7 @@ const IDB_STORES = [
 
 const LOCAL_STORAGE_KEYS = ["cart-storage", "offline-cart-storage"];
 
-export async function clearClientData() {
+export async function clearClientData(): Promise<void> {
   if (typeof window === "undefined") return;
 
   try {

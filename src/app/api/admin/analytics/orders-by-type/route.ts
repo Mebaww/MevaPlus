@@ -8,8 +8,15 @@ import {
   getMonthKey,
   normalizeTimeRange,
 } from "@/lib/analytics-range";
+import type { OrdersByTypeItem } from "@/types/analytics";
 
-export async function GET(request) {
+type QueryRow = {
+  day: string;
+  type: string;
+  quantity: number | string;
+};
+
+export async function GET(request: Request) {
   const context = await requireTenant(["owner", "manager"]);
   if (context.error) return context.error;
 
@@ -18,7 +25,7 @@ export async function GET(request) {
   const range = getAnalyticsRange(timeRange);
 
   try {
-    const rows = await prisma.$queryRaw`
+    const rows = await prisma.$queryRaw<QueryRow[]>`
       WITH paid_visits AS (
         SELECT t."visitId", MIN(t."createdAt") AS paid_at
         FROM "Transaction" t
@@ -44,12 +51,12 @@ export async function GET(request) {
       ORDER BY day
     `;
 
-    const dataByKey = new Map();
+    const dataByKey = new Map<string, { dineIn: number; delivery: number }>();
     for (const row of rows) {
       if (!dataByKey.has(row.day)) {
         dataByKey.set(row.day, { dineIn: 0, delivery: 0 });
       }
-      const entry = dataByKey.get(row.day);
+      const entry = dataByKey.get(row.day)!;
       const quantity = Number(row.quantity) || 0;
 
       if (row.type === "dine_in") entry.dineIn += quantity;
@@ -63,19 +70,28 @@ export async function GET(request) {
         period: formatDayLabel(key),
         dineIn: entry.dineIn,
         delivery: entry.delivery,
+        total: entry.dineIn + entry.delivery,
       };
     });
 
     if (timeRange === "7d" || timeRange === "lastMonth") {
-      return jsonSuccess(dailyData);
+      return jsonSuccess<OrdersByTypeItem[]>(
+        dailyData.map(({ period, dineIn, delivery, total }) => ({
+          period,
+          dineIn,
+          delivery,
+          total,
+        }))
+      );
     }
 
     if (timeRange === "30d") {
-      const weeklyData = [];
+      const weeklyData: OrdersByTypeItem[] = [];
       let chunkStartIndex = 0;
 
       for (let index = 0; index < dailyData.length; index++) {
-        const isWeekEnd = (index + 1) % 7 === 0 || index === dailyData.length - 1;
+        const isWeekEnd =
+          (index + 1) % 7 === 0 || index === dailyData.length - 1;
         if (!isWeekEnd) continue;
 
         const weekChunk = dailyData.slice(chunkStartIndex, index + 1);
@@ -83,8 +99,9 @@ export async function GET(request) {
           (sum, day) => ({
             dineIn: sum.dineIn + day.dineIn,
             delivery: sum.delivery + day.delivery,
+            total: sum.total + day.total,
           }),
-          { dineIn: 0, delivery: 0 }
+          { dineIn: 0, delivery: 0, total: 0 }
         );
 
         const startDate = weekChunk[0];
@@ -96,23 +113,25 @@ export async function GET(request) {
         chunkStartIndex = index + 1;
       }
 
-      return jsonSuccess(weeklyData);
+      return jsonSuccess<OrdersByTypeItem[]>(weeklyData);
     }
 
-    const monthlyMap = new Map();
+    const monthlyMap = new Map<string, OrdersByTypeItem>();
     for (const day of dailyData) {
       const monthKey = getMonthKey(day.key);
       const entry = monthlyMap.get(monthKey) || {
         period: formatMonthLabel(monthKey),
         dineIn: 0,
         delivery: 0,
+        total: 0,
       };
       entry.dineIn += day.dineIn;
       entry.delivery += day.delivery;
+      entry.total += day.total;
       monthlyMap.set(monthKey, entry);
     }
 
-    return jsonSuccess(
+    return jsonSuccess<OrdersByTypeItem[]>(
       [...monthlyMap.entries()]
         .sort(([left], [right]) => left.localeCompare(right))
         .map(([, value]) => value)

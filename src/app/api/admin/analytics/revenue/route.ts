@@ -10,14 +10,31 @@ import {
   normalizeTimeRange,
 } from "@/lib/analytics-range";
 import { fromCents, toCents } from "@/lib/money";
+import type { RevenueAnalyticsData, RevenueChartPoint } from "@/types/analytics";
 
-function parseCents(value) {
-  const cents = toCents(value);
+function parseCents(value: unknown): number {
+  const cents = toCents(value as number | string);
   if (cents === null) throw new Error("INVALID_ANALYTICS_AMOUNT");
   return cents;
 }
 
-export async function GET(request) {
+type RevenueBucketRow = {
+  bucket: Date | string;
+  type: string;
+  total: string;
+};
+
+type TotalsRow = {
+  current_total: string;
+  previous_total: string;
+};
+
+type PeakRow = {
+  hour: number;
+  count: number;
+};
+
+export async function GET(request: Request) {
   const context = await requireTenant(["owner", "manager"]);
   if (context.error) return context.error;
 
@@ -33,7 +50,7 @@ export async function GET(request) {
 
   try {
     const [rows, totals, peakRows] = await Promise.all([
-      prisma.$queryRaw`
+      prisma.$queryRaw<RevenueBucketRow[]>`
         SELECT date_trunc(
                  ${bucketUnit},
                  timezone('Africa/Addis_Ababa', t."createdAt" AT TIME ZONE 'UTC')
@@ -48,7 +65,7 @@ export async function GET(request) {
         GROUP BY bucket, v.type
         ORDER BY bucket
       `,
-      prisma.$queryRaw`
+      prisma.$queryRaw<TotalsRow[]>`
         SELECT
           COALESCE(
             ROUND(SUM(t.amount::numeric) FILTER (
@@ -72,7 +89,7 @@ export async function GET(request) {
             (t."createdAt" >= ${range.previousStart} AND t."createdAt" <= ${range.previousEnd})
           )
       `,
-      prisma.$queryRaw`
+      prisma.$queryRaw<PeakRow[]>`
         SELECT EXTRACT(
                  HOUR FROM timezone(
                    'Africa/Addis_Ababa',
@@ -97,7 +114,7 @@ export async function GET(request) {
       `,
     ]);
 
-    const bucketTotals = new Map();
+    const bucketTotals = new Map<string, { dineInCents: number; deliveryCents: number }>();
     for (const row of rows) {
       const key = getBucketKey(new Date(row.bucket), range.granularity);
       const entry = bucketTotals.get(key) || {
@@ -112,7 +129,7 @@ export async function GET(request) {
       bucketTotals.set(key, entry);
     }
 
-    const chartData = getBucketKeys(range).map((key) => {
+    const chartData: RevenueChartPoint[] = getBucketKeys(range).map((key) => {
       const entry = bucketTotals.get(key) || {
         dineInCents: 0,
         deliveryCents: 0,
@@ -136,12 +153,14 @@ export async function GET(request) {
     const peakOrderingHour =
       peakRows.length > 0 ? formatHourRange(Number(peakRows[0].hour)) : "N/A";
 
-    return jsonSuccess({
+    const result: RevenueAnalyticsData = {
       data: chartData,
       growth,
       totalRevenue: fromCents(currentCents),
       peakOrderingHour,
-    });
+    };
+
+    return jsonSuccess<RevenueAnalyticsData>(result);
   } catch (error) {
     console.error("API Error: Failed to fetch analytics data", error);
     return jsonError("Failed to fetch analytics", 500);

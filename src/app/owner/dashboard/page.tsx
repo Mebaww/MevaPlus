@@ -3,16 +3,30 @@ import { authOptions } from "@/lib/authOptions";
 import { headers } from "next/headers";
 import BaseDashboard from "@/components/admin/shared/dashboard/baseDashboard";
 import { unwrapApiData } from "@/lib/api-client";
+import type {
+  BaseDashboardProps,
+  OrdersByTypeItem,
+  RevenueAnalyticsData,
+  TopDishItem,
+} from "@/types/analytics";
 
-export default async function OverviewDashboard({ searchParams }) {
-  const session = await getServerSession(authOptions);
+import type { AuthOptions } from "next-auth";
+
+type PageProps = {
+  searchParams: Promise<{ timeRange?: string }>;
+};
+
+export default async function OverviewDashboard({ searchParams }: PageProps) {
+  const session = await getServerSession(authOptions as AuthOptions);
   const role = session?.user?.role;
   const restaurantId = session?.user?.restaurantId;
 
   const resolvedSearchParams = await searchParams;
   const timeRange = resolvedSearchParams?.timeRange || "7d";
 
-  if (!restaurantId) return <div className="p-4 text-muted-foreground">Please log in again.</div>;
+  if (!restaurantId) {
+    return <div className="p-4 text-muted-foreground">Please log in again.</div>;
+  }
 
   const requestHeaders = await headers();
   const host = requestHeaders.get("host") || "localhost:3000";
@@ -23,29 +37,41 @@ export default async function OverviewDashboard({ searchParams }) {
   try {
     const [revenueResponse, topDishesResponse, orderByTypeResponse] =
       await Promise.all([
-        fetch(`${baseUrl}/api/admin/analytics/revenue?timeRange=${timeRange}`, { 
+        fetch(`${baseUrl}/api/admin/analytics/revenue?timeRange=${timeRange}`, {
           headers: fetchHeaders,
           cache: "no-store",
         }),
-        fetch(`${baseUrl}/api/admin/analytics/top-dishes?timeRange=${timeRange}`, { 
-          headers: fetchHeaders,
-          cache: "no-store",
-        }),
-        fetch(`${baseUrl}/api/admin/analytics/orders-by-type?timeRange=${timeRange}`, { 
-          headers: fetchHeaders,
-          cache: "no-store",
-        }),
+        fetch(
+          `${baseUrl}/api/admin/analytics/top-dishes?timeRange=${timeRange}`,
+          {
+            headers: fetchHeaders,
+            cache: "no-store",
+          }
+        ),
+        fetch(
+          `${baseUrl}/api/admin/analytics/orders-by-type?timeRange=${timeRange}`,
+          {
+            headers: fetchHeaders,
+            cache: "no-store",
+          }
+        ),
       ]);
 
     if (!revenueResponse.ok || !topDishesResponse.ok || !orderByTypeResponse.ok) {
       throw new Error("Failed to fetch dashboard data");
     }
 
-    const revenueData = unwrapApiData(await revenueResponse.json());
-    const topDishesData = unwrapApiData(await topDishesResponse.json());
-    const orderByTypeData = unwrapApiData(await orderByTypeResponse.json());
+    const revenueData = unwrapApiData<RevenueAnalyticsData>(
+      await revenueResponse.json()
+    );
+    const topDishesData = unwrapApiData<TopDishItem[]>(
+      await topDishesResponse.json()
+    );
+    const orderByTypeData = unwrapApiData<OrdersByTypeItem[]>(
+      await orderByTypeResponse.json()
+    );
 
-    const propsForDashboard = {
+    const propsForDashboard: BaseDashboardProps = {
       title: "Overview Dashboard",
       role,
       timeRange,
@@ -61,6 +87,10 @@ export default async function OverviewDashboard({ searchParams }) {
     return <BaseDashboard {...propsForDashboard} />;
   } catch (error) {
     console.error("Dashboard error:", error);
-    return <div className="p-4 text-destructive">Error loading dashboard data. Please try again.</div>;
+    return (
+      <div className="p-4 text-destructive">
+        Error loading dashboard data. Please try again.
+      </div>
+    );
   }
 }
