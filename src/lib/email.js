@@ -1,24 +1,37 @@
 import { Resend } from "resend";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+let resendClient = null;
+
+function getResendClient() {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    throw new Error("Missing RESEND_API_KEY environment variable");
+  }
+  if (!resendClient) {
+    resendClient = new Resend(apiKey);
+  }
+  return resendClient;
+}
 
 export async function sendEmail({ to, subject, html, react }) {
   try {
+    const resend = getResendClient();
+    const from = process.env.EMAIL_FROM || "no-reply@mevaplus.com";
 
     if (react) {
       await resend.emails.send({
-        from: process.env.EMAIL_FROM,
+        from,
         to,
         subject,
-        react: react, // Pass the React element directly
+        react,
       });
     } else if (html) {
       // Fallback for plain HTML if 'react' is not provided
       await resend.emails.send({
-        from: process.env.EMAIL_FROM,
+        from,
         to,
         subject,
-        html: html, // Pass the HTML string
+        html,
       });
     } else {
       throw new Error("Email content (html or react) must be provided.");

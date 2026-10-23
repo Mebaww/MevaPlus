@@ -12,6 +12,8 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mevaplus?schema=public
       NEXTAUTH_SECRET: ci-only-secret
       NEXTAUTH_URL: http://localhost:3000
+      RESEND_API_KEY: re_dummy_ci_key
+      EMAIL_FROM: MevaPlus <no-reply@example.com>
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
