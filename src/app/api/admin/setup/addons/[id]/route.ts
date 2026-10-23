@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant, toBoundedString, toPositiveInt } from "@/lib/api";
 import { fromCents, hasAtMostTwoDecimals, toCents } from "@/lib/money";
@@ -5,22 +6,31 @@ import { validateDishIds } from "@/lib/tenant-validation";
 
 const ALLOWED_ROLES = ["owner", "manager"];
 
-function parseAddOnPayload(body, { partial = false } = {}) {
-  const data = {};
+interface AddOnPayloadInput {
+  name?: string;
+  price?: number | string;
+  dishIds?: number[];
+}
+
+function parseAddOnPayload(
+  body: AddOnPayloadInput,
+  { partial = false }: { partial?: boolean } = {}
+) {
+  const data: { name?: string; price?: number } = {};
 
   if (body.name !== undefined || !partial) {
-    const name = toBoundedString(body.name, { min: 1, max: 100 });
+    const name = toBoundedString(body.name ?? "", { min: 1, max: 100 });
     if (!name) return { error: "Name is required and cannot exceed 100 characters" };
     data.name = name;
   }
 
   if (body.price !== undefined || !partial) {
-    const priceCents = toCents(body.price);
+    const priceCents = toCents(body.price ?? 0);
     if (
       priceCents === null ||
       priceCents < 0 ||
       priceCents > 1_000_000_000 ||
-      !hasAtMostTwoDecimals(body.price)
+      !hasAtMostTwoDecimals(body.price ?? 0)
     ) {
       return { error: "Price must be a non-negative amount with at most 2 decimals" };
     }
@@ -30,32 +40,37 @@ function parseAddOnPayload(body, { partial = false } = {}) {
   return { data };
 }
 
-export async function POST(req) {
+export async function POST(req: NextRequest) {
   const context = await requireTenant(ALLOWED_ROLES);
   if (context.error) return context.error;
 
-  let body;
+  let body: AddOnPayloadInput;
   try {
-    body = await req.json();
+    body = (await req.json()) as AddOnPayloadInput;
   } catch {
     return jsonError("Invalid JSON body", 400);
   }
 
   const parsed = parseAddOnPayload(body);
-  if (parsed.error) return jsonError(parsed.error, 400);
+  if (parsed.error || !parsed.data) return jsonError(parsed.error ?? "Invalid payload", 400);
 
   const dishResult = await validateDishIds(context.restaurantId, body.dishIds ?? []);
   if (dishResult.error) return jsonError(dishResult.error, 400);
+  const validatedDishIds = dishResult.ids ?? [];
 
   try {
     const addon = await prisma.$transaction(async (tx) => {
       const newAddon = await tx.addOn.create({
-        data: { ...parsed.data, restaurantId: context.restaurantId },
+        data: {
+          name: parsed.data.name!,
+          price: parsed.data.price!,
+          restaurantId: context.restaurantId,
+        },
       });
 
-      if (dishResult.ids.length > 0) {
+      if (validatedDishIds.length > 0) {
         await tx.dishAddOn.createMany({
-          data: dishResult.ids.map((dishId) => ({ dishId, addOnId: newAddon.id })),
+          data: validatedDishIds.map((dishId) => ({ dishId, addOnId: newAddon.id })),
         });
       }
 
@@ -69,7 +84,10 @@ export async function POST(req) {
   }
 }
 
-export async function PATCH(req, { params }) {
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
   const context = await requireTenant(ALLOWED_ROLES);
   if (context.error) return context.error;
 
@@ -82,17 +100,17 @@ export async function PATCH(req, { params }) {
   });
   if (!existing) return jsonError("Add-on not found", 404);
 
-  let body;
+  let body: AddOnPayloadInput;
   try {
-    body = await req.json();
+    body = (await req.json()) as AddOnPayloadInput;
   } catch {
     return jsonError("Invalid JSON body", 400);
   }
 
   const parsed = parseAddOnPayload(body, { partial: true });
-  if (parsed.error) return jsonError(parsed.error, 400);
+  if (parsed.error || !parsed.data) return jsonError(parsed.error ?? "Invalid payload", 400);
 
-  let dishIds;
+  let dishIds: number[] | undefined;
   if (Array.isArray(body.dishIds)) {
     const dishResult = await validateDishIds(context.restaurantId, body.dishIds);
     if (dishResult.error) return jsonError(dishResult.error, 400);
@@ -122,7 +140,10 @@ export async function PATCH(req, { params }) {
   }
 }
 
-export async function DELETE(req, { params }) {
+export async function DELETE(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
   const context = await requireTenant(ALLOWED_ROLES);
   if (context.error) return context.error;
 

@@ -1,9 +1,10 @@
 "use client";
+
 import { useState } from "react";
 import axios from "axios";
-import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Trash2, Edit, MoreVertical, Edit2 } from "lucide-react";
+import { Trash2, MoreVertical, Edit2 } from "lucide-react";
 import { AddModifierGroupDialog } from "../Dialog/AddModifierDialog";
 import toast from "react-hot-toast";
 import {
@@ -26,10 +27,19 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useRouter } from "next/navigation";
+import { SetupModifierGroup } from "@/types/addons";
 
-export function ModifierGroupCard({ group, onDeleted, onUpdated, dishes }) {
+interface ModifierGroupCardProps {
+  group: SetupModifierGroup;
+  dishes?: Array<{ id: number; name: string }>;
+  onDeleted?: (id: number) => void;
+  onUpdated?: () => void;
+}
+
+export function ModifierGroupCard({ group, onDeleted, onUpdated, dishes }: ModifierGroupCardProps) {
   const [loading, setLoading] = useState(false);
-  const router = useRouter()
+  const router = useRouter();
+
   const handleDelete = async () => {
     setLoading(true);
     try {
@@ -44,10 +54,14 @@ export function ModifierGroupCard({ group, onDeleted, onUpdated, dishes }) {
     }
   };
 
+  const dishNames = group.dishes?.map((d) => d.dish?.name).filter(Boolean).join(", ");
+
   return (
     <Card className="shadow-md hover:shadow-lg transition-shadow bg-card">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="text-base text-popover-foreground">{group?.dish?.name}</CardTitle>
+        <CardTitle className="text-base text-popover-foreground">
+          {dishNames || group.name}
+        </CardTitle>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="w-6 h-6">
@@ -56,17 +70,26 @@ export function ModifierGroupCard({ group, onDeleted, onUpdated, dishes }) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem asChild>
-              <AddModifierGroupDialog asChild existingGroup={group} onUpdated={onUpdated} dishes={dishes} onsubmit={()=>router.refresh()}>
-               <Button variant={'icon'}>
-                <Edit2/>
-                Edit Group
-               </Button>
+              <AddModifierGroupDialog
+                asChild
+                existingGroup={group}
+                onUpdated={onUpdated}
+                dishes={dishes}
+                onsubmit={() => router.refresh()}
+              >
+                <div className="flex items-center cursor-pointer w-full">
+                  <Edit2 className="w-4 h-4 mr-2" />
+                  Edit Group
+                </div>
               </AddModifierGroupDialog>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive cursor-pointer">
+                <DropdownMenuItem
+                  onSelect={(e) => e.preventDefault()}
+                  className="text-destructive focus:text-destructive cursor-pointer"
+                >
                   <Trash2 className="mr-2 h-4 w-4" /> Delete
                 </DropdownMenuItem>
               </AlertDialogTrigger>
@@ -85,7 +108,11 @@ export function ModifierGroupCard({ group, onDeleted, onUpdated, dishes }) {
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleDelete} disabled={loading} variant={'destructive'}>
+                  <AlertDialogAction
+                    onClick={handleDelete}
+                    disabled={loading}
+                    variant={"destructive"}
+                  >
                     {loading ? "Deleting..." : "Delete"}
                   </AlertDialogAction>
                 </AlertDialogFooter>

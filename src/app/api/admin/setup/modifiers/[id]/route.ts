@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant, toBoundedString, toPositiveInt } from "@/lib/api";
 import { fromCents, hasAtMostTwoDecimals, toCents } from "@/lib/money";
@@ -5,8 +6,29 @@ import { validateDishIds } from "@/lib/tenant-validation";
 
 const ALLOWED_ROLES = ["owner", "manager"];
 
-function parseGroupPayload(body) {
-  const name = toBoundedString(body.name, { min: 1, max: 100 });
+interface ModifierOptionInput {
+  id?: number | string | null;
+  name?: string;
+  price?: number | string;
+}
+
+interface ModifierGroupPayloadInput {
+  name?: string;
+  minSelect?: number | string;
+  maxSelect?: number | string;
+  required?: boolean;
+  options?: ModifierOptionInput[];
+  dishIds?: number[];
+}
+
+interface ParsedOption {
+  id: number | null;
+  name: string;
+  price: number;
+}
+
+function parseGroupPayload(body: ModifierGroupPayloadInput) {
+  const name = toBoundedString(body.name ?? "", { min: 1, max: 100 });
   if (!name) return { error: "Name is required and cannot exceed 100 characters" };
 
   const minSelect = body.minSelect === undefined ? 0 : Number(body.minSelect);
@@ -29,9 +51,9 @@ function parseGroupPayload(body) {
   const options = Array.isArray(body.options) ? body.options : [];
   if (options.length > 50) return { error: "A group cannot have more than 50 options" };
 
-  const parsedOptions = [];
+  const parsedOptions: ParsedOption[] = [];
   for (const option of options) {
-    const optionName = toBoundedString(option?.name, { min: 1, max: 100 });
+    const optionName = toBoundedString(option?.name ?? "", { min: 1, max: 100 });
     const priceCents = option?.price === undefined ? 0 : toCents(option.price);
     if (!optionName) return { error: "Every modifier option needs a valid name" };
     if (
@@ -45,7 +67,7 @@ function parseGroupPayload(body) {
       };
     }
     parsedOptions.push({
-      id: option?.id === undefined ? null : toPositiveInt(option.id),
+      id: option?.id === undefined || option?.id === null ? null : toPositiveInt(option.id),
       name: optionName,
       price: fromCents(priceCents),
     });
@@ -62,22 +84,23 @@ function parseGroupPayload(body) {
   };
 }
 
-export async function POST(req) {
+export async function POST(req: NextRequest) {
   const context = await requireTenant(ALLOWED_ROLES);
   if (context.error) return context.error;
 
-  let body;
+  let body: ModifierGroupPayloadInput;
   try {
-    body = await req.json();
+    body = (await req.json()) as ModifierGroupPayloadInput;
   } catch {
     return jsonError("Invalid JSON body", 400);
   }
 
   const parsed = parseGroupPayload(body);
-  if (parsed.error) return jsonError(parsed.error, 400);
+  if (parsed.error || !parsed.data) return jsonError(parsed.error ?? "Invalid payload", 400);
 
   const dishResult = await validateDishIds(context.restaurantId, body.dishIds ?? []);
   if (dishResult.error) return jsonError(dishResult.error, 400);
+  const validatedDishIds = dishResult.ids ?? [];
 
   try {
     const modifierGroup = await prisma.$transaction(async (tx) => {
@@ -95,9 +118,9 @@ export async function POST(req) {
         });
       }
 
-      if (dishResult.ids.length > 0) {
+      if (validatedDishIds.length > 0) {
         await tx.dishModifierGroup.createMany({
-          data: dishResult.ids.map((dishId) => ({ dishId, modifierGroupId: group.id })),
+          data: validatedDishIds.map((dishId) => ({ dishId, modifierGroupId: group.id })),
         });
       }
 
@@ -117,7 +140,10 @@ export async function POST(req) {
   }
 }
 
-export async function PATCH(req, { params }) {
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
   const context = await requireTenant(ALLOWED_ROLES);
   if (context.error) return context.error;
 
@@ -130,17 +156,17 @@ export async function PATCH(req, { params }) {
   });
   if (!existingGroup) return jsonError("Modifier group not found", 404);
 
-  let body;
+  let body: ModifierGroupPayloadInput;
   try {
-    body = await req.json();
+    body = (await req.json()) as ModifierGroupPayloadInput;
   } catch {
     return jsonError("Invalid JSON body", 400);
   }
 
   const parsed = parseGroupPayload(body);
-  if (parsed.error) return jsonError(parsed.error, 400);
+  if (parsed.error || !parsed.data) return jsonError(parsed.error ?? "Invalid payload", 400);
 
-  let dishIds;
+  let dishIds: number[] | undefined;
   if (Array.isArray(body.dishIds)) {
     const dishResult = await validateDishIds(context.restaurantId, body.dishIds);
     if (dishResult.error) return jsonError(dishResult.error, 400);
@@ -164,7 +190,7 @@ export async function PATCH(req, { params }) {
       await tx.modifierGroup.update({ where: { id }, data: parsed.data });
 
       const incomingOptionIds = new Set(
-        parsed.options.filter((option) => option.id).map((option) => option.id)
+        parsed.options.filter((option) => option.id).map((option) => option.id!)
       );
       const removedOptionIds = [...existingOptionIds].filter((optionId) => !incomingOptionIds.has(optionId));
 
@@ -207,8 +233,9 @@ export async function PATCH(req, { params }) {
     });
 
     return jsonSuccess({ modifierGroup });
-  } catch (error) {
-    if (error?.message === "INVALID_OPTION") {
+  } catch (error: unknown) {
+    const err = error as { message?: string };
+    if (err?.message === "INVALID_OPTION") {
       return jsonError("A modifier option does not belong to this group", 400);
     }
     console.error("Update modifierGroup error:", error);
@@ -216,7 +243,10 @@ export async function PATCH(req, { params }) {
   }
 }
 
-export async function DELETE(req, { params }) {
+export async function DELETE(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
   const context = await requireTenant(ALLOWED_ROLES);
   if (context.error) return context.error;
 

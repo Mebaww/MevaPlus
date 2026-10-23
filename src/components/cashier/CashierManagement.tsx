@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,23 +13,35 @@ import {
 } from "@/components/ui/select";
 import toast from "react-hot-toast";
 import PaymentDialog from "./PaymentDialog";
-import { Check, CheckCircle } from "lucide-react";
+import { CheckCircle } from "lucide-react";
+import { OrderStatus, PaymentType, VisitSummary } from "@/types/pos";
 
 // --- Define all possible statuses ---
-const ORDER_STATUSES = ["ordered", "preparing", "ready", "served", "cancelled"];
+const ORDER_STATUSES: OrderStatus[] = ["ordered", "preparing", "ready", "served", "cancelled"];
+
+export interface CashierManagementCardProps {
+  visits?: VisitSummary[];
+  onUpdateStatus: (orderId: number, newStatus: string, visitId: number) => Promise<void> | void;
+  onMarkAsPaid: (
+    visit: VisitSummary,
+    paymentType: PaymentType,
+    verificationId?: number | string | null
+  ) => Promise<void> | void;
+  onReleaseTable: (visit: VisitSummary) => Promise<void> | void;
+}
 
 export default function CashierManagementCard({
-  visits,
+  visits = [],
   onUpdateStatus,
   onMarkAsPaid,
   onReleaseTable,
-}) {
-  const [loadingOrders, setLoadingOrders] = useState({});
-  const [localOrders, setLocalOrders] = useState({});
+}: CashierManagementCardProps) {
+  const [loadingOrders, setLoadingOrders] = useState<Record<number, boolean>>({});
+  const [localOrders, setLocalOrders] = useState<Record<number, string>>({});
 
   // Initialize local orders state when visits change
   useEffect(() => {
-    const ordersMap = {};
+    const ordersMap: Record<number, string> = {};
     visits.forEach((visit) => {
       visit.orders?.forEach((order) => {
         ordersMap[order.id] = order.status;
@@ -38,7 +50,7 @@ export default function CashierManagementCard({
     setLocalOrders(ordersMap);
   }, [visits]);
 
-  const handleStatusChange = async (orderId, newStatus, visitId) => {
+  const handleStatusChange = async (orderId: number, newStatus: string, visitId: number) => {
     // Update local state immediately for responsive UI
     setLocalOrders((prev) => ({
       ...prev,
@@ -68,14 +80,14 @@ export default function CashierManagementCard({
   };
 
   // Filter out cancelled orders from display
-  const getFilteredOrders = (visit) => {
+  const getFilteredOrders = (visit: VisitSummary) => {
     return (visit.orders ?? []).filter(
       (order) => (localOrders[order.id] || order.status) !== "cancelled"
     );
   };
 
   // Calculate totals excluding cancelled orders
-  const calculateTotals = (visit) => {
+  const calculateTotals = (visit: VisitSummary) => {
     const filteredOrders = getFilteredOrders(visit);
 
     const totalAmount = filteredOrders.reduce(
@@ -118,7 +130,7 @@ export default function CashierManagementCard({
             {/* --- Visit Header --- */}
             <div className="flex flex-wrap justify-between items-center px-4 py-2 bg-muted/40 border-b">
               <div className="flex gap-4 text-sm font-medium">
-                <Badge variant={'outline'}>
+                <Badge variant={"outline"}>
                   {visit.table?.name || "Delivery"}
                 </Badge>
 
@@ -173,7 +185,7 @@ export default function CashierManagementCard({
                         <Select
                           value={localOrders[order.id] || order.status}
                           disabled={loadingOrders[order.id]}
-                          onValueChange={(val) =>
+                          onValueChange={(val: string) =>
                             handleStatusChange(order.id, val, visit.id)
                           }
                         >
@@ -201,30 +213,28 @@ export default function CashierManagementCard({
                         <div key={item.id} className="pl-2">
                           <div className="font-medium">
                             {item.name} × {item.quantity} :{" "}
-                            {item.totalPrice.toLocaleString()}
-                            birr
+                            {item.totalPrice.toLocaleString()} birr
                           </div>
                           {item.note && (
                             <div className="text-xs text-yellow-700">
                               📝 {item.note}
                             </div>
                           )}
-                          {(item.modifierSelections?.length > 0 ||
-                            item.addOns?.length > 0) && (
+                          {((item.modifierSelections && item.modifierSelections.length > 0) ||
+                            (item.addOns && item.addOns.length > 0)) && (
                             <div className="text-xs text-muted-foreground mt-1">
-                              {item.modifierSelections?.length > 0 && (
+                              {item.modifierSelections && item.modifierSelections.length > 0 && (
                                 <div>
                                   <span className="font-semibold">Mods:</span>{" "}
                                   {item.modifierSelections
                                     .map((m) => m?.modifierOption?.name)
+                                    .filter(Boolean)
                                     .join(", ")}
                                 </div>
                               )}
-                              {item.addOns?.length > 0 && (
+                              {item.addOns && item.addOns.length > 0 && (
                                 <div>
-                                  <span className="font-semibold">
-                                    Add-ons:
-                                  </span>
+                                  <span className="font-semibold">Add-ons:</span>
                                   <ul className="ml-4 list-disc">
                                     {item.addOns.map((a) => (
                                       <li key={a.id}>
@@ -260,7 +270,7 @@ export default function CashierManagementCard({
                 {visit.status === "active" || visit.status === "billing" ? (
                   <PaymentDialog
                     triggerLabel="Mark as Paid"
-                    onConfirm={(paymentType, verificationId) =>
+                    onConfirm={(paymentType: PaymentType, verificationId?: number | string | null) =>
                       onMarkAsPaid(visit, paymentType, verificationId)
                     }
                   />

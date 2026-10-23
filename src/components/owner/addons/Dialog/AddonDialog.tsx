@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, ReactNode } from "react";
 import axios from "axios";
 import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
 import { useSession } from "next-auth/react";
@@ -19,12 +19,21 @@ import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SearchIcon } from "lucide-react";
+import { SetupAddon } from "@/types/addons";
 
-export function AddonDialog({ children, dishes = [], addon = null }) {
+interface AddonDialogProps {
+  children: ReactNode;
+  dishes?: Array<{ id: number; name: string }>;
+  addon?: SetupAddon | null;
+  onUpdate?: () => void;
+  asChild?: boolean;
+}
+
+export function AddonDialog({ children, dishes = [], addon = null, onUpdate }: AddonDialogProps) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
-  const [selectedDishIds, setSelectedDishIds] = useState([]);
+  const [selectedDishIds, setSelectedDishIds] = useState<number[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const { data: session } = useSession();
@@ -36,7 +45,7 @@ export function AddonDialog({ children, dishes = [], addon = null }) {
     if (open) {
       if (addon) {
         setName(addon.name || "");
-        setPrice(addon.price?.toString() || "");
+        setPrice(addon.price !== undefined ? addon.price.toString() : "");
         if (addon.dishes && Array.isArray(addon.dishes)) {
           setSelectedDishIds(addon.dishes.map((da) => da.dish.id));
         } else {
@@ -56,12 +65,12 @@ export function AddonDialog({ children, dishes = [], addon = null }) {
       return dishes;
     }
     const lowercasedQuery = searchQuery.toLowerCase();
-    return dishes.filter(dish =>
+    return dishes.filter((dish) =>
       dish.name.toLowerCase().includes(lowercasedQuery)
     );
   }, [dishes, searchQuery]);
 
-  const handleDishChange = (dishId, isChecked) => {
+  const handleDishChange = (dishId: number, isChecked: boolean) => {
     setSelectedDishIds((prevIds) => {
       if (isChecked) {
         return [...prevIds, dishId];
@@ -99,6 +108,7 @@ export function AddonDialog({ children, dishes = [], addon = null }) {
       unwrapApiData(response.data);
       toast.success(addon ? "Add-on Updated" : "Add-on Created");
       setOpen(false);
+      onUpdate?.();
       router.refresh();
     } catch (err) {
       toast.error(getApiErrorMessage(err, "Request failed."));
@@ -144,14 +154,18 @@ export function AddonDialog({ children, dishes = [], addon = null }) {
             <ScrollArea className="h-40 border rounded-md p-4">
               <div className="grid grid-cols-2 gap-4">
                 {filteredDishes.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center col-span-2 mt-4">No dishes found.</p>
+                  <p className="text-sm text-muted-foreground text-center col-span-2 mt-4">
+                    No dishes found.
+                  </p>
                 ) : (
                   filteredDishes.map((dish) => (
                     <div key={dish.id} className="flex items-center space-x-2">
                       <Checkbox
                         id={`dish-${dish.id}`}
                         checked={selectedDishIds.includes(dish.id)}
-                        onCheckedChange={(checked) => handleDishChange(dish.id, checked)}
+                        onCheckedChange={(checked) =>
+                          handleDishChange(dish.id, checked === true)
+                        }
                       />
                       <Label htmlFor={`dish-${dish.id}`}>{dish.name}</Label>
                     </div>

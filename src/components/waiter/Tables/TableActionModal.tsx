@@ -35,6 +35,7 @@ import AddOnModal from "../../shared/Cart/addOnModal";
 import ViewOrderDialog from "./ViewOrderDialog";
 import { useCartStore } from "@/lib/store/cart";
 import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
+import { AddOnItem } from "@/types/cart";
 import { Dish, OrderSummary, PaymentType, RestaurantSettingsSummary, VisitSummary } from "@/types/pos";
 
 export interface TableActionDialogProps {
@@ -101,14 +102,19 @@ export default function TableActionDialog({
   const visitOrders = useMemo(() => selectedVisit?.orders || [], [selectedVisit]);
 
   // Gather add-ons for AddOnModal
-  const allAvailableAddOns = useMemo(() => {
+  const allAvailableAddOns = useMemo<AddOnItem[]>(() => {
     if (!selectedVisit) return [];
-    const map = new Map<number | string, unknown>();
+    const map = new Map<number | string, AddOnItem>();
     selectedVisit.orders.forEach((order) => {
       order.items.forEach((item) => {
         item.addOns?.forEach((addOn) => {
           if (addOn.addOnId && !map.has(addOn.addOnId)) {
-            map.set(addOn.addOnId, addOn);
+            map.set(addOn.addOnId, {
+              id: addOn.addOnId,
+              name: addOn.name || "Add-on",
+              price: addOn.price || 0,
+              quantity: addOn.quantity || 1,
+            });
           }
         });
       });

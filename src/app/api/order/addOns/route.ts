@@ -1,19 +1,33 @@
+import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
 import { fromCents, multiplyCents, toCents } from "@/lib/money";
 import { lockVisit } from "@/lib/visit-lock";
+import { Prisma } from "@prisma/client";
 
 const ALLOWED_ROLES = ["cashier", "owner", "manager", "waiter"];
 
-export async function POST(req) {
+interface AddOnSelectionInput {
+  addOnId?: number | string;
+  id?: number | string;
+  quantity?: number;
+}
+
+interface AddOnsRequestBody {
+  visitId?: number | string;
+  dishId?: number | string;
+  addOns?: AddOnSelectionInput[];
+}
+
+export async function POST(req: NextRequest) {
   const context = await requireTenant(ALLOWED_ROLES);
   if (context.error) return context.error;
 
   const { restaurantId } = context;
 
-  let body;
+  let body: AddOnsRequestBody;
   try {
-    body = await req.json();
+    body = (await req.json()) as AddOnsRequestBody;
   } catch {
     return jsonError("Invalid JSON body", 400);
   }
@@ -35,7 +49,7 @@ export async function POST(req) {
     return jsonError("Dish not found in this restaurant", 400);
   }
 
-  const requestedQuantities = new Map();
+  const requestedQuantities = new Map<number, number>();
   for (const addOn of addOns) {
     const addOnId = toPositiveInt(addOn?.addOnId ?? addOn?.id);
     const quantity = toPositiveInt(addOn?.quantity) ?? 0;
@@ -59,7 +73,7 @@ export async function POST(req) {
     return jsonError("One or more add-ons are not available for this restaurant", 400);
   }
 
-  const orderItems = [];
+  const orderItems: Prisma.OrderItemCreateWithoutOrderInput[] = [];
   let totalCents = 0;
 
   for (const addOn of addOnRecords) {
@@ -82,7 +96,7 @@ export async function POST(req) {
       basePrice: 0,
       addOnsTotal: fromCents(lineCents),
       totalPrice: fromCents(lineCents),
-      dishId,
+      dish: { connect: { id: dishId } },
       addOns: {
         create: {
           addOnId: addOn.id,
@@ -124,7 +138,7 @@ export async function POST(req) {
           status: "ordered",
           type: lockedVisit.type,
           guests: visit?.orders[0]?.guests || 1,
-          userId: context.user.id,
+          userId: Number(context.user.id),
           items: { create: orderItems },
         },
         include: {
@@ -155,11 +169,12 @@ export async function POST(req) {
     });
 
     return jsonSuccess({ visit: result.updatedVisit, order: result.order });
-  } catch (error) {
-    if (error?.message === "VISIT_NOT_FOUND") {
+  } catch (error: unknown) {
+    const err = error as { message?: string };
+    if (err?.message === "VISIT_NOT_FOUND") {
       return jsonError("Visit not found", 404);
     }
-    if (error?.message === "VISIT_ALREADY_PAID") {
+    if (err?.message === "VISIT_ALREADY_PAID") {
       return jsonError("Add-ons cannot be added to a paid or closed visit", 409);
     }
     console.error("Visit add-on ordering error:", error);

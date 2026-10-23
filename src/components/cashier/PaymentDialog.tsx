@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
 import {
@@ -24,21 +24,31 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
+import { PaymentProvider, PaymentVerificationResult } from "@/types/payment";
+import { PaymentType } from "@/types/pos";
 
-const PROVIDERS = [
+const PROVIDERS: { value: PaymentProvider; label: string }[] = [
   { value: "cbe", label: "CBE" },
   { value: "telebirr", label: "Telebirr" },
   { value: "abyssinia", label: "Abyssinia Bank" },
   { value: "dashen", label: "Dashen Bank" },
 ];
 
-export default function PaymentDialog({ triggerLabel = "Pay", onConfirm }) {
+export interface PaymentDialogProps {
+  triggerLabel?: string;
+  onConfirm: (paymentType: PaymentType, verificationId?: number | null) => void;
+}
+
+export default function PaymentDialog({
+  triggerLabel = "Pay",
+  onConfirm,
+}: PaymentDialogProps) {
   const [open, setOpen] = useState(false);
-  const [paymentType, setPaymentType] = useState("cash");
-  const [provider, setProvider] = useState("");
+  const [paymentType, setPaymentType] = useState<PaymentType>("cash");
+  const [provider, setProvider] = useState<PaymentProvider | "">("");
   const [reference, setReference] = useState("");
   const [suffix, setSuffix] = useState("");
-  const [verification, setVerification] = useState(null);
+  const [verification, setVerification] = useState<PaymentVerificationResult | null>(null);
   const [verifying, setVerifying] = useState(false);
 
   const requiresVerification = paymentType !== "cash";
@@ -53,13 +63,13 @@ export default function PaymentDialog({ triggerLabel = "Pay", onConfirm }) {
     setVerifying(false);
   };
 
-  const handleOpenChange = (nextOpen) => {
+  const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
     if (!nextOpen) reset();
   };
 
-  const handlePaymentTypeChange = (value) => {
-    setPaymentType(value);
+  const handlePaymentTypeChange = (value: string) => {
+    setPaymentType(value as PaymentType);
     setProvider("");
     setReference("");
     setSuffix("");
@@ -88,7 +98,9 @@ export default function PaymentDialog({ triggerLabel = "Pay", onConfirm }) {
         reference: reference.trim(),
         suffix: needsSuffix ? suffix.trim() : undefined,
       });
-      const data = unwrapApiData(response.data);
+      const data = unwrapApiData(response.data) as {
+        verification: PaymentVerificationResult;
+      };
       setVerification(data.verification);
       toast.success("Payment receipt verified.");
     } catch (error) {
@@ -105,7 +117,7 @@ export default function PaymentDialog({ triggerLabel = "Pay", onConfirm }) {
       toast.error("Verify the payment receipt before confirming.");
       return;
     }
-    onConfirm(paymentType, verification?.id ?? null);
+    onConfirm(paymentType, verification?.id ? Number(verification.id) : null);
     setOpen(false);
     reset();
   };
@@ -138,8 +150,8 @@ export default function PaymentDialog({ triggerLabel = "Pay", onConfirm }) {
             <div className="space-y-2 rounded-lg border p-3">
               <Select
                 value={provider}
-                onValueChange={(value) => {
-                  setProvider(value);
+                onValueChange={(value: string) => {
+                  setProvider(value as PaymentProvider);
                   setSuffix("");
                   setVerification(null);
                 }}

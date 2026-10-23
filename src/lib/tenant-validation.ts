@@ -1,16 +1,28 @@
 import prisma from "@/lib/prisma";
 import { toPositiveInt } from "@/lib/api";
 
-export async function validateDishIds(restaurantId, dishIds) {
+export type ValidationResultIds =
+  | { error: string; ids?: undefined }
+  | { error?: undefined; ids: number[] };
+
+export type ValidationResultId =
+  | { error: string; id?: undefined }
+  | { error?: undefined; id: number | null };
+
+export async function validateDishIds(
+  restaurantId: number,
+  dishIds: unknown
+): Promise<ValidationResultIds> {
   if (!Array.isArray(dishIds)) {
     return { error: "dishIds must be an array" };
   }
 
-  const ids = [...new Set(dishIds.map((id) => toPositiveInt(id)))];
-  if (ids.some((id) => !id)) {
+  const parsedIds = dishIds.map((id) => toPositiveInt(id));
+  if (parsedIds.some((id): id is null => id === null)) {
     return { error: "dishIds contain an invalid identifier" };
   }
 
+  const ids = [...new Set(parsedIds as number[])];
   if (ids.length === 0) return { ids };
 
   const count = await prisma.dish.count({
@@ -24,7 +36,10 @@ export async function validateDishIds(restaurantId, dishIds) {
   return { ids };
 }
 
-export async function validateSection(restaurantId, sectionId) {
+export async function validateSection(
+  restaurantId: number,
+  sectionId: unknown
+): Promise<ValidationResultId> {
   if (sectionId === undefined || sectionId === null || sectionId === "") {
     return { id: null };
   }
@@ -41,7 +56,10 @@ export async function validateSection(restaurantId, sectionId) {
   return { id };
 }
 
-export async function validateCategory(restaurantId, categoryId) {
+export async function validateCategory(
+  restaurantId: number,
+  categoryId: unknown
+): Promise<ValidationResultId> {
   const id = toPositiveInt(categoryId);
   if (!id) return { error: "Invalid category identifier" };
 
@@ -54,16 +72,20 @@ export async function validateCategory(restaurantId, categoryId) {
   return { id };
 }
 
-export async function validateTableIds(restaurantId, tableIds) {
+export async function validateTableIds(
+  restaurantId: number,
+  tableIds: unknown
+): Promise<ValidationResultIds> {
   if (!Array.isArray(tableIds)) {
     return { error: "tableIds must be an array" };
   }
 
-  const ids = [...new Set(tableIds.map((id) => toPositiveInt(id)))];
-  if (ids.some((id) => !id)) {
+  const parsedIds = tableIds.map((id) => toPositiveInt(id));
+  if (parsedIds.some((id): id is null => id === null)) {
     return { error: "tableIds contain an invalid identifier" };
   }
 
+  const ids = [...new Set(parsedIds as number[])];
   if (ids.length === 0) return { ids };
 
   const count = await prisma.table.count({

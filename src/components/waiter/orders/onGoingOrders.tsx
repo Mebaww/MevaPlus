@@ -15,23 +15,21 @@ import {
   DialogHeader,
   DialogFooter,
   DialogTitle,
-  DialogClose,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { OrderStatus, OrderSummary } from "@/types/pos";
 
-const getTimeColor = (minutes) => {
+const getTimeColor = (minutes: number) => {
   if (minutes < 5)
     return "bg-emerald-50 text-emerald-700 border border-emerald-200";
   if (minutes < 10) return "bg-amber-50 text-amber-700 border border-amber-200";
   return "bg-red-50 text-red-700 border border-red-200";
 };
 
-const getStatusColor = (status) => {
+const getStatusColor = (status: OrderStatus) => {
   switch (status) {
     case "completed":
       return "bg-emerald-100 text-emerald-800 border border-emerald-200";
-    case "pending":
-      return "bg-amber-100 text-amber-800 border border-amber-200";
     case "cancelled":
       return "bg-gray-100 text-gray-600 border border-gray-200";
     case "preparing":
@@ -45,9 +43,19 @@ const getStatusColor = (status) => {
   }
 };
 
-export default function OngoingOrders({ orders, onServe }) {
+export type OngoingOrderSummary = OrderSummary & {
+  pendingSync?: boolean;
+  _count?: { items: number };
+};
+
+export interface OngoingOrdersProps {
+  orders: OngoingOrderSummary[];
+  onServe: (orderId: number) => void;
+}
+
+export default function OngoingOrders({ orders, onServe }: OngoingOrdersProps) {
   const [now, setNow] = useState(Date.now());
-  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [selectedOrder, setSelectedOrder] = useState<OngoingOrderSummary | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [timeSinceOrder, setTimeSinceOrder] = useState(0);
 
@@ -55,7 +63,6 @@ export default function OngoingOrders({ orders, onServe }) {
     const interval = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(interval);
   }, []);
-
 
   useEffect(() => {
     if (selectedOrder) {
@@ -165,7 +172,9 @@ export default function OngoingOrders({ orders, onServe }) {
                   <span className="font-semibold text-popover-foreground">
                     Order Total:
                   </span>
-                  <span className="font-bold">ETB {selectedOrder.total.toLocaleString("en-US", { minimumFractionDigits: 2 })}</span>
+                  <span className="font-bold">
+                    ETB {selectedOrder.total.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1 text-muted-foreground">
@@ -192,25 +201,25 @@ export default function OngoingOrders({ orders, onServe }) {
                         </span>
                         <span>ETB {item.totalPrice.toLocaleString("en-US", { minimumFractionDigits: 2 })}</span>
                       </div>
-                      {item.addOns?.length > 0 && (
+                      {item.addOns && item.addOns.length > 0 && (
                         <div className="text-xs text-muted-foreground mt-1 ml-2">
                           <span className="font-semibold">Add-ons:</span>
                           <ul className="list-disc ml-4">
                             {item.addOns.map((addon, index) => (
                               <li key={index}>
-                                {addon.addOn?.name} (+ETB {addon.addOn?.price})
+                                {addon.name} (+ETB {addon.price || 0})
                               </li>
                             ))}
                           </ul>
                         </div>
                       )}
-                      {item.modifierSelections?.length > 0 && (
+                      {item.modifierSelections && item.modifierSelections.length > 0 && (
                         <div className="text-xs text-muted-foreground mt-1 ml-2">
                           <span className="font-semibold">Modifiers:</span>
                           <ul className="list-disc ml-4">
                             {item.modifierSelections.map((modifier, index) => (
                               <li key={index}>
-                                {modifier.modifierOption?.name} (+ETB {modifier.modifierOption?.price})
+                                {modifier.modifierOption?.name} (+ETB {modifier.modifierOption?.price || 0})
                               </li>
                             ))}
                           </ul>
@@ -228,11 +237,9 @@ export default function OngoingOrders({ orders, onServe }) {
             </div>
           )}
           <DialogFooter className="mt-4">
-            
-           
             {selectedOrder?.status === "ready" && (
               <Button
-              variant={'secondary'}
+                variant={"secondary"}
                 onClick={() => {
                   onServe(selectedOrder.id);
                   setDialogOpen(false);

@@ -36,6 +36,9 @@ export type PaymentVerificationRecord = {
   visitId?: number | null;
 };
 
+export type PaymentVerificationResult = PaymentVerificationRecord;
+
 export type PaymentVerifySuccessResponse = {
   verification: PaymentVerificationRecord;
 };
+

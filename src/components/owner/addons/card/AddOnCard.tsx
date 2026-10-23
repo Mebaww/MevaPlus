@@ -1,8 +1,8 @@
 "use client";
 
-import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { MoreVertical, Trash2, Edit, Edit2 } from "lucide-react";
+import { MoreVertical, Trash2, Edit2 } from "lucide-react";
 import { AddonDialog } from "../Dialog/AddonDialog";
 import { useState } from "react";
 import axios from "axios";
@@ -26,8 +26,17 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { SetupAddon } from "@/types/addons";
 
-export function AddonCard({ addon, dishName, dishes, onUpdate, onDelete }) {
+interface AddonCardProps {
+  addon: SetupAddon;
+  dishName?: string;
+  dishes?: Array<{ id: number; name: string }>;
+  onUpdate?: () => void;
+  onDelete?: () => void;
+}
+
+export function AddonCard({ addon, dishName, dishes, onUpdate, onDelete }: AddonCardProps) {
   const [loading, setLoading] = useState(false);
 
   const handleDelete = async () => {
@@ -62,16 +71,19 @@ export function AddonCard({ addon, dishName, dishes, onUpdate, onDelete }) {
           <DropdownMenuContent align="end">
             <DropdownMenuItem asChild>
               <AddonDialog asChild addon={addon} dishes={dishes} onUpdate={onUpdate}>
-                <Button variant={'icon'}>
-                <Edit2/>
-                Edit Group
-               </Button>
+                <div className="flex items-center cursor-pointer w-full">
+                  <Edit2 className="w-4 h-4 mr-2" />
+                  Edit Group
+                </div>
               </AddonDialog>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive cursor-pointer">
+                <DropdownMenuItem
+                  onSelect={(e) => e.preventDefault()}
+                  className="text-destructive focus:text-destructive cursor-pointer"
+                >
                   <Trash2 className="mr-2 h-4 w-4" /> Delete
                 </DropdownMenuItem>
               </AlertDialogTrigger>
@@ -90,7 +102,11 @@ export function AddonCard({ addon, dishName, dishes, onUpdate, onDelete }) {
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleDelete} disabled={loading} variant={'destructive'}>
+                  <AlertDialogAction
+                    onClick={handleDelete}
+                    disabled={loading}
+                    variant={"destructive"}
+                  >
                     {loading ? "Deleting..." : "Delete"}
                   </AlertDialogAction>
                 </AlertDialogFooter>

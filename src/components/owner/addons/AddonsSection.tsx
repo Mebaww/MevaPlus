@@ -8,8 +8,14 @@ import { PlusIcon, InfoIcon } from "lucide-react";
 import { AddonDialog } from "./Dialog/AddonDialog";
 import { useRouter } from "next/navigation";
 import { AddonCard } from "./card/AddOnCard";
+import { SetupAddon } from "@/types/addons";
 
-export function AddonSection({ addons, dishes }) {
+interface AddonSectionProps {
+  addons: SetupAddon[];
+  dishes?: Array<{ id: number; name: string }>;
+}
+
+export function AddonSection({ addons, dishes = [] }: AddonSectionProps) {
   const [search, setSearch] = useState("");
   const router = useRouter();
 
@@ -18,9 +24,10 @@ export function AddonSection({ addons, dishes }) {
       return addons;
     }
     const lowercasedSearch = search.toLowerCase();
-    return addons.filter(addon => 
-      addon.name.toLowerCase().includes(lowercasedSearch) ||
-      addon.dishes.some(d => d.dish.name.toLowerCase().includes(lowercasedSearch))
+    return addons.filter(
+      (addon) =>
+        addon.name.toLowerCase().includes(lowercasedSearch) ||
+        addon.dishes.some((d) => d.dish.name.toLowerCase().includes(lowercasedSearch))
     );
   }, [addons, search]);
 
@@ -52,7 +59,9 @@ export function AddonSection({ addons, dishes }) {
 
       {/* Addon Items */}
       {filteredAddons.length === 0 ? (
-        <p className="text-sm text-muted-foreground text-center mt-10">No add-ons found matching your search.</p>
+        <p className="text-sm text-muted-foreground text-center mt-10">
+          No add-ons found matching your search.
+        </p>
       ) : (
         <Accordion type="multiple" className="space-y-3">
           {filteredAddons.map((addon) => (
@@ -62,24 +71,24 @@ export function AddonSection({ addons, dishes }) {
                   <div className="font-semibold text-lg flex items-center">
                     <span>{addon.name}</span>
                     <span className="text-xs font-normal text-muted-foreground ml-2">
-                       ({addon.price.toFixed(2)} Birr)
+                      ({Number(addon.price).toFixed(2)} Birr)
                     </span>
                   </div>
                   <div className="text-xs text-muted-foreground mt-1 sm:mt-0">
                     {addon.dishes.length > 0 ? (
                       <>
-                        <span className="font-medium">Applies to:</span> {addon.dishes.map(d => d.dish.name).join(", ")}
+                        <span className="font-medium">Applies to:</span>{" "}
+                        {addon.dishes.map((d) => d.dish.name).join(", ")}
                       </>
                     ) : (
                       <span className="text-yellow-600 dark:text-yellow-400 font-medium">
-                         <InfoIcon className="inline-block w-3 h-3 mr-1" /> No dishes associated
+                        <InfoIcon className="inline-block w-3 h-3 mr-1" /> No dishes associated
                       </span>
                     )}
                   </div>
                 </div>
               </AccordionTrigger>
               <AccordionContent>
-                {/* Now the AddonCard can be placed here, as it represents a single addon */}
                 <AddonCard
                   addon={addon}
                   dishes={dishes}

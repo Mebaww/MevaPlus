@@ -8,8 +8,14 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { AddModifierGroupDialog } from "./Dialog/AddModifierDialog";
 import { ModifierGroupCard } from "./card/ModifierGroupCard";
 import { useRouter } from "next/navigation";
+import { SetupModifierGroup } from "@/types/addons";
 
-export function ModifierSection({ modifierGroups, dishes }) {
+interface ModifierSectionProps {
+  modifierGroups: SetupModifierGroup[];
+  dishes?: Array<{ id: number; name: string }>;
+}
+
+export function ModifierSection({ modifierGroups, dishes = [] }: ModifierSectionProps) {
   const [search, setSearch] = useState("");
   const router = useRouter();
 
@@ -20,7 +26,7 @@ export function ModifierSection({ modifierGroups, dishes }) {
     const lowercasedSearch = search.toLowerCase();
     return modifierGroups.filter((group) =>
       group.name.toLowerCase().includes(lowercasedSearch) ||
-      group.dishes.some((d) => d.dish.name.toLowerCase().includes(lowercasedSearch))
+      group.dishes.some((d) => d.dish?.name.toLowerCase().includes(lowercasedSearch))
     );
   }, [modifierGroups, search]);
 
@@ -53,7 +59,9 @@ export function ModifierSection({ modifierGroups, dishes }) {
 
       {/* Modifier Groups */}
       {filteredModifierGroups.length === 0 ? (
-        <p className="text-sm text-muted-foreground text-center mt-10">No modifier groups found.</p>
+        <p className="text-sm text-muted-foreground text-center mt-10">
+          No modifier groups found.
+        </p>
       ) : (
         <Accordion type="multiple" className="space-y-3">
           {filteredModifierGroups.map((group) => (
@@ -66,7 +74,11 @@ export function ModifierSection({ modifierGroups, dishes }) {
                   <div className="text-xs text-muted-foreground mt-1 sm:mt-0">
                     {group.dishes.length > 0 ? (
                       <>
-                        <span className="font-medium">Applies to:</span> {group.dishes.map((d) => d.dish.name).join(", ")}
+                        <span className="font-medium">Applies to:</span>{" "}
+                        {group.dishes
+                          .map((d) => d.dish?.name)
+                          .filter(Boolean)
+                          .join(", ")}
                       </>
                     ) : (
                       <span className="text-yellow-600 dark:text-yellow-400 font-medium">

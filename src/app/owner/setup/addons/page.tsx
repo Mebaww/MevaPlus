@@ -1,13 +1,14 @@
 import React from "react";
 import prisma from "@/lib/prisma";
-import { getServerSession } from "next-auth";
+import { getServerSession, type AuthOptions } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AddonSection } from "@/components/owner/addons/AddonsSection";
 import { ModifierSection } from "@/components/owner/addons/ModifierSection";
+import { SetupAddon, SetupModifierGroup } from "@/types/addons";
 
 const AddonPage = async () => {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(authOptions as AuthOptions);
   const user = session?.user;
   if (!user?.restaurantId) {
     return <div className="p-4 text-muted-foreground">Please log in to view add-ons.</div>;
@@ -82,11 +83,11 @@ const AddonPage = async () => {
         </TabsList>
 
         <TabsContent value="addons">
-          <AddonSection addons={addons} dishes={dishes} />
+          <AddonSection addons={addons as unknown as SetupAddon[]} dishes={dishes} />
         </TabsContent>
 
         <TabsContent value="modifiers">
-          <ModifierSection modifierGroups={modifierGroups} dishes={dishes} />
+          <ModifierSection modifierGroups={modifierGroups as unknown as SetupModifierGroup[]} dishes={dishes} />
         </TabsContent>
       </Tabs>
     </main>

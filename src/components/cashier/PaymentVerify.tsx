@@ -22,14 +22,25 @@ import { Camera, QrCode } from "lucide-react";
 import { Scanner } from "@yudiel/react-qr-scanner";
 import toast from "react-hot-toast";
 import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
+import { PaymentProvider, PaymentVerificationResult } from "@/types/payment";
 
-const NormalizedPaymentDetails = ({ details }) => {
+interface DisplayPaymentDetails {
+  transactionId?: string;
+  status?: string;
+  amount?: number | string;
+  payerName?: string | null;
+  date?: string | Date;
+}
+
+const NormalizedPaymentDetails: React.FC<{ details: DisplayPaymentDetails | null }> = ({
+  details,
+}) => {
   if (!details) return null;
 
-  const formatDate = (dateString) => {
+  const formatDate = (dateString?: string | Date) => {
     if (!dateString) return "N/A";
     const date = new Date(dateString);
-    if (isNaN(date.getTime())) return dateString;
+    if (isNaN(date.getTime())) return String(dateString);
     return date.toLocaleDateString("en-US", {
       year: "numeric",
       month: "long",
@@ -38,6 +49,8 @@ const NormalizedPaymentDetails = ({ details }) => {
       minute: "2-digit",
     });
   };
+
+  const amountNumber = details.amount ? parseFloat(String(details.amount)) : null;
 
   return (
     <div className="mt-4 p-4 rounded-lg border bg-card text-card-foreground">
@@ -62,8 +75,8 @@ const NormalizedPaymentDetails = ({ details }) => {
         <div className="flex justify-between">
           <span className="text-muted-foreground">Amount:</span>
           <span className="font-bold text-lg">
-            {details.amount
-              ? `${parseFloat(details.amount).toLocaleString("en-US", {
+            {amountNumber !== null && !isNaN(amountNumber)
+              ? `${amountNumber.toLocaleString("en-US", {
                   minimumFractionDigits: 2,
                 })} Birr`
               : "N/A"}
@@ -76,11 +89,11 @@ const NormalizedPaymentDetails = ({ details }) => {
 
 export default function PaymentVerifier() {
   const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentProvider | "">("");
   const [transactionNumber, setTransactionNumber] = useState("");
   const [suffix, setSuffix] = useState("");
   const [isScanning, setIsScanning] = useState(false);
-  const [paymentDetails, setPaymentDetails] = useState(null);
+  const [paymentDetails, setPaymentDetails] = useState<DisplayPaymentDetails | null>(null);
 
   async function handleVerifyPayment() {
     if (!paymentMethod) {
@@ -110,7 +123,9 @@ export default function PaymentVerifier() {
         suffix: suffix || undefined,
       });
 
-      const data = unwrapApiData(response.data);
+      const data = unwrapApiData(response.data) as {
+        verification: PaymentVerificationResult;
+      };
       const verification = data.verification;
       setPaymentDetails({
         transactionId: verification.reference,
@@ -136,7 +151,7 @@ export default function PaymentVerifier() {
     }
   }
 
-  function handleScan(result) {
+  function handleScan(result: Array<{ rawValue: string }> | null | undefined) {
     if (result && result.length > 0) {
       setTransactionNumber(result[0].rawValue);
       setIsScanning(false);
@@ -144,11 +159,12 @@ export default function PaymentVerifier() {
     }
   }
 
-  function handleError(error) {
+  function handleError(error: unknown) {
     console.error("Camera access error:", error);
+    const err = error as { name?: string };
     if (
-      error.name === "NotAllowedError" ||
-      error.name === "PermissionDeniedError"
+      err.name === "NotAllowedError" ||
+      err.name === "PermissionDeniedError"
     ) {
       toast.error(
         "Camera access denied. Please enable camera permissions in your browser settings."
@@ -159,7 +175,7 @@ export default function PaymentVerifier() {
     setIsScanning(false);
   }
 
-  function handleDialogClose(open) {
+  function handleDialogClose(open: boolean) {
     if (!open) {
       setPaymentDetails(null);
       setPaymentMethod("");
@@ -178,7 +194,10 @@ export default function PaymentVerifier() {
         <DialogHeader>
           <DialogTitle>Verify Transaction</DialogTitle>
         </DialogHeader>
-        <Select onValueChange={setPaymentMethod} value={paymentMethod}>
+        <Select
+          onValueChange={(val: string) => setPaymentMethod(val as PaymentProvider)}
+          value={paymentMethod}
+        >
           <SelectTrigger className="w-full">
             <SelectValue placeholder="Choose Payment Method" />
           </SelectTrigger>
