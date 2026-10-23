@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, useRef, useCallback } from "react";
+import React, { useEffect, useState, useRef, useCallback } from "react";
 import { useMediaQuery } from "@react-hook/media-query";
 import { useSession } from "next-auth/react";
-import { useSocket } from "@/hooks/use-socket"; // Import useSocket
+import { useSocket } from "@/hooks/use-socket";
 import MobileLayout from "./MobileLayout";
 import DesktopLayout from "./DesktopLayout";
 import { useOfflineCartStore } from "@/lib/store/offlineCart";
@@ -12,8 +12,9 @@ import { MdOutlineCloudSync } from "react-icons/md";
 import toast from "react-hot-toast";
 
 // Format time since last sync
-function formatTimeSince(date) {
-  const seconds = Math.floor((new Date() - date) / 1000);
+function formatTimeSince(date: Date | string | number) {
+  const parsedDate = typeof date === "number" ? date : new Date(date).getTime();
+  const seconds = Math.floor((Date.now() - parsedDate) / 1000);
 
   if (seconds < 60) return `${seconds}s ago`;
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
@@ -21,10 +22,14 @@ function formatTimeSince(date) {
   return `${Math.floor(seconds / 86400)}d ago`;
 }
 
-export default function ResponsiveLayout({ children }) {
-  const [mounted, setMounted] = useState(false);
-  const [isManualSyncCooldown, setIsManualSyncCooldown] = useState(false);
-  const [clickFeedback, setClickFeedback] = useState(false);
+export interface ResponsiveLayoutProps {
+  children: React.ReactNode;
+}
+
+export default function ResponsiveLayout({ children }: ResponsiveLayoutProps) {
+  const [mounted, setMounted] = useState<boolean>(false);
+  const [isManualSyncCooldown, setIsManualSyncCooldown] = useState<boolean>(false);
+  const [clickFeedback, setClickFeedback] = useState<boolean>(false);
   const isDesktopOrTablet = useMediaQuery("(min-width: 768px)");
 
   // Get session, restaurantId, socket, and connection status
@@ -39,17 +44,17 @@ export default function ResponsiveLayout({ children }) {
   const syncAllPendingOrders = useOfflineCartStore((state) => state.syncAllPendingOrders);
   const isSyncing = useOfflineCartStore((state) => state.isSyncing);
   const lastSyncTime = useOfflineCartStore((state) => state.lastSyncTime);
-  
-  const [isOnline, setIsOnline] = useState(
+
+  const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== "undefined" ? navigator.onLine : true
   );
 
-  const syncIntervalRef = useRef();
+  const syncIntervalRef = useRef<NodeJS.Timeout | number | undefined>(undefined);
 
   // Use a callback to prevent recreating the handler on every render
   const handleSyncAttempt = useCallback(() => {
     if (ordersQueue.length > 0 && !isSyncing && isOnline) {
-      syncAllPendingOrders().catch(error => {
+      syncAllPendingOrders().catch((error) => {
         console.error("Auto-sync failed:", error);
       });
     }
@@ -70,14 +75,13 @@ export default function ResponsiveLayout({ children }) {
     const handleOffline = () => {
       setIsOnline(false);
     };
-    
+
     // Clear any existing intervals to prevent duplication
     if (syncIntervalRef.current) {
-        clearInterval(syncIntervalRef.current);
+      clearInterval(syncIntervalRef.current as NodeJS.Timeout);
     }
 
     if (isOnline) {
-      // Start a new interval only if online
       syncIntervalRef.current = setInterval(() => handleSyncAttempt(), 30000);
     }
 
@@ -86,17 +90,18 @@ export default function ResponsiveLayout({ children }) {
 
     // Initial sync
     const initialSyncTimeout = setTimeout(() => {
-        handleSyncAttempt();
+      handleSyncAttempt();
     }, 1000);
 
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
-      clearInterval(syncIntervalRef.current);
+      if (syncIntervalRef.current) {
+        clearInterval(syncIntervalRef.current as NodeJS.Timeout);
+      }
       clearTimeout(initialSyncTimeout);
     };
   }, [isOnline, ordersQueue.length, isSyncing, initialize, handleSyncAttempt, restaurantId]);
-
 
   useEffect(() => {
     if (socket && restaurantId) {
@@ -112,9 +117,9 @@ export default function ResponsiveLayout({ children }) {
 
     setClickFeedback(true);
     setIsManualSyncCooldown(true);
-    
+
     await syncAllPendingOrders();
-    
+
     setTimeout(() => {
       setIsManualSyncCooldown(false);
       setClickFeedback(false);
@@ -129,7 +134,7 @@ export default function ResponsiveLayout({ children }) {
     <div
       className={`fixed top-2 right-2 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium z-50
         transition-all bg-card/95 backdrop-blur-sm border shadow-sm cursor-pointer hover:bg-accent
-        hover:shadow-md active:scale-95 ${clickFeedback ? 'animate-pulse' : ''}`}
+        hover:shadow-md active:scale-95 ${clickFeedback ? "animate-pulse" : ""}`}
       onClick={handleManualSync}
       title={isOnline ? "Click to sync manually" : "Offline - cannot sync"}
     >
@@ -149,7 +154,7 @@ export default function ResponsiveLayout({ children }) {
           <span className="text-red-600 font-medium">Offline</span>
         </>
       )}
-      
+
       {syncStats.pending > 0 && (
         <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium text-[11px] border border-amber-200">
           {syncStats.pending} pending

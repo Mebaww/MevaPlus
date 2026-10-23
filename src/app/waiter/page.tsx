@@ -212,7 +212,7 @@ export default function POSDashboard() {
   );
 
   const handleStatusUpdate = useCallback(
-    (payload: { order: OrderSummary }) => {
+    (payload: { order?: OrderSummary }) => {
       const updatedOrder = payload?.order;
       if (!updatedOrder) return;
 
@@ -324,14 +324,14 @@ export default function POSDashboard() {
 
   useEffect(() => {
     if (socket && isConnected) {
-      socket.on?.("order-placed", handleNewOrder as (...args: unknown[]) => void);
-      socket.on?.("order-status-update", handleStatusUpdate as (...args: unknown[]) => void);
-      socket.on?.("order-approved", handleStatusUpdate as (...args: unknown[]) => void);
+      socket.on("order-placed", handleNewOrder);
+      socket.on("order-status-update", handleStatusUpdate);
+      socket.on("order-approved", handleStatusUpdate);
 
       return () => {
-        socket.off?.("order-placed", handleNewOrder as (...args: unknown[]) => void);
-        socket.off?.("order-status-update", handleStatusUpdate as (...args: unknown[]) => void);
-        socket.off?.("order-approved", handleStatusUpdate as (...args: unknown[]) => void);
+        socket.off("order-placed", handleNewOrder);
+        socket.off("order-status-update", handleStatusUpdate);
+        socket.off("order-approved", handleStatusUpdate);
       };
     }
   }, [socket, isConnected, handleNewOrder, handleStatusUpdate]);

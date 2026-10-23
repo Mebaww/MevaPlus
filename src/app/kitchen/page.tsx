@@ -41,8 +41,9 @@ export default function KitchenClientPage() {
   }, [status, restaurantId]);
 
   // Update order state
-  const handleOrderUpdate = useCallback((payload: { order: OrderSummary }) => {
-    const updatedOrder = payload.order;
+  const handleOrderUpdate = useCallback((payload: { order?: OrderSummary }) => {
+    const updatedOrder = payload?.order;
+    if (!updatedOrder) return;
 
     // Remove if order is cancelled or served
     if (["cancelled", "served"].includes(updatedOrder.status)) {
@@ -77,16 +78,16 @@ export default function KitchenClientPage() {
   useEffect(() => {
     if (!socket || !isConnected) return;
 
-    socket.on?.("order-status-update", handleOrderUpdate as (...args: unknown[]) => void);
-    socket.on?.("order-placed", handleOrderUpdate as (...args: unknown[]) => void);
-    socket.on?.("order-served", handleOrderUpdate as (...args: unknown[]) => void);
-    socket.on?.("order-cancelled", handleOrderUpdate as (...args: unknown[]) => void);
+    socket.on("order-status-update", handleOrderUpdate);
+    socket.on("order-placed", handleOrderUpdate);
+    socket.on("order-served", handleOrderUpdate);
+    socket.on("order-cancelled", handleOrderUpdate);
 
     return () => {
-      socket.off?.("order-status-update", handleOrderUpdate as (...args: unknown[]) => void);
-      socket.off?.("order-placed", handleOrderUpdate as (...args: unknown[]) => void);
-      socket.off?.("order-served", handleOrderUpdate as (...args: unknown[]) => void);
-      socket.off?.("order-cancelled", handleOrderUpdate as (...args: unknown[]) => void);
+      socket.off("order-status-update", handleOrderUpdate);
+      socket.off("order-placed", handleOrderUpdate);
+      socket.off("order-served", handleOrderUpdate);
+      socket.off("order-cancelled", handleOrderUpdate);
     };
   }, [socket, isConnected, handleOrderUpdate]);
 

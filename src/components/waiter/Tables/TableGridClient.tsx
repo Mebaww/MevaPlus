@@ -6,10 +6,31 @@ import { useSocket } from "@/hooks/use-socket";
 import { useCartStore } from "@/lib/store/cart";
 import TableCard from "./TableCard";
 import { useOfflineCartStore } from "@/lib/store/offlineCart";
+import {
+  OrderSummary,
+  RestaurantSettingsSummary,
+  Table,
+  VisitSummary,
+} from "@/types/pos";
+import type {
+  OrderPlacedPayload,
+  OrderStatusUpdatePayload,
+  VisitPayload,
+} from "@/types/socket";
 
-export default function TableGridClient({ tables, visits, settings }) {
-  const [localTables, setLocalTables] = useState(tables);
-  const [localVisits, setLocalVisits] = useState(visits);
+interface TableGridClientProps {
+  tables: Table[];
+  visits: VisitSummary[];
+  settings?: RestaurantSettingsSummary;
+}
+
+export default function TableGridClient({
+  tables,
+  visits,
+  settings,
+}: TableGridClientProps) {
+  const [localTables, setLocalTables] = useState<Table[]>(tables);
+  const [localVisits, setLocalVisits] = useState<VisitSummary[]>(visits);
 
   const selectedTable = useCartStore((s) => s.selectedTable);
   const setSelectedTable = useCartStore((s) => s.setSelectedTable);
@@ -22,19 +43,20 @@ export default function TableGridClient({ tables, visits, settings }) {
 
   // Merge online visits and offline orders
   const mergedVisits = useMemo(() => {
-    const offlineMapped = (offlineOrders ?? []).map((o) => ({
-      id: o.offlineId,
+    const offlineMapped: VisitSummary[] = (offlineOrders ?? []).map((o) => ({
+      id: Number(o.offlineId) || 0,
       tableId: o.tableId,
-      orders: [{ ...o, offline: true }],
-      endedAt: null, // Offline orders always belong to an open visit
+      status: "active",
+      orders: [o as unknown as OrderSummary],
+      endedAt: null,
     }));
 
     const combined = [...localVisits, ...offlineMapped];
 
-    const visitMap = new Map();
+    const visitMap = new Map<number, VisitSummary>();
     combined.forEach((v) => {
       if (visitMap.has(v.id)) {
-        visitMap.get(v.id).orders.push(...v.orders);
+        visitMap.get(v.id)!.orders.push(...v.orders);
       } else {
         visitMap.set(v.id, { ...v, orders: [...v.orders] });
       }
@@ -48,8 +70,6 @@ export default function TableGridClient({ tables, visits, settings }) {
     setLocalTables((prevTables) =>
       prevTables.map((table) => {
         const tableVisits = mergedVisits.filter((v) => v.tableId === table.id);
-
-        // Table is busy if any visit is still open (endedAt === null)
         const hasActiveVisit = tableVisits.some((v) => v.endedAt === null);
 
         return { ...table, status: hasActiveVisit ? "on_dine" : "available" };
@@ -57,11 +77,11 @@ export default function TableGridClient({ tables, visits, settings }) {
     );
   }, [mergedVisits]);
 
-  // Socket events - SIMPLIFIED VERSION
+  // Socket events
   useEffect(() => {
     if (!isConnected || !socket) return;
 
-    const onOrderPlaced = (data) => {
+    const onOrderPlaced = (data: OrderPlacedPayload) => {
       const newOrder = data?.order;
       if (!newOrder) return;
 
@@ -77,8 +97,9 @@ export default function TableGridClient({ tables, visits, settings }) {
           return [
             ...prev,
             {
-              id: newOrder.visitId,
-              tableId: newOrder.tableId,
+              id: newOrder.visitId ?? 0,
+              tableId: newOrder.tableId ?? 0,
+              status: "active",
               orders: [newOrder],
               endedAt: null,
             },
@@ -87,29 +108,25 @@ export default function TableGridClient({ tables, visits, settings }) {
       });
     };
 
-    const onOrderStatusUpdate = (data) => {
+    const onOrderStatusUpdate = (data: OrderStatusUpdatePayload) => {
       const updatedOrder = data?.order;
       if (!updatedOrder) return;
-      
+
       setLocalVisits((prev) =>
         prev.map((v) => {
           if (v.id === updatedOrder.visitId) {
-            // If order is cancelled, remove it from the visit
             if (updatedOrder.status === "cancelled") {
               const filteredOrders = v.orders.filter(
                 (o) => o.id !== updatedOrder.id
               );
-              
-              // If no orders left after cancellation, mark visit as ended
-              const updatedVisit = {
+              return {
                 ...v,
                 orders: filteredOrders,
-                ...(filteredOrders.length === 0 && { endedAt: new Date().toISOString() })
+                ...(filteredOrders.length === 0 && {
+                  endedAt: new Date().toISOString(),
+                }),
               };
-              
-              return updatedVisit;
             } else {
-              // Regular status update
               const updatedOrders = v.orders.map((o) =>
                 o.id === updatedOrder.id ? updatedOrder : o
               );
@@ -121,25 +138,23 @@ export default function TableGridClient({ tables, visits, settings }) {
       );
     };
 
-    const onVisitClosed = (data) => {
-     
-      const visitId = data?.visit.id 
-     
+    const onVisitClosed = (data: VisitPayload) => {
+      const visitId = data?.visit?.id;
       if (!visitId) return;
 
-      // Update the visit to mark it as ended
       setLocalVisits((prev) =>
         prev.map((v) =>
-          v.id === visitId ? { ...v, endedAt: new Date().toISOString() } : v
+          v.id === visitId
+            ? { ...v, endedAt: new Date().toISOString(), status: "closed" }
+            : v
         )
       );
     };
 
-    const onVisitPaid = (data) => {
+    const onVisitPaid = (data: VisitPayload) => {
       const visit = data?.visit;
       if (!visit?.id) return;
 
-      // Update the visit status to paid
       setLocalVisits((prev) =>
         prev.map((v) =>
           v.id === visit.id ? { ...v, ...visit, status: "paid" } : v
@@ -147,22 +162,20 @@ export default function TableGridClient({ tables, visits, settings }) {
       );
     };
 
-    // Register all event listeners
     socket.on("order-placed", onOrderPlaced);
     socket.on("order-status-update", onOrderStatusUpdate);
     socket.on("visit-closed", onVisitClosed);
     socket.on("visit-paid", onVisitPaid);
 
-    // Cleanup function
     return () => {
       socket.off("order-placed", onOrderPlaced);
       socket.off("order-status-update", onOrderStatusUpdate);
       socket.off("visit-closed", onVisitClosed);
       socket.off("visit-paid", onVisitPaid);
     };
-  }, [isConnected, socket, mergedVisits]);
+  }, [isConnected, socket]);
 
-  const handleSelect = (table) => {
+  const handleSelect = (table: Table) => {
     if (selectedTable?.id === table.id) setSelectedTable(null);
     else setSelectedTable(table);
   };
@@ -178,12 +191,15 @@ export default function TableGridClient({ tables, visits, settings }) {
     );
   }
 
-  const tablesBySection = localTables.reduce((acc, table) => {
-    const sectionName = table.section?.name || "";
-    if (!acc[sectionName]) acc[sectionName] = [];
-    acc[sectionName].push(table);
-    return acc;
-  }, {});
+  const tablesBySection = localTables.reduce<Record<string, Table[]>>(
+    (acc, table) => {
+      const sectionName = table.section?.name || "";
+      if (!acc[sectionName]) acc[sectionName] = [];
+      acc[sectionName].push(table);
+      return acc;
+    },
+    {}
+  );
 
   return (
     <div className="space-y-8 my-6 px-4">

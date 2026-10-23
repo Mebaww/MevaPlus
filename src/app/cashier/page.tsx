@@ -288,11 +288,13 @@ export default function CashierClient() {
 
     const handleNewOrder = (payload: { order: OrderSummary }) => {
       const order = payload.order;
+      if (!order) return;
       setAllVisits((prev) => mergeOrderIntoVisits(order, prev));
     };
 
-    const handleOrderUpdate = (payload: { order: OrderSummary }) => {
-      const order = payload.order;
+    const handleOrderUpdate = (payload: { order?: OrderSummary }) => {
+      const order = payload?.order;
+      if (!order) return;
       setAllVisits((prev) => {
         const updated = mergeOrderIntoVisits(order, prev);
 
@@ -324,13 +326,14 @@ export default function CashierClient() {
       });
     };
 
-    const handleOrderCancelled = (payload: { order: OrderSummary }) => {
-      const order = payload.order;
-      removeCancelledOrder(order.id);
+    const handleOrderCancelled = (payload: { order?: OrderSummary; orderId?: number }) => {
+      const orderId = payload?.order?.id ?? payload?.orderId;
+      if (orderId) removeCancelledOrder(orderId);
     };
 
     const handleVisitPaid = (payload: { visit: VisitSummary }) => {
-      const visit = payload.visit;
+      const visit = payload?.visit;
+      if (!visit?.id) return;
       const visitId = visit.id;
 
       setBillingVisits((prev) => prev.filter((v) => v.id !== visitId));
@@ -342,25 +345,26 @@ export default function CashierClient() {
     };
 
     const handleVisitClosed = (payload: { visit: VisitSummary }) => {
-      const visit = payload.visit;
+      const visit = payload?.visit;
+      if (!visit?.id) return;
       const visitId = visit.id;
 
       setAllVisits((prev) => prev.filter((v) => v.id !== visitId));
       setBillingVisits((prev) => prev.filter((v) => v.id !== visitId));
     };
 
-    socket.on?.("order-placed", handleNewOrder as (...args: unknown[]) => void);
-    socket.on?.("order-status-update", handleOrderUpdate as (...args: unknown[]) => void);
-    socket.on?.("order-cancelled", handleOrderCancelled as (...args: unknown[]) => void);
-    socket.on?.("visit-paid", handleVisitPaid as (...args: unknown[]) => void);
-    socket.on?.("visit-closed", handleVisitClosed as (...args: unknown[]) => void);
+    socket.on("order-placed", handleNewOrder);
+    socket.on("order-status-update", handleOrderUpdate);
+    socket.on("order-cancelled", handleOrderCancelled);
+    socket.on("visit-paid", handleVisitPaid);
+    socket.on("visit-closed", handleVisitClosed);
 
     return () => {
-      socket.off?.("order-placed", handleNewOrder as (...args: unknown[]) => void);
-      socket.off?.("order-status-update", handleOrderUpdate as (...args: unknown[]) => void);
-      socket.off?.("order-cancelled", handleOrderCancelled as (...args: unknown[]) => void);
-      socket.off?.("visit-paid", handleVisitPaid as (...args: unknown[]) => void);
-      socket.off?.("visit-closed", handleVisitClosed as (...args: unknown[]) => void);
+      socket.off("order-placed", handleNewOrder);
+      socket.off("order-status-update", handleOrderUpdate);
+      socket.off("order-cancelled", handleOrderCancelled);
+      socket.off("visit-paid", handleVisitPaid);
+      socket.off("visit-closed", handleVisitClosed);
     };
   }, [socket, isConnected, mergeOrderIntoVisits, shouldBeInBilling, removeCancelledOrder]);
 

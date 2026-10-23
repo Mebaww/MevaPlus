@@ -2,20 +2,32 @@
 
 import { useEffect, useState } from "react";
 import { io } from "socket.io-client";
+import type {
+  ClientToServerEvents,
+  ServerToClientEvents,
+  TypedSocket,
+  UseSocketReturn,
+} from "@/types/socket";
 
 const SOCKET_URL =
   process.env.NEXT_PUBLIC_SOCKET_URL ||
   (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "");
 
-const socket = io(SOCKET_URL || (typeof window !== "undefined" ? window.location.origin : "http://localhost:4000"), {
-  transports: ["websocket"],
-  autoConnect: false,
-});
+const socket: TypedSocket = io(
+  SOCKET_URL ||
+    (typeof window !== "undefined"
+      ? window.location.origin
+      : "http://localhost:4000"),
+  {
+    transports: ["websocket"],
+    autoConnect: false,
+  }
+);
 
 let activeSubscribers = 0;
 
-export function useSocket(roomId) {
-  const [isConnected, setIsConnected] = useState(socket.connected);
+export function useSocket(roomId?: string | number | null): UseSocketReturn {
+  const [isConnected, setIsConnected] = useState<boolean>(socket.connected);
 
   useEffect(() => {
     activeSubscribers += 1;

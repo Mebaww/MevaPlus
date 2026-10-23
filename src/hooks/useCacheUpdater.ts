@@ -9,12 +9,11 @@ import {
 } from "@/lib/cache/client-cache";
 import { unwrapApiData } from "@/lib/api-client";
 
-type OrderPayload = {
-  order: {
-    id: number | string;
-    [key: string]: unknown;
-  };
-};
+import type {
+  OrderPlacedPayload,
+  OrderStatusUpdatePayload,
+  TableStatusUpdatePayload,
+} from "@/types/socket";
 
 export const useCacheUpdater = (): void => {
   const { data: session } = useSession();
@@ -24,9 +23,8 @@ export const useCacheUpdater = (): void => {
   useEffect(() => {
     if (!socket || !isConnected) return;
 
-    const handleOrderUpdate = async (payload: unknown) => {
-      const typedPayload = payload as OrderPayload;
-      const updatedOrder = typedPayload?.order;
+    const handleOrderUpdate = async (payload: OrderStatusUpdatePayload) => {
+      const updatedOrder = payload?.order;
       if (!updatedOrder?.id) return;
 
       const currentOngoing = (await ongoingOrdersCache.get<Array<{ id: number | string }>>(restaurantId)) || [];
@@ -36,16 +34,15 @@ export const useCacheUpdater = (): void => {
       await ongoingOrdersCache.set(updatedOngoing, restaurantId);
     };
 
-    const handleNewOrder = async (payload: unknown) => {
-      const typedPayload = payload as OrderPayload;
-      const newOrder = typedPayload?.order;
+    const handleNewOrder = async (payload: OrderPlacedPayload) => {
+      const newOrder = payload?.order;
       if (!newOrder) return;
 
       const currentOngoing = (await ongoingOrdersCache.get<unknown[]>(restaurantId)) || [];
       await ongoingOrdersCache.set([...currentOngoing, newOrder], restaurantId);
     };
 
-    const handleTableUpdate = async () => {
+    const handleTableUpdate = async (_payload: TableStatusUpdatePayload) => {
       try {
         const res = await fetch("/api/waiter/tables");
         const payload = await res.json();

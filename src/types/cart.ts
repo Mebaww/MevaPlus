@@ -1,3 +1,5 @@
+import type { TypedSocket } from "./socket";
+
 export type AddOnItem = {
   id: number | string;
   name: string;
@@ -114,11 +116,7 @@ export type SyncStats = {
   syncing: number;
 };
 
-export type SocketLike = {
-  emit: (event: string, data: unknown) => void;
-  on?: (event: string, callback: (...args: unknown[]) => void) => void;
-  off?: (event: string, callback?: (...args: unknown[]) => void) => void;
-} | null;
+export type SocketLike = TypedSocket | null;
 
 export type CartState = {
   cart: Record<string, CartItem>;

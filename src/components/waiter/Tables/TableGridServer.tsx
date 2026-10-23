@@ -88,14 +88,14 @@ export default function TableGrid() {
         fetchTableData();
       };
 
-      socket.on?.("order-status-update", onTableUpdate);
-      socket.on?.("order-approved", onTableUpdate);
-      socket.on?.("order-placed", onTableUpdate);
+      socket.on("order-status-update", onTableUpdate);
+      socket.on("order-approved", onTableUpdate);
+      socket.on("order-placed", onTableUpdate);
 
       return () => {
-        socket.off?.("order-status-update", onTableUpdate);
-        socket.off?.("order-approved", onTableUpdate);
-        socket.off?.("order-placed", onTableUpdate);
+        socket.off("order-status-update", onTableUpdate);
+        socket.off("order-approved", onTableUpdate);
+        socket.off("order-placed", onTableUpdate);
       };
     }
   }, [socket, isConnected, fetchTableData]);

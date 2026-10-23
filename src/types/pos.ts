@@ -149,7 +149,7 @@ export interface VisitSummary {
     status?: TableStatus;
   } | null;
   user?: OrderUserSummary | null;
-  restaurantId: number;
+  restaurantId?: number;
   orders: OrderSummary[];
 }
 
