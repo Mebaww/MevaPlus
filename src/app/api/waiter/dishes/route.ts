@@ -9,7 +9,6 @@ export async function GET() {
 
   try {
     const [dishes, categories, orders] = await Promise.all([
-      // ----------------- DISHES -----------------
       prisma.dish.findMany({
         where: {
           restaurantId,
@@ -37,7 +36,11 @@ export async function GET() {
             where: { addOn: { isDeleted: false } },
             select: {
               addOn: {
-                select: { id: true, name: true, price: true },
+                select: {
+                  id: true,
+                  name: true,
+                  price: true,
+                },
               },
             },
             orderBy: { sortOrder: "asc" },
@@ -64,16 +67,15 @@ export async function GET() {
         },
       }),
 
-      // ----------------- CATEGORIES -----------------
       prisma.category.findMany({
         where: { restaurantId, isDeleted: false },
         select: { id: true, name: true },
       }),
 
-      // ----------------- ORDERS -----------------
       prisma.order.findMany({
         where: {
           restaurantId,
+          type: "dine_in",
           status: { notIn: ["completed", "cancelled", "served"] },
           items: {
             some: {
@@ -103,6 +105,7 @@ export async function GET() {
               addOns: {
                 where: { addOn: { isDeleted: false } },
                 select: {
+                  id: true,
                   addOn: { select: { id: true, name: true, price: true } },
                 },
               },
@@ -115,9 +118,7 @@ export async function GET() {
                       id: true,
                       name: true,
                       price: true,
-                      modifierGroup: {
-                        select: { id: true, name: true, isDeleted: false },
-                      },
+                      modifierGroup: { select: { id: true, name: true, isDeleted: false } },
                     },
                   },
                 },
@@ -125,6 +126,7 @@ export async function GET() {
             },
           },
           table: {
+            where: { isDeleted: false },
             select: { name: true, status: true },
           },
           user: {
@@ -135,33 +137,23 @@ export async function GET() {
       }),
     ]);
 
-    // ----------------- FORMAT DISHES -----------------
-    const allDishes = dishes.map((dish) => ({
-      ...dish,
-      addOns: dish.addOns.map((da) => da.addOn),
-      modifierGroups: dish.modifierGroups.map((dmg) => dmg.modifierGroup),
-    }));
+    // Process the data to flatten the nested relations and combine global add-ons
+    const allDishes = dishes.map((dish) => {
+      const dishAddOns = dish.addOns.map((da) => da.addOn);
+      const dishModifierGroups = dish.modifierGroups.map(
+        (dmg) => dmg.modifierGroup
+      );
 
-    // ----------------- FORMAT ORDERS -----------------
-    const formattedOrders = orders.map((order) => ({
-      ...order,
-      items: order.items.map((item) => ({
-        ...item,
-        addOns: item.addOns.map((ia) => ia.addOn), // flatten
-        modifierSelections: item.modifierSelections.map((ms) => ({
-          ...ms,
-          modifierOption: ms.modifierOption,
-        })),
-      })),
-    }));
-
-    return jsonSuccess({
-      allDishes,
-      categories,
-      orders: formattedOrders,
+      return {
+        ...dish,
+        addOns: dishAddOns,
+        modifierGroups: dishModifierGroups,
+      };
     });
+
+    return jsonSuccess({ allDishes, categories, orders });
   } catch (error) {
     console.error("Error fetching data:", error);
-    return jsonError("Failed to fetch delivery data", 500);
+    return jsonError("Failed to fetch menu data", 500);
   }
 }

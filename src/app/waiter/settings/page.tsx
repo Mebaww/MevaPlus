@@ -35,25 +35,39 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
 
+interface UserProfile {
+  id?: number;
+  name?: string | null;
+  email?: string | null;
+  role?: string;
+}
+
+interface UserSettingsData {
+  theme?: string;
+  preferredLanguage?: string;
+  notificationsEnabled?: boolean;
+  user?: UserProfile;
+}
+
 export default function ProfilePage() {
   const router = useRouter();
   const { update } = useSession();
-  const [user, setUser] = useState(null);
-  const [settings, setSettings] = useState(null);
-  const [changedFields, setChangedFields] = useState({});
-  const [loading, setLoading] = useState(true);
-  const [savingSettings, setSavingSettings] = useState(false);
-  const [changingPassword, setChangingPassword] = useState(false);
-  const [changingPin, setChangingPin] = useState(false);
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [settings, setSettings] = useState<UserSettingsData | null>(null);
+  const [changedFields, setChangedFields] = useState<Record<string, unknown>>({});
+  const [loading, setLoading] = useState<boolean>(true);
+  const [savingSettings, setSavingSettings] = useState<boolean>(false);
+  const [changingPassword, setChangingPassword] = useState<boolean>(false);
+  const [changingPin, setChangingPin] = useState<boolean>(false);
 
   // Fetch user + settings
   useEffect(() => {
     const fetchData = async () => {
       try {
         const res = await axios.get("/api/user/info");
-        const data = unwrapApiData(res.data);
+        const data = unwrapApiData<UserSettingsData>(res.data);
         setSettings(data);
-        setUser(data.user);
+        setUser(data.user || null);
       } catch (err) {
         toast.error(getApiErrorMessage(err, "Failed to load user profile."));
       } finally {
@@ -63,7 +77,7 @@ export default function ProfilePage() {
     fetchData();
   }, []);
 
-  const handleChange = (field, value) => {
+  const handleChange = (field: string, value: unknown) => {
     setChangedFields((prev) => ({ ...prev, [field]: value }));
     setSettings((prev) => ({ ...prev, [field]: value }));
   };
@@ -84,11 +98,14 @@ export default function ProfilePage() {
   };
 
   // Change Password
-  const handleChangePassword = async (data, closeDialog) => {
+  const handleChangePassword = async (
+    data: { currentPassword?: string; newPassword?: string; confirmPassword?: string },
+    closeDialog: () => void
+  ) => {
     if (data.newPassword !== data.confirmPassword) {
       return toast.error("New passwords do not match.");
     }
-    if (data.newPassword.length < 8) {
+    if (!data.newPassword || data.newPassword.length < 8) {
       return toast.error("Password must be at least 8 characters.");
     }
     setChangingPassword(true);
@@ -105,8 +122,11 @@ export default function ProfilePage() {
   };
 
   // Change PIN
-  const handleChangePin = async (data, closeDialog) => {
-    if (data.newPin.length < 4 || data.newPin.length > 6) {
+  const handleChangePin = async (
+    data: { currentPin?: string; newPin?: string },
+    closeDialog: () => void
+  ) => {
+    if (!data.newPin || data.newPin.length < 4 || data.newPin.length > 6) {
       return toast.error("PIN must be 4–6 digits.");
     }
 
@@ -136,16 +156,13 @@ export default function ProfilePage() {
 
   return (
     <ResponsiveLayout>
-      <div className="flex justify-center w-full px-4 lg:px-12  lg:pb-8 bg-background">
-        <div className="w-full  space-y-6">
-          {/* Page Title */}
-          <div className="text-center space-y-1"></div>
-
+      <div className="flex justify-center w-full px-4 lg:px-12 lg:pb-8 bg-background">
+        <div className="w-full space-y-6">
           {/* Profile Card */}
           <Card>
-            <CardContent className="flex items-center justify-center">
+            <CardContent className="flex items-center justify-center pt-6">
               <div className="flex flex-col items-center gap-2">
-                <AvatarInitials name={user?.name} size={70} />
+                <AvatarInitials name={user?.name ?? undefined} size={70} />
                 <div className="text-center space-y-1">
                   <CardTitle className="text-xl font-semibold text-foreground">
                     {user?.name || "Loading..."}
@@ -160,8 +177,8 @@ export default function ProfilePage() {
                 />
               </div>
             </CardContent>
-            <CardFooter className={'flex justify-end'}>
-              <Button variant="ghost" onClick={() => logout(router)} className={'text-destructive'}>
+            <CardFooter className={"flex justify-end"}>
+              <Button variant="ghost" onClick={() => logout(router)} className={"text-destructive"}>
                 Logout
               </Button>
             </CardFooter>
@@ -179,28 +196,28 @@ export default function ProfilePage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex justify-between">
+              <div className="flex justify-between items-center">
                 <Label className="text-foreground mr-4">Preferred Language</Label>
                 <Select
-                value={settings?.preferredLanguage || "English"}
-                onValueChange={(value) =>
-                  handleChange("preferredLanguage", value)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue>
-                    {settings?.preferredLanguage || "English"}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectLabel>Language</SelectLabel>
-                    <SelectItem value='English'>English</SelectItem>
-                    <SelectItem value='Amharic'>Amharic</SelectItem>
-                    <SelectItem value='Afaan Oromo'>Afaan Oromo</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+                  value={settings?.preferredLanguage || "English"}
+                  onValueChange={(value) =>
+                    handleChange("preferredLanguage", value)
+                  }
+                >
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue>
+                      {settings?.preferredLanguage || "English"}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectLabel>Language</SelectLabel>
+                      <SelectItem value="English">English</SelectItem>
+                      <SelectItem value="Amharic">Amharic</SelectItem>
+                      <SelectItem value="Afaan Oromo">Afaan Oromo</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
               {/* Dark Mode */}
               <div className="flex items-center justify-between">
@@ -217,7 +234,7 @@ export default function ProfilePage() {
                 </Label>
                 <Switch
                   id="notifications"
-                  checked={settings?.notificationsEnabled}
+                  checked={settings?.notificationsEnabled ?? true}
                   onCheckedChange={(checked) =>
                     handleChange("notificationsEnabled", checked)
                   }

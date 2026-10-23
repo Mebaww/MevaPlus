@@ -1,20 +1,25 @@
+import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
-import { jsonError, jsonSuccess, requireTenant } from "@/lib/api";
+import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
 
-export async function PATCH(req) {
+interface CloseVisitRequestBody {
+  visitId?: number | string;
+}
+
+export async function PATCH(req: NextRequest) {
   const context = await requireTenant(["waiter", "owner", "manager"]);
   if (context.error) return context.error;
   const { restaurantId } = context;
 
-  let body;
+  let body: CloseVisitRequestBody;
   try {
-    body = await req.json();
+    body = (await req.json()) as CloseVisitRequestBody;
   } catch {
     return jsonError("Invalid JSON body", 400);
   }
 
-  const { visitId } = body;
-  if (!visitId) return jsonError("Missing visitId", 400);
+  const visitId = toPositiveInt(body.visitId);
+  if (!visitId) return jsonError("Missing or invalid visitId", 400);
 
   try {
     const existingVisit = await prisma.visit.findFirst({
@@ -30,7 +35,7 @@ export async function PATCH(req) {
     if (existingVisit.status !== "paid") {
       return jsonError("Only paid visits can be closed", 400);
     }
-   
+
     const closed = await prisma.$transaction(async (tx) => {
       const claimed = await tx.visit.updateMany({
         where: { id: visitId, restaurantId, status: "paid", endedAt: null },

@@ -10,14 +10,15 @@ import { useCacheUpdater } from "@/hooks/useCacheUpdater";
 import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
 import { Frown } from "lucide-react";
 import { useSession } from "next-auth/react";
+import { Category, Dish } from "@/types/pos";
 
 export default function DeliveryPage() {
   const { data: session, status } = useSession();
   const restaurantId = session?.user?.restaurantId;
-  const [categories, setCategories] = useState([]);
-  const [allDishes, setAllDishes] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [allDishes, setAllDishes] = useState<Dish[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
 
   useCacheUpdater();
 
@@ -28,48 +29,57 @@ export default function DeliveryPage() {
       setLoading(true);
       setError(null);
 
-      let fetchedData = null;
+      let fetchedData: { categories?: Category[]; allDishes?: Dish[] } | null = null;
 
       // First, try to load cached delivery menu for immediate display
       try {
-        const cached = await deliveryCache.get(restaurantId);
+        const cached = (await deliveryCache.get(restaurantId)) as {
+          categories?: Category[];
+          allDishes?: Dish[];
+        } | null;
         if (cached) {
           setCategories(cached.categories || []);
           setAllDishes(cached.allDishes || []);
           fetchedData = cached;
         }
       } catch (cacheError) {
-        console.warn('Cache read failed:', cacheError);
+        console.warn("Cache read failed:", cacheError);
       }
 
       // Then, try to fetch fresh data if online
       if (navigator.onLine) {
         try {
           const response = await axios.get("/api/waiter/delivery");
-          const data = unwrapApiData(response.data);
+          const data = unwrapApiData<{
+            categories: Category[];
+            allDishes: Dish[];
+          }>(response.data);
 
           // Create a map for quick category lookup
-          const categoryMap = new Map();
-          data.categories.forEach(cat => {
+          const categoryMap = new Map<number, Category>();
+          data.categories.forEach((cat) => {
             categoryMap.set(cat.id, cat);
           });
 
           // Combine dishes with their full category objects
-          const dishesWithCategories = data.allDishes.map(dish => ({
+          const dishesWithCategories: Dish[] = data.allDishes.map((dish) => ({
             ...dish,
-            category: categoryMap.get(dish.categoryId) || null
+            category: dish.categoryId ? categoryMap.get(dish.categoryId) || null : null,
           }));
 
           setCategories(data.categories);
           setAllDishes(dishesWithCategories);
 
-          await deliveryCache.set({
-            categories: data.categories,
-            allDishes: dishesWithCategories
-          }, restaurantId);
+          await deliveryCache.set(
+            {
+              categories: data.categories,
+              allDishes: dishesWithCategories,
+            },
+            restaurantId
+          );
         } catch (onlineError) {
-          console.error('Online fetch failed:', onlineError);
-          setError(getApiErrorMessage(onlineError, 'Failed to fetch fresh data'));
+          console.error("Online fetch failed:", onlineError);
+          setError(getApiErrorMessage(onlineError, "Failed to fetch fresh data"));
 
           // If no cached data was available, set empty state
           if (!fetchedData) {
@@ -78,7 +88,7 @@ export default function DeliveryPage() {
           }
         }
       } else {
-        setError('Offline - using cached data');
+        setError("Offline - using cached data");
       }
 
       setLoading(false);
@@ -137,11 +147,9 @@ export default function DeliveryPage() {
           {error}
         </div>
       )}
-      <div className=" py-5 ">
-        
+      <div className="py-5">
         <Menu categories={categories} allDishes={allDishes} />
       </div>
-      
     </ResponsiveLayout>
   );
 }

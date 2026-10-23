@@ -1,8 +1,17 @@
 "use client";
+
 import { Button } from "@/components/ui/button";
 import React, { useState } from "react";
-export default function Modal({ title, onClose, onSave, initialNote }) {
-  const [note, setNote] = useState(initialNote || "");
+
+export interface ModalProps {
+  title: string;
+  onClose: () => void;
+  onSave: (note: string) => void;
+  initialNote?: string;
+}
+
+export default function Modal({ title, onClose, onSave, initialNote = "" }: ModalProps) {
+  const [note, setNote] = useState<string>(initialNote);
 
   return (
     <div className="fixed inset-0 bg-black/40 z-[2000] flex items-center justify-center">
@@ -13,18 +22,18 @@ export default function Modal({ title, onClose, onSave, initialNote }) {
           onChange={(e) => setNote(e.target.value)}
           rows={4}
           placeholder="Enter note..."
-          className="w-full border rounded-md p-2 text-sm"
+          className="w-full border rounded-md p-2 text-sm bg-background"
         />
         <div className="mt-4 flex justify-end gap-2">
           <Button
-          variant={'outline'}
+            variant={"outline"}
             onClick={onClose}
             className="px-4 py-2 text-sm rounded-md"
           >
             Cancel
           </Button>
           <Button
-          variant={'secondary'}
+            variant={"secondary"}
             disabled={note.trim() === ""}
             onClick={() => onSave(note)}
             className="px-4 py-2 text-sm bg-primary text-white rounded-md"

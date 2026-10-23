@@ -3,7 +3,7 @@ import prisma from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
 import { fromCents, multiplyCents, toCents } from "@/lib/money";
 import { lockVisit } from "@/lib/visit-lock";
-import { Prisma } from "@prisma/client";
+import { Prisma, OrderType } from "@prisma/client";
 
 const ALLOWED_ROLES = ["cashier", "owner", "manager", "waiter"];
 
@@ -136,7 +136,7 @@ export async function POST(req: NextRequest) {
           tableId: lockedVisit.tableId,
           total,
           status: "ordered",
-          type: lockedVisit.type,
+          type: lockedVisit.type as OrderType,
           guests: visit?.orders[0]?.guests || 1,
           userId: Number(context.user.id),
           items: { create: orderItems },
