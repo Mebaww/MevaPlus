@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { addCategorySchema } from "@/lib/schema/forms";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
 
 export default function CreateCategoryForm({ onClose }) {
   const router = useRouter();
@@ -30,12 +31,13 @@ export default function CreateCategoryForm({ onClose }) {
     try {
       setIsLoading(true);
       const res = await axios.post("/api/admin/setup/categories/[id]", data);
-      toast.success(`Category "${res.data.category.name}" created`);
+      const category = unwrapApiData(res.data).category;
+      toast.success(`Category "${category.name}" created`);
       reset();
       onClose?.(router.refresh());
     } catch (err) {
       console.error(err);
-      toast.error(err?.response?.data?.error || "Failed to create category");
+      toast.error(getApiErrorMessage(err, "Failed to create category"));
     } finally {
       setIsLoading(false);
     }

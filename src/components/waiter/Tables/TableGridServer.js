@@ -1,71 +1,97 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import TableGridClient from "./TableGridClient";
 import axios from "axios";
 import { Skeleton } from "@/components/ui/skeleton";
-import { tableCache } from "@/components/indexeddb";
+import { tableCache } from "@/lib/cache/client-cache";
 import { useCacheUpdater } from "@/hooks/useCacheUpdater";
+import { useSession } from "next-auth/react";
+import { useSocket } from "@/hooks/use-socket";
+import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
 
 export default function TableGrid() {
+  const { data: session } = useSession();
+  const restaurantId = session?.user?.restaurantId;
+  const { socket, isConnected } = useSocket(restaurantId);
+
   const [data, setData] = useState({ tables: [], visits: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useCacheUpdater()
-  async function fetchTableData() {
-    setLoading(true); 
+  useCacheUpdater();
+
+  const fetchTableData = useCallback(async () => {
+    if (!restaurantId) return;
+    setLoading(true);
     setError(null);
 
-    // Always try cache first for instant loading
+    // Try cache first for instant loading
     try {
-      const cached = await tableCache.get();
+      const cached = await tableCache.get(restaurantId);
       if (cached) {
         setData(cached);
-        console.log('📦 Using cached tables data');
       }
     } catch (cacheError) {
-      console.warn('Cache read failed:', cacheError);
+      console.warn("Cache read failed:", cacheError);
     }
 
     // If online, fetch fresh data
-    if (navigator.onLine) {
+    if (typeof navigator !== "undefined" && navigator.onLine) {
       try {
         const res = await axios.get("/api/waiter/tables");
-        const freshData = res.data;
-        
+        const freshData = unwrapApiData(res.data);
+
         setData(freshData);
-        await tableCache.set(freshData);
-        console.log('✅ Fresh tables data loaded and cached');
-        
+        await tableCache.set(freshData, restaurantId);
       } catch (err) {
-        console.error('❌ Online fetch failed:', err);
-        setError('Failed to fetch fresh data');
-        
-        // If we don't have cached data, set empty state
-        if (!data.tables.length) {
-          setData({ tables: [], visits: [] });
-        }
+        console.error("Online fetch failed:", err);
+        setError(getApiErrorMessage(err, "Failed to fetch fresh data"));
+
+        setData((prev) => {
+          if (!prev.tables.length) {
+            return { tables: [], visits: [] };
+          }
+          return prev;
+        });
       }
     } else {
-      console.log('📴 Offline mode - using cached data only');
-      setError('Offline - using cached data');
+      setError("Offline - using cached data");
     }
 
-    setLoading(false); 
-  }
+    setLoading(false);
+  }, [restaurantId]);
 
   useEffect(() => {
+    if (!restaurantId) return;
     fetchTableData();
 
     const handleOnline = () => {
-      console.log("🌐 Network back online, re-fetching table data...");
       fetchTableData();
     };
 
     window.addEventListener("online", handleOnline);
     return () => window.removeEventListener("online", handleOnline);
-  }, []);
+  }, [restaurantId, fetchTableData]);
+
+  // Live socket updates for table occupancy & visit status
+  useEffect(() => {
+    if (socket && isConnected) {
+      const onTableUpdate = () => {
+        fetchTableData();
+      };
+
+      socket.on("order-status-update", onTableUpdate);
+      socket.on("order-approved", onTableUpdate);
+      socket.on("order-placed", onTableUpdate);
+
+      return () => {
+        socket.off("order-status-update", onTableUpdate);
+        socket.off("order-approved", onTableUpdate);
+        socket.off("order-placed", onTableUpdate);
+      };
+    }
+  }, [socket, isConnected, fetchTableData]);
 
   if (loading) {
     return (
@@ -93,7 +119,7 @@ export default function TableGrid() {
           ⚡ {error}
         </div>
       )}
-      <TableGridClient tables={data.tables} visits={data.visits} settings={data.settings}/>
+      <TableGridClient tables={data.tables} visits={data.visits} settings={data.settings} />
     </div>
   );
 }

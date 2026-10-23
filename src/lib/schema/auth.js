@@ -18,6 +18,7 @@ const password = z
   .string()
   .min(8, "Password must be at least 8 characters.")
   .max(50, "Password cannot exceed 50 characters.")
+  .regex(/[a-z]/, "Password must contain at least one lowercase letter.")
   .regex(/[A-Z]/, "Password must contain at least one uppercase letter.")
   .regex(/[0-9]/, "Password must contain at least one number.")
   .regex(
@@ -77,8 +78,8 @@ export const backendRegistrationSchema = z.object({
     .min(2, "Business name must be at least 2 characters.")
     .max(50, "Business name cannot exceed 50 characters.")
     .trim(),
-  primaryPhone: phone, // Reusing the 'phone' validator
-  primaryPhone: phoneOptional,
+  primaryPhone: phone,
+  secondaryPhone: phoneOptional,
 });
 
 /**  Login Schema */
@@ -99,18 +100,12 @@ export const inviteSignupSchema = z
       .min(10, "Phone must be at least 10 digits.")
       .max(15, "Phone cannot exceed 15 digits.")
       .regex(/^\+?[0-9]+$/, "Invalid phone format"),
-    password: z
-      .string()
-      .min(8, "Password must be at least 8 characters.")
-      .max(50, "Password cannot exceed 50 characters.")
-      .regex(/[a-z]/, "At least one lowercase letter required")
-      .regex(/[A-Z]/, "At least one uppercase letter required")
-      .regex(/[0-9]/, "At least one number required"),
+    password,
     confirmPassword: z.string().min(1, "Confirm Password is required."),
     pinCode: z
       .union([
-        z.string().length(4, "PIN must be 4 digits"),
-        z.literal(""), 
+        z.string().regex(/^\d{4,6}$/, "PIN must be 4-6 digits"),
+        z.literal(""),
       ])
       .transform((val) => (val === "" ? null : val))
       .nullable()

@@ -1,18 +1,22 @@
-import fs from "fs"
-import path from "path"
+import { promises as fs } from "fs";
+import path from "path";
+import { jsonError, jsonSuccess, requireAuth } from "@/lib/api";
 
-export async function GET(req) {
-  const dir = path.join(process.cwd(), "public/images/avif")
+export async function GET() {
+  const context = await requireAuth();
+  if (context.error) return context.error;
+
+  const dir = path.join(process.cwd(), "public/images/avif");
 
   try {
-    const files = fs.readdirSync(dir)
-    const avifFiles = files.filter((file) => file.endsWith(".avif"))
-    return new Response(JSON.stringify(avifFiles), {
-      headers: { "Content-Type": "application/json" },
-    })
+    const files = await fs.readdir(dir);
+    const avifFiles = files.filter((file) => file.endsWith(".avif"));
+    return jsonSuccess(avifFiles);
   } catch (error) {
-    return new Response(JSON.stringify({ error: "Failed to read images" }), {
-      status: 500,
-    })
+    if (error.code === "ENOENT") {
+      return jsonSuccess([]);
+    }
+    console.error("Failed to read images:", error);
+    return jsonError("Failed to read images", 500);
   }
 }

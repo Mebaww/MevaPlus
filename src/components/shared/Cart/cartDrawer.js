@@ -22,6 +22,7 @@ import toast from "react-hot-toast";
 import useCartCalculations from "@/hooks/cart/useCartCalculation";
 import useOrderPlacement from "@/hooks/cart/useOrderPlacement";
 import { useOfflineCartStore } from "@/lib/store/offlineCart";
+import { calculateCartItemTotals } from "@/lib/cart-totals";
 
 const CartDrawer = () => {
   const cart = useCartStore((state) => state.cart);
@@ -155,6 +156,7 @@ const CartDrawer = () => {
   };
 
   const handlePlaceOrder = () => {
+    if (loading || items.length === 0) return;
     if (!selectedTable && !isDelivery) {
       router.push("/waiter/tables");
       return;
@@ -199,23 +201,8 @@ const CartDrawer = () => {
 
         <div className="flex-1 overflow-y-auto px-2 py-1.5 space-y-3 bg-background">
           {items.map((item, idx) => {
-            const basePrice = item.price * item.quantity;
-            const selectedAddons = (item.AddOns || []).filter(
-              (a) => a.quantity > 0
-            );
-            const selectedModifiers = (item.modifierGroups || []).flatMap(
-              (group) =>
-                (group.selectedOptions || []).filter((opt) => opt.quantity > 0)
-            );
-            const addOnsTotal = selectedAddons.reduce(
-              (acc, addon) => acc + addon.price * addon.quantity,
-              0
-            );
-            const modifiersTotal = selectedModifiers.reduce(
-              (acc, opt) => acc + opt.price * opt.quantity,
-              0
-            );
-            const totalPrice = basePrice + addOnsTotal + modifiersTotal;
+            const { addOnsTotal, modifiersTotal, totalPrice } =
+              calculateCartItemTotals(item);
 
             // Check if this item has required modifiers that aren't selected
             const hasUnselectedRequiredModifiers = item.modifierGroups?.some(
@@ -379,8 +366,12 @@ const CartDrawer = () => {
           </div>
           <button
             onClick={handlePlaceOrder}
-            disabled={loading}
+            disabled={loading || items.length === 0}
             className={`w-full py-2.5 rounded-xl font-semibold text-sm transition ${
+              loading || items.length === 0
+                ? "opacity-60 cursor-not-allowed pointer-events-none"
+                : ""
+            } ${
               selectedTable
                 ? "bg-green-600 hover:bg-green-700 text-white"
                 : "bg-primary hover:bg-primary/90 text-white"

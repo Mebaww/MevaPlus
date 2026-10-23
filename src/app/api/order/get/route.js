@@ -1,18 +1,10 @@
-import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
-import { getServerSession } from "next-auth";
+import { jsonError, jsonSuccess, requireTenant } from "@/lib/api";
 
 export async function GET(req) {
-  const session = await getServerSession(authOptions);
-  const restaurantId = session?.user?.restaurantId;
-  const allowedRoles = ["cashier", "owner", "manager", "waiter"];
-
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
+  const context = await requireTenant(["cashier", "owner", "manager", "waiter"]);
+  if (context.error) return context.error;
+  const { restaurantId } = context;
 
   try {
     const orders = await prisma.order.findMany({
@@ -59,9 +51,9 @@ export async function GET(req) {
 
       },
     });
-    return new Response(JSON.stringify(orders), { status: 200 });
+    return jsonSuccess(orders);
   } catch (error) {
     console.error("Failed to fetch orders", error);
-    return new Response("Failed to fetch orders", { status: 500 });
+    return jsonError("Failed to fetch orders", 500);
   }
 }

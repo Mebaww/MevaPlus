@@ -8,7 +8,8 @@ import {
   tableCache, 
   deliveryCache, 
   ongoingOrdersCache 
-} from "@/components/indexeddb";
+} from "@/lib/cache/client-cache";
+import { unwrapApiData } from "@/lib/api-client";
 
 export const useCacheUpdater = () => {
   const { data: session } = useSession();
@@ -22,27 +23,30 @@ export const useCacheUpdater = () => {
       const updatedOrder = payload.order;
       
       // Update ongoing orders cache
-      const currentOngoing = await ongoingOrdersCache.get() || [];
+      const currentOngoing = await ongoingOrdersCache.get(restaurantId) || [];
       const updatedOngoing = currentOngoing.map(order =>
         order.id === updatedOrder.id ? updatedOrder : order
       );
-      await ongoingOrdersCache.set(updatedOngoing);
+      await ongoingOrdersCache.set(updatedOngoing, restaurantId);
     };
 
     const handleNewOrder = async (payload) => {
       const newOrder = payload.order;
       
       // Add to ongoing orders cache
-      const currentOngoing = await ongoingOrdersCache.get() || [];
-      await ongoingOrdersCache.set([...currentOngoing, newOrder]);
+      const currentOngoing = await ongoingOrdersCache.get(restaurantId) || [];
+      await ongoingOrdersCache.set([...currentOngoing, newOrder], restaurantId);
     };
 
     const handleTableUpdate = async (payload) => {
       // Refresh tables cache on table changes
       try {
         const res = await fetch("/api/waiter/tables");
-        const tablesData = await res.json();
-        await tableCache.set(tablesData);
+        const payload = await res.json();
+        if (!res.ok) {
+          throw new Error(payload?.error || "Failed to refresh tables");
+        }
+        await tableCache.set(unwrapApiData(payload), restaurantId);
       } catch (error) {
         console.error('Failed to update tables cache:', error);
       }
@@ -58,5 +62,5 @@ export const useCacheUpdater = () => {
       socket.off("order-status-update", handleOrderUpdate);
       socket.off("table-status-update", handleTableUpdate);
     };
-  }, [socket, isConnected]);
+  }, [socket, isConnected, restaurantId]);
 };

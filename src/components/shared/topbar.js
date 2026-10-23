@@ -14,7 +14,8 @@ import {
   CloudCheck,
   CloudOff,
 } from "lucide-react";
-import { useSession, signOut } from "next-auth/react";
+import { useSession } from "next-auth/react";
+import { logout } from "@/lib/logout";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { ModeToggle } from "../mode-toggle";
@@ -188,9 +189,7 @@ const TopBar = () => {
               <button
                 className="flex items-center w-full px-4 py-2 text-foreground hover:text-popover-foreground hover:cursor-pointer hover:underline transition rounded-md text-sm"
                 onClick={() => {
-                  signOut({ redirect: false }).then(() =>
-                    router.push("/login")
-                  );
+                  logout(router);
                   setIsProfileDropdownOpen(false);
                 }}
               >
@@ -199,9 +198,7 @@ const TopBar = () => {
               <button
                 className="flex items-center cursor-pointer w-full px-4 py-2 text-red-400 hover:text-red-700 transition rounded-md text-sm  mt-1 pt-2"
                 onClick={() => {
-                  signOut({ redirect: false }).then(() =>
-                    router.push("/login")
-                  );
+                  logout(router);
                   setIsProfileDropdownOpen(false);
                 }}
               >

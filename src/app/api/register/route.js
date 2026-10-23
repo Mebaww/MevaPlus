@@ -1,30 +1,42 @@
 import prisma from "@/lib/prisma";
 import bcrypt from "bcrypt";
 import { backendRegistrationSchema } from "@/lib/schema/auth";
-import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
+import { getClientIp, jsonError, jsonSuccess } from "@/lib/api";
+import { rateLimit } from "@/lib/rate-limit";
+import { generateUploadName, validateImageFile } from "@/lib/uploads";
 
 export async function POST(req) {
+  const limit = rateLimit(`register:${getClientIp(req)}`, {
+    windowMs: 60 * 60 * 1000,
+    max: 10,
+  });
+  if (!limit.allowed) {
+    return jsonError("Too many registration attempts. Please try again later.", 429, {
+      headers: { "Retry-After": String(limit.retryAfterSeconds) },
+    });
+  }
+
   try {
-    // Use multipart/form-data for file upload
     const formData = await req.formData();
 
     // Extract JSON fields
     const dataJson = formData.get("data");
     if (!dataJson) {
-      return NextResponse.json({ message: "Missing registration data" }, { status: 400 });
+      return jsonError("Missing registration data", 400);
     }
-    const body = JSON.parse(dataJson);
+    let body;
+    try {
+      body = JSON.parse(dataJson);
+    } catch {
+      return jsonError("Invalid registration data", 400);
+    }
 
     const validationResult = backendRegistrationSchema.safeParse(body);
     if (!validationResult.success) {
-      return NextResponse.json(
-        {
-          message: "Validation failed",
-          errors: validationResult.error.flatten().fieldErrors,
-        },
-        { status: 400 }
-      );
+      return jsonError("Validation failed", 400, {
+        details: validationResult.error.flatten().fieldErrors,
+      });
     }
 
     const {
@@ -39,28 +51,33 @@ export async function POST(req) {
 
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
-      return NextResponse.json({ message: "Email already exists" }, { status: 409 });
+      return jsonError("Email already exists", 409);
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(password, 12);
 
-    // Upload logo if provided
     let logoUrl = null;
     const logoFile = formData.get("logo");
-    if (logoFile && logoFile.size > 0) {
+    if (logoFile && typeof logoFile === "object" && logoFile.size > 0) {
+      const upload = await validateImageFile(logoFile);
+      if (upload.ok === false) {
+        return jsonError(upload.error, 400);
+      }
+
       try {
         const blob = await put(
-          `restaurant-logos/${Date.now()}-${logoFile.name}`,
-          logoFile,
+          `restaurant-logos/${generateUploadName("restaurant-logo", upload.ext)}`,
+          upload.bytes,
           {
             access: "public",
             token: process.env.BLOB_READ_WRITE_TOKEN,
+            contentType: upload.contentType,
           }
         );
         logoUrl = blob.url;
-      } catch (err) {
-        console.error("Logo upload failed:", err);
-        // Optionally fail silently; registration still continues
+      } catch (error) {
+        console.error("Logo upload failed:", error);
+        return jsonError("Logo upload failed", 500);
       }
     }
 
@@ -104,9 +121,8 @@ export async function POST(req) {
       }
     );
 
-    return NextResponse.json(
+    return jsonSuccess(
       {
-        message: "User Registered",
         user: {
           id: result.user.id,
           name: result.user.name,
@@ -117,16 +133,16 @@ export async function POST(req) {
         },
         restaurant: result.restaurant,
       },
-      { status: 201 }
+      { status: 201, message: "User Registered" }
     );
   } catch (err) {
+    if (err?.code === "P2002") {
+      return jsonError("Email already exists", 409);
+    }
     console.error("Registration error:", err);
     if (err.code === "P2028" || err.message?.includes("timeout")) {
-      return NextResponse.json(
-        { message: "Registration timed out. Please try again." },
-        { status: 408 }
-      );
+      return jsonError("Registration timed out. Please try again.", 408);
     }
-    return NextResponse.json({ message: "Server Error" }, { status: 500 });
+    return jsonError("Registration failed", 500);
   }
 }

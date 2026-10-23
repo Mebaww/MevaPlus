@@ -1,39 +1,40 @@
-
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { headers } from "next/headers";
 import BaseDashboard from "@/components/admin/shared/dashboard/baseDashboard";
-
-// Utility function to get the API URL
-function getApiUrl() {
-  return process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-}
+import { unwrapApiData } from "@/lib/api-client";
 
 export default async function ManagerOverviewDashboard({ searchParams }) {
   const session = await getServerSession(authOptions);
   const role = session?.user?.role;
   const restaurantId = session?.user?.restaurantId;
-  const timeRange = searchParams?.timeRange || "7d";
-  const baseUrl = getApiUrl();
 
-  if (!restaurantId) return <div>Please log in again.</div>;
-  if (role !== "manager" && role !== "owner") return <div>Unauthorized access.</div>;
+  const resolvedSearchParams = await searchParams;
+  const timeRange = resolvedSearchParams?.timeRange || "7d";
 
-  const requestHeaders = headers();
+  if (!restaurantId) return <div className="p-4 text-muted-foreground">Please log in again.</div>;
+  if (role !== "manager" && role !== "owner") return <div className="p-4 text-destructive">Unauthorized access.</div>;
+
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("host") || "localhost:3000";
+  const proto = requestHeaders.get("x-forwarded-proto") || "http";
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || `${proto}://${host}`;
   const fetchHeaders = new Headers(requestHeaders);
 
   try {
-    // Manager-specific API endpoints (you might want to create these)
-   const [revenueResponse, topDishesResponse, orderByTypeResponse] =
+    const [revenueResponse, topDishesResponse, orderByTypeResponse] =
       await Promise.all([
         fetch(`${baseUrl}/api/admin/analytics/revenue?timeRange=${timeRange}`, { 
-          headers: fetchHeaders 
+          headers: fetchHeaders,
+          cache: "no-store",
         }),
         fetch(`${baseUrl}/api/admin/analytics/top-dishes?timeRange=${timeRange}`, { 
-          headers: fetchHeaders 
+          headers: fetchHeaders,
+          cache: "no-store",
         }),
         fetch(`${baseUrl}/api/admin/analytics/orders-by-type?timeRange=${timeRange}`, { 
-          headers: fetchHeaders 
+          headers: fetchHeaders,
+          cache: "no-store",
         }),
       ]);
 
@@ -41,11 +42,10 @@ export default async function ManagerOverviewDashboard({ searchParams }) {
       throw new Error("Failed to fetch manager dashboard data");
     }
 
-    const revenueData = await revenueResponse.json();
-    const topDishesData = await topDishesResponse.json();
-    const orderByTypeData = await orderByTypeResponse.json();
+    const revenueData = unwrapApiData(await revenueResponse.json());
+    const topDishesData = unwrapApiData(await topDishesResponse.json());
+    const orderByTypeData = unwrapApiData(await orderByTypeResponse.json());
 
-    // Manager-specific data normalization
     const propsForDashboard = {
       title: "Manager Dashboard",
       role: role,
@@ -57,12 +57,11 @@ export default async function ManagerOverviewDashboard({ searchParams }) {
       chartData: revenueData?.data ?? [],
       orderByType: orderByTypeData ?? [],
       topDishes: topDishesData ?? [],
-      // Manager-specific data
     };
 
     return <BaseDashboard {...propsForDashboard} />;
   } catch (error) {
     console.error("Manager dashboard error:", error);
-    return <div>Error loading manager dashboard data.</div>;
+    return <div className="p-4 text-destructive">Error loading manager dashboard data. Please try again.</div>;
   }
 }

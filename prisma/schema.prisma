@@ -65,6 +65,7 @@ model User {
   role            Role
   restaurantId    Int?
   pinCode         String?
+  sessionVersion  Int           @default(0)
   isDeleted       Boolean       @default(false)
   deletedAt       DateTime?
   restaurant      Restaurant?   @relation("Employees", fields: [restaurantId], references: [id])
@@ -107,8 +108,8 @@ model Restaurant {
   shifts             Shift[]
   restaurantSettings RestaurantSettings?
   sections           Section[]
-
-  Transaction Transaction[]
+  transactions       Transaction[]
+  paymentVerifications PaymentVerification[]
 }
 
 model RestaurantSettings {
@@ -127,11 +128,14 @@ model Invite {
   name         String?
   email        String     @unique
   role         Role
+  token        String     @unique
   restaurantId Int
   createdAt    DateTime   @default(now())
   accepted     Boolean    @default(false)
   expiresAt    DateTime
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+
+  @@index([restaurantId, accepted])
 }
 
 // ----- Table & Section -----
@@ -151,6 +155,7 @@ model Table {
   visits      Visit[]
 
   @@unique([name, restaurantId, isDeleted])
+  @@index([restaurantId, status])
 }
 
 model Section {
@@ -165,6 +170,7 @@ model Section {
   deletedAt    DateTime?
 
   @@unique([name, restaurantId, isDeleted])
+  @@index([restaurantId, isDeleted])
 }
 
 // ----- Orders -----
@@ -181,9 +187,15 @@ model Order {
   restaurantId Int
   restaurant   Restaurant    @relation(fields: [restaurantId], references: [id])
   total        Float
+  offlineId    String?
   visitId      Int?
   visit        Visit?        @relation(fields: [visitId], references: [id], onDelete: Cascade)
   items        OrderItem[]
+
+  @@unique([restaurantId, offlineId])
+  @@index([restaurantId, status, createdAt])
+  @@index([visitId])
+  @@index([tableId])
 }
 
 // Many-to-many join table for Dish & AddOn
@@ -231,6 +243,8 @@ model Dish {
   modifierGroups DishModifierGroup[]
 
   @@unique([name, restaurantId, isDeleted])
+  @@index([restaurantId, isDeleted, available])
+  @@index([categoryId])
 }
 
 model Category {
@@ -243,6 +257,7 @@ model Category {
   dishes       Dish[]
 
   @@unique([name, restaurantId, isDeleted])
+  @@index([restaurantId, isDeleted])
 }
 
 model OrderItem {
@@ -261,6 +276,9 @@ model OrderItem {
   createdAt          DateTime                  @default(now())
   addOns             OrderItemAddOn[]
   modifierSelections OrderItemModifierOption[]
+
+  @@index([orderId])
+  @@index([dishId])
 }
 
 model OrderItemAddOn {
@@ -273,6 +291,9 @@ model OrderItemAddOn {
   name        String
   price       Float
   createdAt   DateTime  @default(now())
+
+  @@index([orderItemId])
+  @@index([addOnId])
 }
 
 model OrderItemModifierOption {
@@ -285,6 +306,10 @@ model OrderItemModifierOption {
   modifierGroup    ModifierGroup  @relation(fields: [modifierGroupId], references: [id])
   quantity         Int            @default(1)
   createdAt        DateTime       @default(now())
+
+  @@index([orderItemId])
+  @@index([modifierOptionId])
+  @@index([modifierGroupId])
 }
 
 // ----- Visits -----
@@ -301,6 +326,10 @@ model Visit {
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
   orders       Order[]       
   transactions Transaction[]
+  paymentVerifications PaymentVerification[]
+
+  @@index([restaurantId, status, endedAt])
+  @@index([tableId])
 }
 
 // ----- Transactions & Shifts -----
@@ -317,6 +346,9 @@ model Shift {
   restaurant      Restaurant      @relation(fields: [restaurantId], references: [id])
   transactions    Transaction[]
   drawerLogs      CashDrawerLog[]
+
+  @@index([userId, endTime])
+  @@index([restaurantId, startTime])
 }
 
 model CashDrawerLog {
@@ -339,6 +371,30 @@ model Transaction {
   createdAt   DateTime    @default(now())
   restaurantId Int
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+
+  @@index([visitId])
+  @@index([restaurantId, createdAt])
+  @@index([shiftId])
+}
+
+
+model PaymentVerification {
+  id           Int        @id @default(autoincrement())
+  restaurantId Int
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  provider     String
+  reference    String
+  amount       Float
+  payerName    String?
+  status       String
+  verifiedAt   DateTime   @default(now())
+  usedAt       DateTime?
+  visitId      Int?
+  visit        Visit?     @relation(fields: [visitId], references: [id], onDelete: SetNull)
+
+  @@unique([restaurantId, provider, reference])
+  @@index([restaurantId, verifiedAt])
+  @@index([visitId])
 }
 
 // ----- Modifier Groups & AddOns -----
@@ -357,6 +413,7 @@ model ModifierGroup {
   orderItemModifierOptions OrderItemModifierOption[]
 
   @@unique([name, restaurantId, isDeleted])
+  @@index([restaurantId, isDeleted])
 }
 
 model ModifierOption {
@@ -370,6 +427,7 @@ model ModifierOption {
   deletedAt           DateTime?
 
   @@unique([name, modifierGroupId, isDeleted])
+  @@index([modifierGroupId])
 }
 
 model AddOn {
@@ -384,4 +442,5 @@ model AddOn {
   dishes       DishAddOn[]
 
   @@unique([name, restaurantId, isDeleted])
+  @@index([restaurantId, isDeleted])
 }

@@ -1,115 +1,98 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
-import { NextResponse } from "next/server";
-// Import Prisma-specific error types for more granular error handling
-import { PrismaClientKnownRequestError } from "@prisma/client/runtime/library";
+import { jsonError, jsonSuccess, requireTenant, toBoundedString, toPositiveInt } from "@/lib/api";
+import { validateSection } from "@/lib/tenant-validation";
 
-export async function POST(req) {
-  const session = await getServerSession(authOptions);
-  const { name, seats, shape } = await req.json();
-
-  const allowedRoles = ["owner", "manager"];
-
-  // Check authentication
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-
-  const table = await prisma.table.create({
-    data: {
-      name,
-      seats,
-      shape,
-      restaurantId: session.user.restaurantId,
-    },
-  });
-
-  return Response.json(table);
-}
+const ALLOWED_ROLES = ["owner", "manager"];
+const SHAPES = new Set(["square", "round", "rectangle"]);
 
 export async function PUT(req, { params }) {
-  const session = await getServerSession(authOptions);
-  const allowedRoles = ["owner", "manager"];
+  const context = await requireTenant(ALLOWED_ROLES);
+  if (context.error) return context.error;
 
-  // Check authentication
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
+  const { id: paramId } = await params;
+  const tableId = toPositiveInt(paramId);
+  if (!tableId) return jsonError("Invalid table ID", 400);
 
-  const { name, seats, shape } = await req.json();
-  const tableId = parseInt(params.id)
+  const existingTable = await prisma.table.findFirst({
+    where: { id: tableId, restaurantId: context.restaurantId, isDeleted: false },
+  });
+  if (!existingTable) return jsonError("Table not found", 404);
+
+  let body;
   try {
-    const updated = await prisma.table.update({
-      where: { id: tableId },
-      data: { name, seats: Number(seats), shape },
-    });
-    return NextResponse.json(updated);
+    body = await req.json();
+  } catch {
+    return jsonError("Invalid JSON body", 400);
+  }
+
+  const data = {};
+  if (body.name !== undefined) {
+    const name = toBoundedString(body.name, { min: 1, max: 50 });
+    if (!name) return jsonError("Table name is invalid", 400);
+    data.name = name;
+  }
+  if (body.seats !== undefined) {
+    const seats = toPositiveInt(body.seats);
+    if (!seats || seats > 100) return jsonError("Seats must be between 1 and 100", 400);
+    data.seats = seats;
+  }
+  if (body.shape !== undefined) {
+    if (!SHAPES.has(body.shape)) return jsonError("Invalid table shape", 400);
+    data.shape = body.shape;
+  }
+  if (body.sectionId !== undefined) {
+    const sectionResult = await validateSection(context.restaurantId, body.sectionId);
+    if (sectionResult.error) return jsonError(sectionResult.error, 400);
+    data.sectionId = sectionResult.id;
+  }
+
+  try {
+    const table = await prisma.table.update({ where: { id: tableId }, data });
+    return jsonSuccess({ table });
   } catch (error) {
-    return NextResponse.json({ error: "Update failed" }, { status: 500 });
+    if (error?.code === "P2002") return jsonError("A table with this name already exists", 409);
+    console.error("Update table error:", error);
+    return jsonError("Failed to update table", 500);
   }
 }
 
 export async function DELETE(req, { params }) {
-  const session = await getServerSession(authOptions);
+  const context = await requireTenant(ALLOWED_ROLES);
+  if (context.error) return context.error;
 
-  const allowedRoles = ["owner", "manager"];
+  const { id: paramId } = await params;
+  const id = toPositiveInt(paramId);
+  if (!id) return jsonError("Invalid table ID", 400);
 
-  // Check authentication
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
+  const existingTable = await prisma.table.findFirst({
+    where: { id, restaurantId: context.restaurantId, isDeleted: false },
+  });
+  if (!existingTable) return jsonError("Table not found", 404);
+
+  if (["on_dine", "reserved"].includes(existingTable.status)) {
+    return jsonError("Cannot delete an active table", 400);
   }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  const id = parseInt(params.id);
 
   try {
-    // Attempt to hard delete the table first
-    await prisma.table.delete({
-      where: { id },
-    });
+    const [orderCount, visitCount] = await Promise.all([
+      prisma.order.count({ where: { tableId: id } }),
+      prisma.visit.count({ where: { tableId: id } }),
+    ]);
 
-    return NextResponse.json(
-      { success: true, message: "Table deleted permanently" },
-      { status: 200 }
-    );
-  } catch (error) {
-    // Check if the error is a foreign key constraint violation (P2003)
-    if (error.code === 'P2003') {
-      // If it fails, perform a soft delete instead
-      try {
-        await prisma.table.update({
-          where: { id },
-          data: {
-            isDeleted: true,
-            deletedAt: new Date(),
-          },
-        });
-        return NextResponse.json(
-          { success: true, message: "Table soft-deleted due to existing reservations" },
-          { status: 200 }
-        );
-      } catch (updateError) {
-        console.error("Soft delete failed:", updateError);
-        return NextResponse.json(
-          { error: "Server Error", message: "Failed to perform soft delete" },
-          { status: 500 }
-        );
-      }
+    if (orderCount > 0 || visitCount > 0) {
+      await prisma.table.update({
+        where: { id },
+        data: { isDeleted: true, deletedAt: new Date() },
+      });
+      return jsonSuccess(null, {
+        message: "Table soft-deleted due to existing history",
+      });
     }
 
-    // Handle other types of errors
-    console.error(error);
-    return NextResponse.json(
-      { error: "Server Error", message: error.message },
-      { status: 500 }
-    );
+    await prisma.table.delete({ where: { id } });
+    return jsonSuccess(null, { message: "Table deleted permanently" });
+  } catch (error) {
+    console.error("Delete table error:", error);
+    return jsonError("Failed to delete table", 500);
   }
 }

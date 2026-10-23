@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import axios from "axios";
 import { useSession } from "next-auth/react";
+import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
 import { Badge } from "../ui/badge";
 
 export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
@@ -39,18 +40,15 @@ export function KitchenOrderCard({ order: initialOrder, socket, isConnected }) {
       const res = await axios.patch(`/api/kitchen/${order.id}`, {
         status: nextStatus,
       });
+      const updatedOrder = unwrapApiData(res.data);
 
-      if (res.status === 200) {
-        toast.success(`Order marked as ${nextStatus}`);
-        socket.emit("order-status-update", {
-          order: res.data,
-          room: restaurantId,
-        });
-      } else {
-        throw new Error("Failed");
-      }
+      toast.success(`Order marked as ${nextStatus}`);
+      socket.emit("order-status-update", {
+        order: updatedOrder,
+        room: restaurantId,
+      });
     } catch (err) {
-      toast.error("Update failed. Reverted.");
+      toast.error(getApiErrorMessage(err, "Update failed. Reverted."));
       setOrder(previousOrder);
     } finally {
       setLoading(false);

@@ -23,6 +23,7 @@ import toast from "react-hot-toast";
 
 import useCartCalculations from "@/hooks/cart/useCartCalculation";
 import useOrderPlacement from "@/hooks/cart/useOrderPlacement";
+import { calculateCartItemTotals } from "@/lib/cart-totals";
 
 export default function MobileCart() {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -50,7 +51,7 @@ export default function MobileCart() {
 
   const { data: session } = useSession();
   const user = session?.user;
-  const restaurantId = session?.user.restaurantId;
+  const restaurantId = session?.user?.restaurantId;
   const { socket, isConnected } = useSocket(restaurantId);
   const cartItems = Object.values(cart);
 
@@ -88,7 +89,7 @@ export default function MobileCart() {
     }
     
     if (currentCartItemsCount > prevCartItemsCount.current) {
-      const newExpandedItems = { ...expandedItems };
+      const itemsToExpand = {};
       let shouldExpandCart = false;
 
       // Find the newly added item(s)
@@ -107,7 +108,7 @@ export default function MobileCart() {
           
           if (hasModifierGroups) {
             // Mark this item for auto-expansion
-            newExpandedItems[itemName] = true;
+            itemsToExpand[itemName] = true;
             hasAutoExpanded.current[itemName] = true;
             shouldExpandCart = true;
 
@@ -128,7 +129,7 @@ export default function MobileCart() {
         }
 
         if (shouldExpandCart) {
-          setExpandedItems(newExpandedItems);
+          setExpandedItems((prev) => ({ ...prev, ...itemsToExpand }));
           setShowWarning(true);
 
           const timer = setTimeout(() => setShowWarning(false), 5000);
@@ -188,6 +189,7 @@ export default function MobileCart() {
   };
 
   const handlePlaceOrder = () => {
+    if (loading || cartItems.length === 0) return;
     if (!selectedTable && !isDelivery) {
       router.push("/waiter/tables");
       return;
@@ -259,7 +261,9 @@ export default function MobileCart() {
 
           <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
             {cartItems.map((item) => {
-              const basePriceTotal = item.price * item.quantity;
+              const { addOnsTotal, modifiersTotal, totalPrice } =
+                calculateCartItemTotals(item);
+
               const selectedAddons = (item.AddOns || []).filter(
                 (a) => a.quantity > 0
               );
@@ -269,15 +273,6 @@ export default function MobileCart() {
                     (opt) => opt.quantity > 0
                   )
               );
-              const addOnsTotal = selectedAddons.reduce(
-                (acc, addon) => acc + addon.price * addon.quantity,
-                0
-              );
-              const modifiersTotal = selectedModifiers.reduce(
-                (acc, opt) => acc + opt.price * opt.quantity,
-                0
-              );
-              const totalPrice = basePriceTotal + addOnsTotal + modifiersTotal;
 
               const hasUnselectedRequiredModifiers = item.modifierGroups?.some(
                 (group) =>
@@ -492,12 +487,16 @@ export default function MobileCart() {
             </div>
             <Button
               className={`w-full py-3 rounded-xl font-semibold text-sm transition ${
+                loading || cartItems.length === 0
+                  ? "opacity-60 cursor-not-allowed pointer-events-none"
+                  : ""
+              } ${
                 selectedTable
                   ? "bg-green-600 hover:bg-green-700 text-white"
                   : "bg-primary hover:bg-primary/90 text-white"
               }`}
               onClick={handlePlaceOrder}
-              disabled={loading}
+              disabled={loading || cartItems.length === 0}
             >
               {loading
                 ? "Placing Order..."

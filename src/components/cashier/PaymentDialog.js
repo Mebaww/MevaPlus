@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import axios from "axios";
+import toast from "react-hot-toast";
 import {
   AlertDialog,
   AlertDialogTrigger,
@@ -12,20 +14,104 @@ import {
   AlertDialogCancel,
   AlertDialogAction,
 } from "@/components/ui/alert-dialog";
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
+
+const PROVIDERS = [
+  { value: "cbe", label: "CBE" },
+  { value: "telebirr", label: "Telebirr" },
+  { value: "abyssinia", label: "Abyssinia Bank" },
+  { value: "dashen", label: "Dashen Bank" },
+];
 
 export default function PaymentDialog({ triggerLabel = "Pay", onConfirm }) {
   const [open, setOpen] = useState(false);
   const [paymentType, setPaymentType] = useState("cash");
+  const [provider, setProvider] = useState("");
+  const [reference, setReference] = useState("");
+  const [suffix, setSuffix] = useState("");
+  const [verification, setVerification] = useState(null);
+  const [verifying, setVerifying] = useState(false);
+
+  const requiresVerification = paymentType !== "cash";
+  const needsSuffix = provider === "cbe" || provider === "abyssinia";
+
+  const reset = () => {
+    setPaymentType("cash");
+    setProvider("");
+    setReference("");
+    setSuffix("");
+    setVerification(null);
+    setVerifying(false);
+  };
+
+  const handleOpenChange = (nextOpen) => {
+    setOpen(nextOpen);
+    if (!nextOpen) reset();
+  };
+
+  const handlePaymentTypeChange = (value) => {
+    setPaymentType(value);
+    setProvider("");
+    setReference("");
+    setSuffix("");
+    setVerification(null);
+  };
+
+  const handleVerify = async () => {
+    if (!provider) {
+      toast.error("Select a payment provider.");
+      return;
+    }
+    if (!reference.trim()) {
+      toast.error("Enter the transaction reference.");
+      return;
+    }
+    if (needsSuffix && !suffix.trim()) {
+      toast.error("Enter the account suffix.");
+      return;
+    }
+
+    setVerifying(true);
+    setVerification(null);
+    try {
+      const response = await axios.post("/api/payments/verify", {
+        provider,
+        reference: reference.trim(),
+        suffix: needsSuffix ? suffix.trim() : undefined,
+      });
+      const data = unwrapApiData(response.data);
+      setVerification(data.verification);
+      toast.success("Payment receipt verified.");
+    } catch (error) {
+      toast.error(
+        getApiErrorMessage(error, "Failed to verify the payment receipt.")
+      );
+    } finally {
+      setVerifying(false);
+    }
+  };
 
   const handleConfirm = () => {
-    onConfirm(paymentType);
+    if (requiresVerification && !verification) {
+      toast.error("Verify the payment receipt before confirming.");
+      return;
+    }
+    onConfirm(paymentType, verification?.id ?? null);
     setOpen(false);
+    reset();
   };
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogTrigger asChild>
         <Button>{triggerLabel}</Button>
       </AlertDialogTrigger>
@@ -37,23 +123,90 @@ export default function PaymentDialog({ triggerLabel = "Pay", onConfirm }) {
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        <div className="mt-4">
-          <Select value={paymentType} onValueChange={setPaymentType}>
+        <div className="mt-4 space-y-3">
+          <Select value={paymentType} onValueChange={handlePaymentTypeChange}>
             <SelectTrigger className="w-full">
               <SelectValue placeholder="Select payment method" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="cash">Cash</SelectItem>
-              <SelectItem value="card">Card</SelectItem>
               <SelectItem value="mobile_money">Mobile Money</SelectItem>
-              <SelectItem value="other">Other</SelectItem>
             </SelectContent>
           </Select>
+
+          {requiresVerification && (
+            <div className="space-y-2 rounded-lg border p-3">
+              <Select
+                value={provider}
+                onValueChange={(value) => {
+                  setProvider(value);
+                  setSuffix("");
+                  setVerification(null);
+                }}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select provider" />
+                </SelectTrigger>
+                <SelectContent>
+                  {PROVIDERS.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Input
+                placeholder="Transaction reference"
+                value={reference}
+                onChange={(event) => {
+                  setReference(event.target.value);
+                  setVerification(null);
+                }}
+              />
+
+              {needsSuffix && (
+                <Input
+                  placeholder={
+                    provider === "cbe"
+                      ? "Last 8 digits of account"
+                      : "Last 5 digits of account"
+                  }
+                  value={suffix}
+                  onChange={(event) => {
+                    setSuffix(event.target.value);
+                    setVerification(null);
+                  }}
+                />
+              )}
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleVerify}
+                disabled={verifying || Boolean(verification)}
+              >
+                {verifying ? "Verifying..." : verification ? "Verified" : "Verify Receipt"}
+              </Button>
+
+              {verification && (
+                <p className="text-xs text-muted-foreground">
+                  Verified amount: {Number(verification.amount).toLocaleString()} ETB
+                  {verification.payerName ? ` · ${verification.payerName}` : ""}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         <AlertDialogFooter className="mt-4">
           <AlertDialogCancel>Go Back</AlertDialogCancel>
-          <AlertDialogAction onClick={handleConfirm}>Confirm Payment</AlertDialogAction>
+          <AlertDialogAction
+            onClick={handleConfirm}
+            disabled={requiresVerification && !verification}
+          >
+            Confirm Payment
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

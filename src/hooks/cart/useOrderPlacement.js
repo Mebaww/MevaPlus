@@ -1,43 +1,47 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { useCartStore } from "@/lib/store/cart";
 import { useRouter } from 'next/navigation';
 import { useOfflineCartStore } from '@/lib/store/offlineCart';
+import { getApiErrorMessage, unwrapApiData } from '@/lib/api-client';
 import { v4 as uuidv4 } from 'uuid';
+import { calculateCartItemTotals } from '@/lib/cart-totals';
 
 const useOrderPlacement = (restaurantId, user, selectedTable, isDelivery, socket, isConnected) => {
   const [loading, setIsLoading] = useState(false);
+  const isPlacingRef = useRef(false);
+  const lastSubmitTimeRef = useRef(0);
+  const activeOfflineIdRef = useRef(null);
   const clearCart = useCartStore((state) => state.clearCart);
+  const cart = useCartStore((state) => state.cart);
   const router = useRouter();
   const { addOfflineOrder } = useOfflineCartStore();
 
+  // Reset idempotency ID whenever the cart items change
+  useEffect(() => {
+    activeOfflineIdRef.current = null;
+  }, [cart]);
+
   const placeOrder = async (items, total) => {
+    const now = Date.now();
+    if (isPlacingRef.current || now - lastSubmitTimeRef.current < 1000) {
+      return;
+    }
+    if (!items || items.length === 0) {
+      return;
+    }
+
+    isPlacingRef.current = true;
+    lastSubmitTimeRef.current = now;
     setIsLoading(true);
 
     const orderItems = items.map(
       ({ dishId, name, quantity, price, note, AddOns, modifierGroups }) => {
-        const basePrice = price * quantity;
-        
-        // Correctly calculate add-ons total
-        const addOnsTotal = (AddOns || []).reduce(
-          (acc, addon) => acc + addon.price * (addon.quantity || 0),
-          0
-        );
-        
-        const modifiersTotal = (modifierGroups || []).reduce(
-          (groupSum, group) => {
-            const optionsTotal = (group.selectedOptions || []).reduce(
-              (optSum, opt) => optSum + opt.price * (opt.quantity || 0),
-              0
-            );
-            return groupSum + optionsTotal;
-          },
-          0
-        );
-        const totalPrice = basePrice + addOnsTotal + modifiersTotal;
+        const { basePrice, addOnsTotal, modifiersTotal, totalPrice } =
+          calculateCartItemTotals({ price, quantity, AddOns, modifierGroups });
 
         return {
           dishId,
@@ -72,47 +76,50 @@ const useOrderPlacement = (restaurantId, user, selectedTable, isDelivery, socket
       }
     );
 
-    // Always generate a unique ID, regardless of online/offline status
-    const offlineId = uuidv4();
+    if (!activeOfflineIdRef.current) {
+      activeOfflineIdRef.current = uuidv4();
+    }
+    const offlineId = activeOfflineIdRef.current;
+
     const orderPayload = {
       type: isDelivery ? "delivery" : "dine_in",
       tableId: isDelivery ? null : selectedTable?.id,
       restaurantId,
       guests: 1,
-      userId: user.id,
+      userId: user?.id,
       total,
       items: orderItems,
     };
 
     try {
-      if (navigator.onLine) {
+      if (typeof navigator !== "undefined" && navigator.onLine) {
         // Send the offlineId with the online request for idempotency
-        const { data } = await axios.post("/api/order/create", { ...orderPayload, offlineId });
-        if (data.success) {
-          toast.success("Order placed successfully!", { duration: 2000 });
-          if (isConnected) {
-            socket.emit("order-placed", { order: data.order, room: restaurantId });
-         
-          }
-          clearCart();
-          router.push("/waiter");
-        } else {
-          toast.error(data.error || "Failed to place order.");
+        const response = await axios.post("/api/order/create", { ...orderPayload, offlineId });
+        const data = unwrapApiData(response.data);
+        toast.success("Order placed successfully!", { duration: 2000 });
+        if (isConnected && socket) {
+          socket.emit("order-placed", { order: data.order, room: restaurantId });
         }
+        activeOfflineIdRef.current = null;
+        clearCart();
+        router.push("/waiter");
       } else {
-        if (user.role === "cashier" || user.role === "owner" || user.role === "manager") {
+        const allowedOfflineRoles = ["waiter", "cashier", "owner", "manager"];
+        if (allowedOfflineRoles.includes(user?.role)) {
           await addOfflineOrder({ ...orderPayload, offlineId }, user?.role);
-          toast.success("You are offline. Order queued and will sync later.", { duration: 2000 });
+          toast.success("You are offline. Order queued and will sync automatically when back online.", { duration: 3000 });
+          activeOfflineIdRef.current = null;
           clearCart();
           router.push("/waiter");
         } else {
-          toast.error("Only cashiers, owners, and managers can place offline orders.");
+          toast.error("You are not authorized to place offline orders.");
         }
       }
     } catch (error) {
-      toast.error("An error occurred while placing the order.");
+      toast.error(getApiErrorMessage(error, "An error occurred while placing the order."));
       console.error(error);
     } finally {
+      isPlacingRef.current = false;
       setIsLoading(false);
     }
   };

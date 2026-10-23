@@ -1,199 +1,219 @@
-import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
-import { getServerSession } from "next-auth";
-import { NextResponse } from "next/server";
+import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
+import { fromCents, moneyEquals, toCents } from "@/lib/money";
+import { lockVisit } from "@/lib/visit-lock";
+
+const ALLOWED_ROLES = ["cashier", "owner", "manager", "waiter"];
+const VALID_PAYMENT_TYPES = new Set(["cash", "card", "mobile_money", "other"]);
+
+const VISIT_INCLUDE = {
+  table: { select: { id: true, name: true, status: true } },
+  orders: {
+    where: { status: { not: "cancelled" } },
+    include: {
+      user: { select: { id: true, name: true, role: true } },
+      items: {
+        where: { isVoided: false },
+        include: {
+          dish: {
+            include: {
+              addOns: { include: { addOn: true } },
+            },
+          },
+          addOns: true,
+          modifierSelections: { include: { modifierOption: true } },
+        },
+      },
+    },
+  },
+  transactions: true,
+  paymentVerifications: true,
+};
 
 export async function PATCH(req, { params }) {
-  const session = await getServerSession(authOptions);
-  const role = session?.user?.role;
+  const context = await requireTenant(ALLOWED_ROLES);
+  if (context.error) return context.error;
 
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  const { id: paramId } = await params;
+  const visitId = toPositiveInt(paramId);
+  if (!visitId) return jsonError("Invalid visit ID", 400);
+
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return jsonError("Invalid JSON body", 400);
   }
 
-  const allowedRoles = ["cashier", "owner", "manager", "waiter"];
-  if (!allowedRoles.includes(role)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  const paymentType = body?.paymentType;
+  if (!paymentType || !VALID_PAYMENT_TYPES.has(paymentType)) {
+    return jsonError("Invalid payment type", 400);
+  }
+
+  const verificationId = body?.verificationId === undefined || body?.verificationId === null
+    ? null
+    : toPositiveInt(body.verificationId);
+  if (body?.verificationId !== undefined && body?.verificationId !== null && !verificationId) {
+    return jsonError("Invalid payment verification", 400);
+  }
+  if (paymentType !== "cash" && !verificationId) {
+    return jsonError("A verified payment receipt is required for non-cash payments", 400);
+  }
+
+  if (context.user.role === "waiter") {
+    const settings = await prisma.restaurantSettings.findUnique({
+      where: { restaurantId: context.restaurantId },
+      select: { waiterCanMarkVisitAsPaid: true },
+    });
+    if (!settings?.waiterCanMarkVisitAsPaid) {
+      return jsonError(
+        "Waiters are not allowed to mark visits as paid. Ask a cashier or manager.",
+        403
+      );
+    }
   }
 
   try {
-    const visitId = parseInt(params.id, 10);
-    if (!visitId || isNaN(visitId)) {
-      return NextResponse.json({ error: "Invalid visitId" }, { status: 400 });
-    }
-
-    const { paymentType } = await req.json();
-    const validPaymentTypes = ["cash", "card", "mobile_money", "other"];
-    if (!paymentType || !validPaymentTypes.includes(paymentType)) {
-      return NextResponse.json({ error: "Invalid payment type" }, { status: 400 });
-    }
-
-    const visit = await prisma.visit.findUnique({
-      where: { id: visitId },
-      include: {
-        table: true,
-        orders: {
-          where: { status: { not: "cancelled" } },
-          include: {
-            items: {
-              where: { isVoided: false },
-              include: {
-                dish: {
-                  include: {
-                    addOns: { include: { addOn: true } },
-                  },
-                },
-                addOns: true,
-                modifierSelections: { include: { modifierOption: true } },
-              },
-            },
-            user: { select: { id: true, name: true, role: true } },
-          },
-        },
-      },
-    });
-
-    if (!visit) {
-      return NextResponse.json({ error: "Visit not found" }, { status: 404 });
-    }
-
-    if (["paid", "closed"].includes(visit.status)) {
-      return NextResponse.json(
-        { error: `Visit is already ${visit.status}` },
-        { status: 400 }
-      );
-    }
-
-    // ✅ Waiter permission check
-    if (role === "waiter") {
-      const settings = await prisma.restaurantSettings.findUnique({
-        where: { restaurantId: visit.restaurantId },
-        select: { allowWaiterMarkVisitPaid: true },
-      });
-
-      if (!settings?.allowWaiterMarkVisitPaid) {
-        return NextResponse.json(
-          {
-            error:
-              "Waiters are not allowed to mark visits as paid. Ask a cashier or manager.",
-          },
-          { status: 403 }
-        );
+    const updatedVisit = await prisma.$transaction(async (tx) => {
+      const lockedVisit = await lockVisit(tx, visitId, context.restaurantId);
+      if (!lockedVisit) throw new Error("VISIT_NOT_FOUND");
+      if (["paid", "closed"].includes(lockedVisit.status)) {
+        throw new Error("VISIT_ALREADY_PAID");
       }
-    }
 
-    // Compute total
-    const totalAmount = visit.orders.reduce((sum, order) => sum + order.total, 0);
-
-    let visitClosed = false;
-
-    // 🚚 Delivery visits: mark as closed immediately
-    if (visit.type === "delivery") {
-      const updatedVisit = await prisma.visit.update({
-        where: { id: visitId },
-        data: {
-          status: "closed",
-          paidAt: new Date(),
-          endedAt: new Date(),
-          transactions: {
-            create: {
-              restaurantId: visit.restaurantId,
-              amount: totalAmount,
-              paymentType,
-            },
+      const payableItems = await tx.orderItem.findMany({
+        where: {
+          isVoided: false,
+          order: {
+            visitId,
+            restaurantId: context.restaurantId,
+            status: { not: "cancelled" },
           },
         },
-        include: {
-          table: { select: { id: true, name: true, status: true } },
-          orders: {
-            where: { status: { not: "cancelled" } },
-            include: {
-              user: { select: { id: true, name: true, role: true } },
-              items: {
-                where: { isVoided: false },
-                include: {
-                  dish: {
-                    include: {
-                      addOns: { include: { addOn: true } },
-                    },
-                  },
-                  addOns: true,
-                  modifierSelections: { include: { modifierOption: true } },
-                },
-              },
-            },
+        select: { totalPrice: true },
+      });
+
+      let totalAmountCents = 0;
+      for (const item of payableItems) {
+        const itemCents = toCents(item.totalPrice);
+        if (itemCents === null || itemCents < 0) {
+          throw new Error("VISIT_INVALID_AMOUNT");
+        }
+        totalAmountCents += itemCents;
+        if (!Number.isSafeInteger(totalAmountCents)) {
+          throw new Error("VISIT_INVALID_AMOUNT");
+        }
+      }
+
+      if (totalAmountCents <= 0) {
+        throw new Error("VISIT_NOT_PAYABLE");
+      }
+      const totalAmount = fromCents(totalAmountCents);
+
+      if (verificationId) {
+        const verification = await tx.paymentVerification.findFirst({
+          where: {
+            id: verificationId,
+            restaurantId: context.restaurantId,
+            status: "verified",
+            usedAt: null,
           },
-          transactions: true,
-        },
-      });
-
-      await prisma.order.updateMany({
-        where: { visitId },
-        data: { status: "completed" },
-      });
-
-      if (updatedVisit.table) {
-        await prisma.table.update({
-          where: { id: updatedVisit.table.id },
-          data: { status: "available" },
         });
+
+        if (!verification) {
+          throw new Error("VERIFICATION_NOT_FOUND");
+        }
+        if (!moneyEquals(verification.amount, totalAmount)) {
+          throw new Error("VERIFICATION_AMOUNT_MISMATCH");
+        }
+
+        const claimed = await tx.paymentVerification.updateMany({
+          where: { id: verification.id, usedAt: null },
+          data: { usedAt: new Date(), visitId },
+        });
+        if (claimed.count !== 1) {
+          throw new Error("VERIFICATION_ALREADY_USED");
+        }
       }
 
-      visitClosed = true;
-
-      return NextResponse.json(
-        { success: true, visit: updatedVisit, visitClosed },
-        { status: 200 }
-      );
-    }
-
-    // 🍽 Dine-in: mark as paid
-    const updatedVisit = await prisma.visit.update({
-      where: { id: visitId },
-      data: {
-        status: "paid",
-        paidAt: new Date(),
-        transactions: {
-          create: {
-            restaurantId: visit.restaurantId,
-            amount: totalAmount,
-            paymentType,
-          },
+      const isDelivery = lockedVisit.type === "delivery";
+      const statusUpdate = await tx.visit.updateMany({
+        where: {
+          id: visitId,
+          restaurantId: context.restaurantId,
+          status: { notIn: ["paid", "closed"] },
         },
-      },
-      include: {
-        table: { select: { id: true, name: true, status: true } },
-        orders: {
-          where: { status: { not: "cancelled" } },
-          include: {
-            user: { select: { id: true, name: true, role: true } },
-            items: {
-              where: { isVoided: false },
-              include: {
-                dish: {
-                  include: {
-                    addOns: { include: { addOn: true } },
-                  },
-                },
-                addOns: true,
-                modifierSelections: { include: { modifierOption: true } },
-              },
-            },
-          },
+        data: {
+          status: isDelivery ? "closed" : "paid",
+          paidAt: new Date(),
+          ...(isDelivery ? { endedAt: new Date() } : {}),
         },
-        transactions: true,
-      },
+      });
+
+      if (statusUpdate.count !== 1) {
+        throw new Error("VISIT_ALREADY_PAID");
+      }
+
+      await tx.transaction.create({
+        data: {
+          visitId,
+          restaurantId: context.restaurantId,
+          amount: totalAmount,
+          paymentType,
+        },
+      });
+
+      if (isDelivery) {
+        await tx.order.updateMany({
+          where: {
+            visitId,
+            restaurantId: context.restaurantId,
+            status: { not: "cancelled" },
+          },
+          data: { status: "completed" },
+        });
+
+        if (lockedVisit.tableId) {
+          await tx.table.update({
+            where: { id: lockedVisit.tableId },
+            data: { status: "available" },
+          });
+        }
+      }
+
+      return tx.visit.findFirst({
+        where: { id: visitId, restaurantId: context.restaurantId },
+        include: VISIT_INCLUDE,
+      });
     });
 
-    return NextResponse.json(
-      { success: true, visit: updatedVisit, visitClosed },
-      { status: 200 }
-    );
+    return jsonSuccess({
+      visit: updatedVisit,
+      visitClosed: updatedVisit?.status === "closed",
+    });
   } catch (error) {
-    console.error("Failed to mark visit as paid:", error);
-    if (error.code === "P2025") {
-      return NextResponse.json({ error: "Visit not found" }, { status: 404 });
+    if (error?.message === "VISIT_NOT_FOUND") {
+      return jsonError("Visit not found", 404);
     }
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    if (error?.message === "VISIT_NOT_PAYABLE") {
+      return jsonError("Visit has no payable items", 400);
+    }
+    if (error?.message === "VISIT_INVALID_AMOUNT") {
+      return jsonError("Visit contains an invalid amount", 409);
+    }
+    if (error?.message === "VERIFICATION_NOT_FOUND") {
+      return jsonError("Verified payment receipt not found or already used", 400);
+    }
+    if (error?.message === "VERIFICATION_AMOUNT_MISMATCH") {
+      return jsonError("The verified amount does not match the visit total", 409);
+    }
+    if (error?.message === "VERIFICATION_ALREADY_USED") {
+      return jsonError("This payment receipt has already been used", 409);
+    }
+    if (error?.message === "VISIT_ALREADY_PAID") {
+      return jsonError("Visit has already been paid", 409);
+    }
+    console.error("Failed to mark visit as paid:", error);
+    return jsonError("Failed to mark visit as paid", 500);
   }
 }

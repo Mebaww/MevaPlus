@@ -260,8 +260,8 @@ export default function CashierManagementCard({
                 {visit.status === "active" || visit.status === "billing" ? (
                   <PaymentDialog
                     triggerLabel="Mark as Paid"
-                    onConfirm={(paymentType) =>
-                      onMarkAsPaid(visit, paymentType)
+                    onConfirm={(paymentType, verificationId) =>
+                      onMarkAsPaid(visit, paymentType, verificationId)
                     }
                   />
                 ) : visit.status === "paid" && visit.type === "delivery" ? (

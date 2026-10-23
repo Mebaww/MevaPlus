@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import { Minus, Plus, Loader2, Ban } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useSocket } from "@/hooks/use-socket";
+import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
 import { Card } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -86,7 +87,6 @@ export default function AddOnModal({ visitId, placeholderDishId, allAvailableAdd
   }, [initialSelectedAddOns]);
 
 
-  console.log("addons",initialSelectedAddOns)
 
   const updateQty = (addOnId, delta) => {
     setCurrentAddOns((prev) => {
@@ -130,21 +130,17 @@ export default function AddOnModal({ visitId, placeholderDishId, allAvailableAdd
         dishId: placeholderDishId, 
         addOns: selected,
       });
+      const data = unwrapApiData(res.data);
 
-      if (res.data.success) {
-        toast.success("Add-ons updated for visit");
+      toast.success("Add-ons updated for visit");
 
-        if (socket && isConnected) {
-          socket.emit("order-status-update", { order: res.data.order, room: restaurantId });
-          console.log("Socket emitted",res.data.order)
-        }
-        onClose();
-      } else {
-        toast.error("Failed to update add-ons.");
+      if (socket && isConnected) {
+        socket.emit("order-status-update", { order: data.order, room: restaurantId });
       }
+      onClose();
     } catch (error) {
       console.error(error);
-      toast.error(error?.response?.data?.error || "Server error occurred.");
+      toast.error(getApiErrorMessage(error, "Server error occurred."));
     } finally {
       setLoading(false);
     }

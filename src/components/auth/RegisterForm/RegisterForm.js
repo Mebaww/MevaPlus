@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import toast from "react-hot-toast";
+import Image from "next/image";
+import { getApiErrorMessage } from "@/lib/api-client";
 
 const RegisterForm = () => {
   const [currentStep, setCurrentStep] = useState(1);
@@ -111,7 +113,7 @@ const RegisterForm = () => {
       formData.append("data", JSON.stringify(data));
       if (logoFile) formData.append("logo", logoFile);
 
-      const response = await axios.post("/api/register", formData, {
+      await axios.post("/api/register", formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
 
@@ -130,7 +132,7 @@ const RegisterForm = () => {
         router.push("/");
       }
     } catch (err) {
-      setServerError(err.response?.data?.message || "Registration failed. Please try again.");
+      setServerError(getApiErrorMessage(err, "Registration failed. Please try again."));
     } finally {
       setIsSubmitting(false);
     }
@@ -184,7 +186,7 @@ const RegisterForm = () => {
           <div className="flex flex-col items-center space-y-4">
             <label htmlFor="logoUpload" className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer ${logoPreview ? "border-green-500" : "border-muted"} hover:border-secondary transition-colors`}>
               {logoPreview ? (
-                <img src={logoPreview} alt="Logo Preview" className="h-full w-full object-contain rounded-lg" />
+                <Image src={logoPreview} alt="Logo Preview" width={128} height={128} unoptimized className="h-full w-full object-contain rounded-lg" />
               ) : (
                 <div className="flex flex-col items-center justify-center text-muted-foreground">
                   <span className="text-lg font-medium">Drag & Drop your logo</span>

@@ -8,21 +8,28 @@ export default async function TeamPage() {
   const restaurantId = session?.user?.restaurantId;
   const userRole = session?.user?.role;
   const userId = session?.user?.id;
-  const invitations = await prisma.invite.findMany({
-    where: { restaurantId },
-    orderBy: { createdAt: "desc" },
-  });
 
-  const employees = await prisma.user.findMany({
-    where: { restaurantId, isDeleted: false },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      personalPhone: true,
-    },
-  });
+  if (!restaurantId) {
+    return <div className="p-4 text-muted-foreground">Please log in to manage team.</div>;
+  }
+
+  const [invitations, employees] = await Promise.all([
+    prisma.invite.findMany({
+      where: { restaurantId },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.user.findMany({
+      where: { restaurantId, isDeleted: false },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        personalPhone: true,
+      },
+      orderBy: { id: "asc" },
+    }),
+  ]);
 
   return (
     <div className="bg-background min-h-screen py-10 px-4">

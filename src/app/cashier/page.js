@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { HandPlatter, Settings } from "lucide-react";
 import PaymentVerifier from "@/components/cashier/PaymentVerify";
+import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
 
 export default function CashierClient() {
   // --- Session & Socket ---
@@ -111,10 +112,11 @@ export default function CashierClient() {
     setLoading(true);
     try {
       const res = await axios.get("/api/cashier/");
+      const data = unwrapApiData(res.data);
       
       const allVisitsData = [
-        ...(res.data.billingVisits || []),
-        ...(res.data.ongoingVisits || [])
+        ...(data.billingVisits || []),
+        ...(data.ongoingVisits || [])
       ];
 
       setAllVisits(allVisitsData);
@@ -144,19 +146,18 @@ export default function CashierClient() {
         if (newStatus === "cancelled") {
           // Handle cancellation separately
           const res = await axios.post("/api/order/cancel", { orderId });
-          if (res.status === 200 && res.data) {
-            toast.success("Order cancelled successfully");
-            
-            // Remove the cancelled order from state
-            removeCancelledOrder(orderId);
+          const cancelledOrder = unwrapApiData(res.data);
+          toast.success("Order cancelled successfully");
+          
+          // Remove the cancelled order from state
+          removeCancelledOrder(orderId);
 
-            // Emit socket event
-            if (socket && isConnected) {
-              socket.emit("order-status-update", {
-                order: res.data,
-                room: restaurantId,
-              });
-            }
+          // Emit socket event
+          if (socket && isConnected) {
+            socket.emit("order-status-update", {
+              order: cancelledOrder,
+              room: restaurantId,
+            });
           }
         } else {
           // Handle other status updates
@@ -165,21 +166,20 @@ export default function CashierClient() {
             visitId,
             newStatus,
           });
+          const updatedOrder = unwrapApiData(res.data);
+
+          // Update the order in state
+          setAllVisits(prev => mergeOrderIntoVisits(updatedOrder, prev));
           
-          if (res.status === 200 && res.data) {
-            // Update the order in state
-            setAllVisits(prev => mergeOrderIntoVisits(res.data, prev));
-            
-            // Broadcast the update
-            socket.emit("order-status-update", {
-              order: res.data,
-              room: restaurantId,
-            });
-          }
+          // Broadcast the update
+          socket.emit("order-status-update", {
+            order: updatedOrder,
+            room: restaurantId,
+          });
         }
       } catch (err) {
         console.error("Error updating order status:", err);
-        toast.error("Failed to update order status");
+        toast.error(getApiErrorMessage(err, "Failed to update order status"));
         fetchAllOrders(); // Re-fetch to ensure state consistency
       }
     },
@@ -187,13 +187,14 @@ export default function CashierClient() {
   );
 
 // --- Approve a billing visit (mark as paid) ---
-const onMarkAsPaid = async (visit, paymentType) => {
+const onMarkAsPaid = async (visit, paymentType, verificationId) => {
   if (!visit?.id) return;
   try {
-    const { data } = await axios.patch(
+    const response = await axios.patch(
       `/api/order/approve/cashier/${visit.id}`,
-      { paymentType }
+      { paymentType, verificationId }
     );
+    const data = unwrapApiData(response.data);
 
     if (data?.visit) {
       toast.success("Visit marked as paid!");
@@ -230,7 +231,7 @@ const onMarkAsPaid = async (visit, paymentType) => {
     }
   } catch (err) {
     console.error("Error marking visit as paid:", err);
-    toast.error(err?.response?.data?.error || "Failed to mark visit as paid");
+    toast.error(getApiErrorMessage(err, "Failed to mark visit as paid"));
   }
 };
 
@@ -245,7 +246,7 @@ const onMarkAsPaid = async (visit, paymentType) => {
     }
 
     try {
-      const { data } = await axios.post("/api/order/complete", {
+      await axios.post("/api/order/complete", {
         visitId: visit.id,
       });
 
@@ -261,7 +262,7 @@ const onMarkAsPaid = async (visit, paymentType) => {
       }
     } catch (err) {
       console.error("Release table failed", err);
-      toast.error(err?.response?.data?.error || "Failed to release table");
+      toast.error(getApiErrorMessage(err, "Failed to release table"));
     }
   };
 
@@ -401,9 +402,6 @@ const onMarkAsPaid = async (visit, paymentType) => {
           <TabsTrigger className="rounded-full" value="management">
             Management ({allVisits.length})
           </TabsTrigger>
-          <TabsTrigger className="rounded-full" value="inventory">
-            Inventory
-          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="billing">
@@ -429,12 +427,6 @@ const onMarkAsPaid = async (visit, paymentType) => {
               onMarkAsPaid={onMarkAsPaid}
             />
           )}
-        </TabsContent>
-
-        <TabsContent value="inventory">
-          <p className="text-muted-foreground">
-            Inventory features will be available soon.
-          </p>
         </TabsContent>
       </Tabs>
     </div>

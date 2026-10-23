@@ -9,7 +9,7 @@ export default function BaseDashboard({
   title,
   timeRange,
   totalRevenue = 0,
-  growth = 0,
+  growth = null,
   peakOrderingHour,
   topDish,
   chartData = [],

@@ -23,7 +23,6 @@ export default withAuth(
 
     // If the path is protected and the user's role is not allowed, redirect
     if (pathPrefix && !accessControl[pathPrefix].includes(userRole)) {
-      console.log(`Access Denied: ${userRole} trying to access ${pathname}`);
       return NextResponse.rewrite(new URL("/unauthorized", req.url));
     }
     
@@ -32,7 +31,7 @@ export default withAuth(
   },
   {
     callbacks: {
-      authorized: ({ token }) => !!token,
+      authorized: ({ token }) => Boolean(token?.id && token?.role),
     },
   }
 );

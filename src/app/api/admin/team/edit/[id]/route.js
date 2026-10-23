@@ -1,121 +1,178 @@
-import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
-import { getServerSession } from "next-auth";
-import { NextResponse } from "next/server";
+import { jsonError, jsonSuccess, requireTenant, toBoundedString, toPositiveInt } from "@/lib/api";
+
+const ASSIGNABLE_ROLES = new Set(["waiter", "kitchen", "cashier", "manager"]);
 
 export async function PATCH(req, { params }) {
-  const session = await getServerSession(authOptions);
+  const context = await requireTenant(["owner", "manager"]);
+  if (context.error) return context.error;
 
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  const { id: paramId } = await params;
+  const id = toPositiveInt(paramId);
+  if (!id) return jsonError("Valid employee ID is required", 400);
+
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return jsonError("Invalid JSON body", 400);
   }
 
-  const id = parseInt(params.id);
-  if (isNaN(id)) {
-    return NextResponse.json({ error: "Employee ID is required." }, { status: 400 });
-  }
-
-  const body = await req.json();
-
-  // Find employee within same restaurant
   const employee = await prisma.user.findFirst({
-    where: { id, restaurantId: session.user.restaurantId },
+    where: { id, restaurantId: context.restaurantId, isDeleted: false },
   });
+  if (!employee) return jsonError("Employee not found", 404);
 
-  if (!employee) {
-    return NextResponse.json({ error: "Employee not found." }, { status: 404 });
+  if (employee.role === "owner" && context.user.role !== "owner") {
+    return jsonError("Only owners can modify owner accounts", 403);
+  }
+  if (employee.id === context.user.id) {
+    return jsonError("You cannot edit yourself through team management", 403);
   }
 
-  // Prevent editing owner role unless user is owner
-  if (employee.role === "owner" && body.role && body.role !== "owner") {
-    return NextResponse.json({ error: "Cannot change role of an owner." }, { status: 403 });
+  const data = {};
+
+  if (body.name !== undefined) {
+    const name = toBoundedString(body.name, { min: 2, max: 50 });
+    if (!name) return jsonError("Name must be 2-50 characters", 400);
+    data.name = name;
   }
 
-  // Prevent a manager from assigning manager role
-  if (session.user.role === "manager" && body.role === "manager") {
-    return NextResponse.json({ error: "Managers cannot assign manager role." }, { status: 403 });
+  if (body.phone !== undefined) {
+    const phone = toBoundedString(String(body.phone), { min: 10, max: 15 });
+    if (!phone || !/^\+?[0-9]+$/.test(phone)) {
+      return jsonError("Phone number is invalid", 400);
+    }
+    data.personalPhone = phone;
   }
 
-  // Prevent user from editing themselves
-  if (employee.id === session.user.id) {
-    return NextResponse.json({ error: "You cannot edit yourself." }, { status: 403 });
+  if (body.email !== undefined) {
+    const email = toBoundedString(body.email, { min: 3, max: 100 })?.toLowerCase();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return jsonError("Email address is invalid", 400);
+    }
+    data.email = email;
+  }
+
+  if (body.role !== undefined && body.role !== employee.role) {
+    if (!ASSIGNABLE_ROLES.has(body.role)) {
+      return jsonError("Invalid or restricted role", 403);
+    }
+    if (context.user.role === "manager" && body.role === "manager") {
+      return jsonError("Managers cannot assign manager roles", 403);
+    }
+    data.role = body.role;
   }
 
   try {
+    if (data.email && data.email !== employee.email) {
+      const existing = await prisma.user.findUnique({
+        where: { email: data.email },
+        select: { id: true },
+      });
+      if (existing) return jsonError("A user with this email already exists", 409);
+    }
+
     const updatedEmployee = await prisma.user.update({
       where: { id },
       data: {
-        name: body.name,
-        personalPhone: body.phone,
-        email: body.email,
-        role: body.role,
+        ...data,
+        ...(data.role ? { sessionVersion: { increment: 1 } } : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        personalPhone: true,
+        role: true,
+        restaurantId: true,
       },
     });
 
-    return NextResponse.json(updatedEmployee, { status: 200 });
+    return jsonSuccess(updatedEmployee);
   } catch (error) {
+    if (error?.code === "P2002") {
+      return jsonError("A user with this email already exists", 409);
+    }
     console.error("Error updating employee:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return jsonError("Failed to update employee", 500);
   }
 }
 
 export async function DELETE(req, { params }) {
-  const session = await getServerSession(authOptions);
+  const context = await requireTenant(["owner", "manager"]);
+  if (context.error) return context.error;
 
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
-  }
-
-  const id = parseInt(params.id);
-  if (isNaN(id)) {
-    return NextResponse.json({ error: "Employee ID is required." }, { status: 400 });
-  }
+  const { id: paramId } = await params;
+  const id = toPositiveInt(paramId);
+  if (!id) return jsonError("Valid employee ID is required", 400);
 
   try {
     const employeeToDelete = await prisma.user.findFirst({
-      where: { id, restaurantId: session.user.restaurantId },
+      where: { id, restaurantId: context.restaurantId },
       select: { role: true, id: true },
     });
 
     if (!employeeToDelete) {
-      return NextResponse.json({ error: "Employee not found." }, { status: 404 });
+      return jsonError("Employee not found", 404);
     }
 
     // Prevent deleting owner
     if (employeeToDelete.role === "owner") {
-      return NextResponse.json({ error: "Cannot delete an owner." }, { status: 403 });
+      return jsonError("Cannot delete an owner", 403);
+    }
+
+    // Managers cannot delete managers
+    if (context.user.role === "manager" && employeeToDelete.role === "manager") {
+      return jsonError("Managers cannot delete other managers", 403);
     }
 
     // Prevent deleting self
-    if (employeeToDelete.id === session.user.id) {
-      return NextResponse.json({ error: "You cannot delete yourself." }, { status: 403 });
+    if (employeeToDelete.id === context.user.id) {
+      return jsonError("You cannot delete yourself", 403);
     }
 
-    // Attempt hard delete within transaction
+    // Check if employee has associated records (orders, shifts, etc.)
+    const orderCount = await prisma.order.count({ where: { userId: id } });
+    const shiftCount = await prisma.shift.count({ where: { userId: id } });
+
+    if (orderCount > 0 || shiftCount > 0) {
+      await prisma.user.update({
+        where: { id },
+        data: {
+          isDeleted: true,
+          deletedAt: new Date(),
+          sessionVersion: { increment: 1 },
+        },
+      });
+      return jsonSuccess(null, { message: "Employee deactivated and soft-deleted" });
+    }
+
+    // Hard delete if no relational records exist
     await prisma.$transaction(async (tx) => {
       await tx.userSettings.deleteMany({ where: { userId: id } });
       await tx.user.delete({ where: { id } });
     });
 
-    return NextResponse.json({ message: "Employee deleted successfully." }, { status: 200 });
+    return jsonSuccess(null, { message: "Employee deleted successfully" });
   } catch (error) {
     if (error.code === "P2003") {
-      // Soft delete if foreign key constraints exist
       try {
         await prisma.user.update({
           where: { id },
-          data: { isDeleted: true, deletedAt: new Date() },
+          data: {
+            isDeleted: true,
+            deletedAt: new Date(),
+            sessionVersion: { increment: 1 },
+          },
         });
-        return NextResponse.json({ message: "Employee soft-deleted due to existing data." }, { status: 200 });
+        return jsonSuccess(null, { message: "Employee soft-deleted due to existing data" });
       } catch (updateError) {
         console.error("Soft delete failed:", updateError);
-        return NextResponse.json({ error: "Failed to perform soft delete" }, { status: 500 });
+        return jsonError("Failed to perform soft delete", 500);
       }
-    } else if (error.code === "P2025") {
-      return NextResponse.json({ error: "Employee not found." }, { status: 404 });
-    } else {
-      console.error("Error deleting employee:", error);
-      return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
+    console.error("Error deleting employee:", error);
+    return jsonError("Failed to delete employee", 500);
   }
 }

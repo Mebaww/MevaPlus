@@ -13,6 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useEffect, useState, useMemo } from "react";
 import axios from "axios";
+import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
 import { useSession } from "next-auth/react";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
@@ -95,15 +96,12 @@ export function AddonDialog({ children, dishes = [], addon = null }) {
         ? await axios.patch(`/api/admin/setup/addons/${addon.id}`, payload)
         : await axios.post("/api/admin/setup/addons/[id]", payload);
 
-      if (response.data.success) {
-        toast.success(addon ? "Add-on Updated" : "Add-on Created");
-        setOpen(false);
-        router.refresh();
-      } else {
-        toast.error(response.data.error || "Something went wrong.");
-      }
+      unwrapApiData(response.data);
+      toast.success(addon ? "Add-on Updated" : "Add-on Created");
+      setOpen(false);
+      router.refresh();
     } catch (err) {
-      toast.error(err.message || "Request failed.");
+      toast.error(getApiErrorMessage(err, "Request failed."));
     } finally {
       setIsLoading(false);
     }

@@ -1,23 +1,11 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
-import { NextResponse } from "next/server";
+import { jsonError, jsonSuccess, requireTenant } from "@/lib/api";
 
-export async function GET(req) {
-  const session = await getServerSession(authOptions);
-  const allowedRoles = ["cashier", "owner", "manager", "waiter"];
+export async function GET() {
+  const context = await requireTenant(["cashier", "owner", "manager", "waiter"]);
+  if (context.error) return context.error;
 
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-
-  const restaurantId = session?.user?.restaurantId;
-  if (!restaurantId) {
-    return NextResponse.json({ categories: [], allDishes: [], orders: [] });
-  }
+  const { restaurantId } = context;
 
   try {
     const [dishes, categories, orders] = await Promise.all([
@@ -167,17 +155,9 @@ export async function GET(req) {
       };
     });
 
-    return NextResponse.json({ allDishes, categories, orders });
+    return jsonSuccess({ allDishes, categories, orders });
   } catch (error) {
     console.error("Error fetching data:", error);
-    return NextResponse.json(
-      {
-        allDishes: [],
-        categories: [],
-        orders: [],
-        error: "Failed to fetch data",
-      },
-      { status: 500 }
-    );
+    return jsonError("Failed to fetch menu data", 500);
   }
 }

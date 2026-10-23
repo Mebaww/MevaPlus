@@ -1,100 +1,98 @@
-import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/authOptions";
+import { canCancelOrder } from "@/lib/order-status";
+import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
+
+const ALLOWED_ROLES = ["cashier", "owner", "manager", "waiter"];
 
 export async function POST(req) {
-  const session = await getServerSession(authOptions);
-  const allowedRoles = ["cashier", "owner", "manager", "waiter"];
+  const context = await requireTenant(ALLOWED_ROLES);
+  if (context.error) return context.error;
 
-  if (!session || !allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return jsonError("Invalid JSON body", 400);
+  }
+
+  const orderId = toPositiveInt(body?.orderId);
+  if (!orderId) return jsonError("Invalid order ID", 400);
+
+  const orderToCancel = await prisma.order.findFirst({
+    where: { id: orderId, restaurantId: context.restaurantId },
+    select: {
+      id: true,
+      status: true,
+      visitId: true,
+      visit: { select: { status: true, tableId: true } },
+    },
+  });
+
+  if (!orderToCancel) return jsonError("Order not found", 404);
+  if (orderToCancel.status === "cancelled") {
+    return jsonSuccess(null, { message: "Order is already cancelled" });
+  }
+  if (["paid", "closed"].includes(orderToCancel.visit.status)) {
+    return jsonError("Cannot cancel orders on a paid or closed visit", 400);
+  }
+  if (!canCancelOrder(orderToCancel.status)) {
+    return jsonError(`Order in ${orderToCancel.status} status cannot be cancelled`, 400);
   }
 
   try {
-    const body = await req.json();
-    const { orderId } = body;
+    const cancelledOrder = await prisma.$transaction(async (tx) => {
+      const updated = await tx.order.updateMany({
+        where: {
+          id: orderId,
+          restaurantId: context.restaurantId,
+          status: orderToCancel.status,
+        },
+        data: { status: "cancelled" },
+      });
+      if (updated.count !== 1) throw new Error("STATUS_CONFLICT");
 
-    if (!orderId) {
-      return NextResponse.json(
-        { success: false, error: "Missing OrderID" },
-        { status: 400 }
-      );
-    }
+      await tx.orderItem.updateMany({
+        where: { orderId },
+        data: { isVoided: true },
+      });
 
-    const updatedOrder = await prisma.$transaction(
-      async (tx) => {
-        // Find the order to cancel and its visit/table
-        const orderToCancel = await tx.order.findUnique({
-          where: { id: orderId },
-          select: { id: true, visitId: true, tableId: true, status: true },
+      const allOrders = await tx.order.findMany({
+        where: { visitId: orderToCancel.visitId, restaurantId: context.restaurantId },
+        select: { status: true },
+      });
+
+      const allCancelled =
+        allOrders.length > 0 && allOrders.every((order) => order.status === "cancelled");
+
+      if (allCancelled) {
+        await tx.visit.updateMany({
+          where: {
+            id: orderToCancel.visitId,
+            restaurantId: context.restaurantId,
+            status: { notIn: ["paid", "closed"] },
+          },
+          data: { status: "closed", endedAt: new Date() },
         });
 
-        if (!orderToCancel) {
-          throw new Error("Order not found");
-        }
-
-        const { visitId, tableId } = orderToCancel;
-
-        // 1. Cancel this order
-        const cancelledOrder = await tx.order.update({
-          where: { id: orderId },
-          data: { status: "cancelled" },
-        });
-
-        // 2. Void all items in the order
-        await tx.orderItem.updateMany({
-          where: { orderId },
-          data: { isVoided: true },
-        });
-
-        // 3. Check all orders in the same visit
-        const allOrders = await tx.order.findMany({
-          where: { visitId },
-          select: { status: true },
-        });
-
-        const hasActiveOrders = allOrders.some(
-          (o) => o.status !== "cancelled" && o.status !== "completed"
-        );
-
-        const allCancelled = allOrders.every((o) => o.status === "cancelled");
-
-        // 4. If ALL orders are cancelled → end visit + free table
-        if (allCancelled) {
-          await tx.visit.update({
-            where: { id: visitId },
-            data: {
-              endedAt: new Date(),
-              status: "closed", // optional, since you have VisitStatus enum
-            },
+        if (orderToCancel.visit.tableId) {
+          await tx.table.update({
+            where: { id: orderToCancel.visit.tableId },
+            data: { status: "available" },
           });
-
-          if (tableId) {
-            await tx.table.update({
-              where: { id: tableId },
-              data: { status: "available" },
-            });
-          }
         }
-
-        // (Optional) If no active orders but some completed exist →
-        // leave visit open until cashier marks as paid
-
-        return cancelledOrder;
-      },
-      {
-        timeout: 120_000, // max transaction time in ms (e.g., 2 minutes)
-        maxWait: 20_000, // max wait for a free connection before failing
       }
-    );
 
-    return NextResponse.json(updatedOrder, { status: 200 });
-  } catch (err) {
-    console.error("Cancel order failed:", err);
-    return NextResponse.json(
-      { success: false, error: "Internal Server Error" },
-      { status: 500 }
-    );
+      return tx.order.findFirst({
+        where: { id: orderId, restaurantId: context.restaurantId },
+      });
+    });
+
+    return jsonSuccess(cancelledOrder);
+  } catch (error) {
+    if (error?.message === "STATUS_CONFLICT") {
+      return jsonError("Order status changed. Refresh and try again.", 409);
+    }
+    console.error("Cancel order failed:", error);
+    return jsonError("Failed to cancel order", 500);
   }
 }

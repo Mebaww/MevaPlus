@@ -9,57 +9,64 @@ import { ModifierSection } from "@/components/owner/addons/ModifierSection";
 const AddonPage = async () => {
   const session = await getServerSession(authOptions);
   const user = session?.user;
+  if (!user?.restaurantId) {
+    return <div className="p-4 text-muted-foreground">Please log in to view add-ons.</div>;
+  }
 
-  const [addons, modifierGroups] = await Promise.all([
+  const [addons, modifierGroups, dishes] = await Promise.all([
     prisma.addOn.findMany({
-      where: { restaurantId: user?.restaurantId, isDeleted: false},
+      where: { restaurantId: user.restaurantId, isDeleted: false },
       include: {
         dishes: {
-         
-       where: {
-        dish: {isDeleted: false}
-       },
-       include: {
-        dish: {
-          select: {
-            id: true,
-            name: true,
-            category: {
+          where: {
+            dish: { isDeleted: false },
+          },
+          include: {
+            dish: {
               select: {
-                name: true
+                id: true,
+                name: true,
+                category: {
+                  select: {
+                    name: true,
+                  },
+                },
               },
-            }
-            
-          }
-        }
-       }
-        }
-      }
+            },
+          },
+        },
+      },
+      orderBy: { id: "asc" },
     }),
     prisma.modifierGroup.findMany({
-      where: { restaurantId: user?.restaurantId, isDeleted: false},
-      include: { options: {
-        where:{
-          isDeleted: false
-        }
-      }, dishes: {
-        where: {
-        dish: {  isDeleted: false}
+      where: { restaurantId: user.restaurantId, isDeleted: false },
+      include: {
+        options: {
+          where: {
+            isDeleted: false,
+          },
         },
-         include: {
-          dish: {
-            select: {
-              name: true
-            }
-          }
-         }
-      } },
+        dishes: {
+          where: {
+            dish: { isDeleted: false },
+          },
+          include: {
+            dish: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { id: "asc" },
+    }),
+    prisma.dish.findMany({
+      where: { restaurantId: user.restaurantId, isDeleted: false },
+      select: { id: true, name: true },
+      orderBy: { id: "asc" },
     }),
   ]);
-  const dishes = await prisma.dish.findMany({
-  where: { restaurantId: user?.restaurantId, isDeleted: false },
-  select: { id: true, name: true },
-});
 
   return (
     <main className="p-6 space-y-4">
@@ -79,7 +86,7 @@ const AddonPage = async () => {
         </TabsContent>
 
         <TabsContent value="modifiers">
-          <ModifierSection modifierGroups={modifierGroups} dishes={dishes}  />
+          <ModifierSection modifierGroups={modifierGroups} dishes={dishes} />
         </TabsContent>
       </Tabs>
     </main>

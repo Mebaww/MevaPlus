@@ -1,20 +1,27 @@
 "use client";
 
-import { get, set, del, createStore } from 'idb-keyval';
+import { get, set, del, createStore } from "idb-keyval";
 
+let offlineOrdersStore = null;
 
-const offlineOrdersStore = createStore('pos-offline-orders', 'offline-orders');
-
-export const initializeOfflineOrdersDB = async () => {
-  try {
-    // Try to write and read a test value to ensure the database is created
-    const testData = { initialized: true, timestamp: Date.now() };
-    await set('__init__', testData, offlineOrdersStore);
-    await del('__init__', offlineOrdersStore);
-    console.log('✅ Offline orders database initialized');
-  } catch (error) {
-    console.error('❌ Failed to initialize offline orders database:', error);
+const getStore = () => {
+  if (typeof window === "undefined" || typeof indexedDB === "undefined") {
+    return null;
   }
+  if (!offlineOrdersStore) {
+    offlineOrdersStore = createStore("pos-offline-orders", "offline-orders");
+  }
+  return offlineOrdersStore;
+};
+
+const initializeOfflineOrdersDB = async () => {
+  if (typeof window === "undefined" || typeof indexedDB === "undefined") return;
+  getStore();
+};
+
+const keyForScope = (scope) => {
+  if (!scope) throw new Error("A restaurant scope is required for offline orders");
+  return `offline-orders:${scope}`;
 };
 
 export const offlineOrdersCache = {
@@ -23,90 +30,65 @@ export const offlineOrdersCache = {
   },
 
   // Save offline orders
-  setOrders: async (orders) => {
+  setOrders: async (orders, scope) => {
+    const store = getStore();
+    if (!store) return;
     try {
-      await set('offline-orders', orders, offlineOrdersStore);
-      console.log('💾 Offline orders saved to IndexedDB');
+      await set(keyForScope(scope), orders, store);
     } catch (error) {
-      console.error('Failed to save offline orders:', error);
+      console.error("Failed to save offline orders:", error);
     }
   },
 
   // Get offline orders with proper error handling
-  getOrders: async () => {
+  getOrders: async (scope) => {
+    const store = getStore();
+    if (!store) return [];
     try {
-      // Ensure database is initialized first
-      await initializeOfflineOrdersDB();
-      const orders = await get('offline-orders', offlineOrdersStore);
+      const orders = await get(keyForScope(scope), store);
       return orders || [];
     } catch (error) {
-      console.error('Failed to get offline orders:', error);
+      console.error("Failed to get offline orders:", error);
       return [];
     }
   },
 
   // Clear all offline orders
-  clearOrders: async () => {
+  clearOrders: async (scope) => {
+    const store = getStore();
+    if (!store) return;
     try {
-      await initializeOfflineOrdersDB();
-      await del('offline-orders', offlineOrdersStore);
-      console.log('🧹 Offline orders cleared from IndexedDB');
+      await del(keyForScope(scope), store);
     } catch (error) {
-      console.error('Failed to clear offline orders:', error);
+      console.error("Failed to clear offline orders:", error);
     }
   },
 
   // Add single order
-  addOrder: async (order) => {
-    try {
-      await initializeOfflineOrdersDB();
-      const currentOrders = await offlineOrdersCache.getOrders();
-      const updatedOrders = [...currentOrders, order];
-      await offlineOrdersCache.setOrders(updatedOrders);
-      return updatedOrders;
-    } catch (error) {
-      console.error('Failed to add offline order:', error);
-      throw error;
-    }
+  addOrder: async (order, scope) => {
+    const currentOrders = await offlineOrdersCache.getOrders(scope);
+    const updatedOrders = [...currentOrders, order];
+    await offlineOrdersCache.setOrders(updatedOrders, scope);
+    return updatedOrders;
   },
 
   // Remove single order
-  removeOrder: async (offlineId) => {
-    try {
-      await initializeOfflineOrdersDB();
-      const currentOrders = await offlineOrdersCache.getOrders();
-      const updatedOrders = currentOrders.filter(order => order.offlineId !== offlineId);
-      await offlineOrdersCache.setOrders(updatedOrders);
-      return updatedOrders;
-    } catch (error) {
-      console.error('Failed to remove offline order:', error);
-      throw error;
-    }
+  removeOrder: async (offlineId, scope) => {
+    const currentOrders = await offlineOrdersCache.getOrders(scope);
+    const updatedOrders = currentOrders.filter(
+      (order) => order.offlineId !== offlineId
+    );
+    await offlineOrdersCache.setOrders(updatedOrders, scope);
+    return updatedOrders;
   },
 
   // Update order
-  updateOrder: async (offlineId, updates) => {
-    try {
-      await initializeOfflineOrdersDB();
-      const currentOrders = await offlineOrdersCache.getOrders();
-      const updatedOrders = currentOrders.map(order =>
-        order.offlineId === offlineId ? { ...order, ...updates } : order
-      );
-      await offlineOrdersCache.setOrders(updatedOrders);
-      return updatedOrders;
-    } catch (error) {
-      console.error('Failed to update offline order:', error);
-      throw error;
-    }
-  }
+  updateOrder: async (offlineId, updates, scope) => {
+    const currentOrders = await offlineOrdersCache.getOrders(scope);
+    const updatedOrders = currentOrders.map((order) =>
+      order.offlineId === offlineId ? { ...order, ...updates } : order
+    );
+    await offlineOrdersCache.setOrders(updatedOrders, scope);
+    return updatedOrders;
+  },
 };
-
-// Initialize on import (but only in browser)
-if (typeof window !== 'undefined') {
-  // Initialize with a small delay to avoid blocking the main thread
-  setTimeout(() => {
-    initializeOfflineOrdersDB().catch(() => {
-      // Silent fail for auto-init
-    });
-  }, 1000);
-}

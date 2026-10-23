@@ -33,7 +33,7 @@ export default function InviteSignupForm({ invite }) {
 
   const onSubmit = async (data) => {
     try {
-      const payload = { ...data, email: invite.email };
+      const payload = { ...data, token: invite.token };
       await axios.post("/api/admin/invite/register", payload);
 
       toast.success("Account created! You can now log in.");

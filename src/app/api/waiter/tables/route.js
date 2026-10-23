@@ -1,28 +1,20 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
-import { NextResponse } from "next/server";
+import { jsonError, jsonSuccess, requireTenant } from "@/lib/api";
 
-export async function GET(req) {
-  const session = await getServerSession(authOptions);
-  const restaurantId = session?.user?.restaurantId;
-  const allowedRoles = ["cashier", "owner", "manager", "waiter"];
+export async function GET() {
+  const context = await requireTenant(["cashier", "owner", "manager", "waiter"]);
+  if (context.error) return context.error;
 
-  if (!session) return new Response("Unauthorized", { status: 403 });
-  if (!allowedRoles.includes(session.user.role))
-    return new Response("Unauthorized", { status: 403 });
-  if (!restaurantId)
-    return NextResponse.json({ tables: [], visits: [] }, { status: 401 });
+  const { restaurantId } = context;
 
   try {
-    const [tables, visits, settings] = await Promise.all([
+    const [tablesRaw, visits, settings] = await Promise.all([
       prisma.table.findMany({
         where: { restaurantId, isDeleted: false },
         orderBy: { id: "asc" },
         include: {
           section: {
-            where: { isDeleted: false },
-            select: { id: true, name: true },
+            select: { id: true, name: true, color: true, isDeleted: true },
           },
         },
       }),
@@ -67,7 +59,7 @@ export async function GET(req) {
                       modifierGroups: {
                         where: { modifierGroup: { isDeleted: false } },
                         include: {
-                          modifierGroup: { include: { options: true } },
+                          modifierGroup: { include: { options: { where: { isDeleted: false } } } },
                         },
                       },
                     },
@@ -79,15 +71,20 @@ export async function GET(req) {
         },
       }),
 
-      // ✅ Fetch settings only once
+      // Fetch settings only once
       prisma.restaurantSettings.findUnique({
         where: { restaurantId },
       }),
     ]);
 
-    return NextResponse.json({ tables, visits, settings });
+    const tables = tablesRaw.map((table) => ({
+      ...table,
+      section: table.section && !table.section.isDeleted ? table.section : null,
+    }));
+
+    return jsonSuccess({ tables, visits, settings });
   } catch (error) {
     console.error("Error fetching data:", error);
-    return NextResponse.json({ tables: [], visits: [], settings: null }, { status: 500 });
+    return jsonError("Failed to fetch table data", 500);
   }
 }

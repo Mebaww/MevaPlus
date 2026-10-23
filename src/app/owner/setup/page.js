@@ -6,21 +6,28 @@ import { authOptions } from "@/lib/authOptions";
 export default async function MenuPage() {
   const session = await getServerSession(authOptions);
   const restaurantId = session?.user?.restaurantId;
-  
-  const categories = await prisma.category.findMany({ 
-    where: { 
-      restaurantId,
-      isDeleted: false // Filter out soft-deleted categories
-    } 
-  });
-  
-  const foods = await prisma.dish.findMany({
-    where: { 
-      restaurantId,
-      isDeleted: false 
-    },
-    include: { category: true },
-  });
+
+  if (!restaurantId) {
+    return <div className="p-4 text-muted-foreground">Please log in to view menu.</div>;
+  }
+
+  const [categories, foods] = await Promise.all([
+    prisma.category.findMany({
+      where: {
+        restaurantId,
+        isDeleted: false,
+      },
+      orderBy: { id: "asc" },
+    }),
+    prisma.dish.findMany({
+      where: {
+        restaurantId,
+        isDeleted: false,
+      },
+      include: { category: true },
+      orderBy: { id: "asc" },
+    }),
+  ]);
 
   return (
     <div className="px-4">

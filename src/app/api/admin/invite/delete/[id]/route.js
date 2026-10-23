@@ -1,46 +1,26 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
-import { NextResponse } from "next/server";
+import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
 
 export async function DELETE(req, { params }) {
-  const session = await getServerSession(authOptions);
-  const allowedRoles = ["owner"];
+  const context = await requireTenant(["owner", "manager"]);
+  if (context.error) return context.error;
 
-  // Check authentication
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
+  const { id: paramId } = await params;
+  const id = toPositiveInt(paramId);
+  if (!id) return jsonError("Valid invite ID is required", 400);
 
   try {
-    const { id } = params;
-    if (!id) {
-      return NextResponse.json({ error: "Invite ID is required" }, { status: 400 });
-    }
-
-    // Find the invite to delete
-    const invite = await prisma.invite.findUnique({
-      where: { id: parseInt(id) },
+    const deleted = await prisma.invite.deleteMany({
+      where: { id, restaurantId: context.restaurantId },
     });
 
-    if (!invite) {
-      return NextResponse.json({ error: "Invite not found" }, { status: 404 });
+    if (deleted.count !== 1) {
+      return jsonError("Invite not found", 404);
     }
 
-    // Ensure invite belongs to the same tenant
-    if (invite.restaurantId !== session.user.restaurantId) {
-      return NextResponse.json({ error: "Unauthorized to delete this invite" }, { status: 403 });
-    }
-
-    // Delete the invite
-    await prisma.invite.delete({ where: { id: parseInt(id) } });
-
-    return NextResponse.json({ success: true, message: "Invite deleted successfully" }, { status: 200 });
+    return jsonSuccess(null, { message: "Invite deleted successfully" });
   } catch (error) {
     console.error("Error deleting invite:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return jsonError("Failed to delete invite", 500);
   }
 }

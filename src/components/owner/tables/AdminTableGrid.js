@@ -42,6 +42,7 @@ import { useRouter } from "next/navigation";
 import AdminTableCard from "./AdminTableCard"; 
 import CreateTableDialog from "./CreateTableDialog";
 import SectionDialog from "./SectionsDialog";
+import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
 
 export default function AdminTableGrid({ tables, onRefresh }) {
   const [viewMode, setViewMode] = useState("grid");
@@ -96,18 +97,15 @@ export default function AdminTableGrid({ tables, onRefresh }) {
       const response = await axios.delete(
         `/api/admin/setup/tables/sections/${deleteSection.id}`
       );
+      unwrapApiData(response.data);
 
-      if (response.data.success) {
-        toast.success("Section deleted successfully");
-        setIsDeleteDialogOpen(false);
-        setDeleteSection(null);
-        onRefresh?.();
-        router.refresh();
-      } else {
-        toast.error(response.data.error || "Failed to delete section");
-      }
+      toast.success("Section deleted successfully");
+      setIsDeleteDialogOpen(false);
+      setDeleteSection(null);
+      onRefresh?.();
+      router.refresh();
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to delete section");
+      toast.error(getApiErrorMessage(err, "Failed to delete section"));
     } finally {
       setIsLoading(false);
     }
@@ -136,21 +134,18 @@ export default function AdminTableGrid({ tables, onRefresh }) {
                 payload
               );
 
-        if (response.data.success) {
-          toast.success(
-            editSection.id === "unassigned"
-              ? "Section created"
-              : "Section updated"
-          );
-          setIsEditDialogOpen(false);
-          setEditSection(null);
-          onRefresh?.();
-          router.refresh();
-        } else {
-          toast.error(response.data.error || "Something went wrong");
-        }
+        unwrapApiData(response.data);
+        toast.success(
+          editSection.id === "unassigned"
+            ? "Section created"
+            : "Section updated"
+        );
+        setIsEditDialogOpen(false);
+        setEditSection(null);
+        onRefresh?.();
+        router.refresh();
       } catch (err) {
-        toast.error(err.response?.data?.error || "Request failed");
+        toast.error(getApiErrorMessage(err, "Request failed"));
       } finally {
           setIsLoading(false);
         }

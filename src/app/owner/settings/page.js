@@ -25,6 +25,7 @@ import { Switch } from "@/components/ui/switch";
 import toast from "react-hot-toast";
 import Image from "next/image";
 import { AvatarInitials } from "@/components/shared/avatar-initials";
+import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
 import {
   Dialog,
   DialogContent,
@@ -53,9 +54,7 @@ export default function TenantSettingsPage() {
   });
 
   const [settings, setSettings] = useState({
-    taxRate: 0,
     currencyCode: "ETB",
-    lowStockNotificationsEnabled: false,
     waiterCanMarkVisitAsPaid: false,
   });
 
@@ -73,12 +72,13 @@ export default function TenantSettingsPage() {
           axios.get("/api/admin/restaurant/settings"),
         ]);
 
-        setRestaurantProfile(profileRes.data);
-        setLogoPreview(profileRes.data.logo);
-        setSettings(settingsRes.data);
+        const profile = unwrapApiData(profileRes.data);
+        setRestaurantProfile(profile);
+        setLogoPreview(profile.logo);
+        setSettings(unwrapApiData(settingsRes.data));
       } catch (err) {
         console.error(err);
-        setError("Failed to load settings. Please try again.");
+        setError(getApiErrorMessage(err, "Failed to load settings. Please try again."));
       } finally {
         setLoading(false);
       }
@@ -132,14 +132,15 @@ export default function TenantSettingsPage() {
         headers: { "Content-Type": "multipart/form-data" },
       });
 
-      setRestaurantProfile(res.data);
-      setLogoPreview(res.data.logo);
+      const profile = unwrapApiData(res.data);
+      setRestaurantProfile(profile);
+      setLogoPreview(profile.logo);
       setChangedProfileFields({});
       setUploadFile(null);
       toast.success("Profile updated successfully!");
     } catch (err) {
       console.error(err);
-      toast.error("Failed to update profile.");
+      toast.error(getApiErrorMessage(err, "Failed to update profile."));
     } finally {
       setSavingProfile(false);
     }
@@ -152,12 +153,12 @@ export default function TenantSettingsPage() {
         "/api/admin/restaurant/settings",
         changedSettings
       );
-      setSettings(res.data);
+      setSettings(unwrapApiData(res.data));
       setChangedSettings({});
       toast.success("Settings updated successfully!");
     } catch (err) {
       console.error(err);
-      toast.error("Failed to update settings.");
+      toast.error(getApiErrorMessage(err, "Failed to update settings."));
     } finally {
       setSavingSettings(false);
     }
@@ -378,21 +379,6 @@ export default function TenantSettingsPage() {
             <div className="space-y-6">
               <h3 className="text-lg font-semibold">💰 Financial Settings</h3>
               <div className="space-y-2">
-                <Label htmlFor="taxRate">Tax Rate (%)</Label>
-                <Input
-                  id="taxRate"
-                  type="number"
-                  value={settings.taxRate ?? 0}
-                  onChange={(e) =>
-                    handleChangeSettings(
-                      "taxRate",
-                      parseFloat(e.target.value) || 0
-                    )
-                  }
-                />
-              </div>
-
-              <div className="space-y-2">
                 <Label htmlFor="currencyCode">Currency</Label>
                 <Select
                   value={settings.currencyCode ?? "ETB"}
@@ -416,23 +402,6 @@ export default function TenantSettingsPage() {
             {/* Operational */}
             <div className="space-y-6">
               <h3 className="text-lg font-semibold">🛠 Operational Settings</h3>
-
-              {/* Low Stock Notifications */}
-              <div className="flex items-start justify-between">
-                <div>
-                  <Label htmlFor="lowStock">Low Stock Notifications</Label>
-                  <p className="text-sm text-muted-foreground">
-                    Alerts when inventory reaches low levels.
-                  </p>
-                </div>
-                <Switch
-                  id="lowStock"
-                  checked={settings.lowStockNotificationsEnabled ?? false}
-                  onCheckedChange={(checked) =>
-                    handleChangeSettings("lowStockNotificationsEnabled", checked)
-                  }
-                />
-              </div>
 
               {/* Allow Waiters to Mark Visit as Paid */}
               <div className="flex items-start justify-between">

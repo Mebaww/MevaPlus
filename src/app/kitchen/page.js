@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Settings, Monitor } from "lucide-react";
 import { ModeToggle } from "@/components/mode-toggle";
 import Link from "next/link";
+import { unwrapApiData } from "@/lib/api-client";
 
 export default function KitchenClientPage() {
   const { data: session, status } = useSession();
@@ -28,7 +29,7 @@ export default function KitchenClientPage() {
     setLoading(true);
     try {
       const response = await axios.get(`/api/kitchen/${restaurantId}`);
-      setOrders(response.data || []);
+      setOrders(unwrapApiData(response.data) || []);
     } catch (err) {
       console.error("Failed to fetch kitchen orders", err);
       setOrders([]);

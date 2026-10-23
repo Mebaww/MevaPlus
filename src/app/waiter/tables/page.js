@@ -1,4 +1,4 @@
-import ResponsiveLayout from "@/components/layouts/ResponsiveLayouts";
+import ResponsiveLayout from "@/components/layouts/ResponsiveLayout";
 import TopBar from "@/components/shared/topbar";
 import TableGrid from "@/components/waiter/Tables/TableGridServer";
 

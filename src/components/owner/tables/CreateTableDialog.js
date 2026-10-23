@@ -28,7 +28,7 @@ export default function CreateTableDialog() {
 
     setLoading(true);
     try {
-      const res = await axios.post("/api/admin/setup/tables/[id]", {
+      const res = await axios.post("/api/admin/setup/tables", {
         name,
         seats: parseInt(seats),
         shape,

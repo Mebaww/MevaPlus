@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
+import { unwrapApiData } from "@/lib/api-client"
 
 export function ImagePickerModal({ isOpen, onClose, onSelect }) {
   const [images, setImages] = useState([])
@@ -13,8 +14,11 @@ export function ImagePickerModal({ isOpen, onClose, onSelect }) {
     const fetchImages = async () => {
       try {
         const res = await fetch("/api/images/")
-        const files = await res.json()
-        setImages(files)
+        const payload = await res.json()
+        if (!res.ok) {
+          throw new Error(payload?.error || "Failed to load images")
+        }
+        setImages(unwrapApiData(payload))
       } catch (err) {
         console.error("Failed to load images", err)
       }

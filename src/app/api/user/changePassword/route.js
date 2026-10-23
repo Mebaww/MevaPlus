@@ -1,55 +1,75 @@
-import { authOptions } from "@/lib/authOptions";
+import bcrypt from "bcrypt";
 import prisma from "@/lib/prisma";
-import { getServerSession } from "next-auth";
-import { NextResponse } from "next/server";
-import {bcrypt} from "bcrypt"
+import { getClientIp, jsonError, jsonSuccess, requireAuth } from "@/lib/api";
+import { rateLimit } from "@/lib/rate-limit";
+
+const ALLOWED_ROLES = ["owner", "manager", "waiter", "cashier", "kitchen"];
+const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^a-zA-Z0-9]).{8,50}$/;
 
 export async function POST(req) {
-  const session = await getServerSession(authOptions);
-  const userId = session?.user?.id;
-  const role = session?.user?.role;
-  const body = await req.json();
-  const allowedUsers = ["waiter", "cashier", "kitchen", "manager"];
-  if (!allowedUsers.includes(role)) {
-    return NextResponse.json(
-      { error: "You are not authorized to change the password" },
-      { status: 403 }
+  const context = await requireAuth(ALLOWED_ROLES);
+  if (context.error) return context.error;
+
+  const { user } = context;
+  const limit = rateLimit(`password:${user.id}:${getClientIp(req)}`, {
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+  });
+  if (!limit.allowed) {
+    return jsonError("Too many password change attempts. Try again later.", 429);
+  }
+
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return jsonError("Invalid JSON body", 400);
+  }
+
+  const oldPassword = body?.oldPassword;
+  const newPassword = body?.newPassword;
+
+  if (typeof oldPassword !== "string" || typeof newPassword !== "string") {
+    return jsonError("Old and new passwords are required", 400);
+  }
+  if (!PASSWORD_PATTERN.test(newPassword)) {
+    return jsonError(
+      "Password must be 8-50 characters and include uppercase, lowercase, number, and special character",
+      400
     );
   }
-  const { newPassword, oldPassword } = body;
-  try {
-    const user = await prisma.user.findUnique({
-      where: {
-        id: userId,
-      },
-      select: {
-        password: true,
-      },
-    });
-    const isMatch = await bcrypt.compare(oldPassword, user.password);
 
-    if (!isMatch) {
-      return NextResponse.json(
-        { error: "Old password is incorrect" },
-        { status: 400 }
-      );
+  try {
+    const dbUser = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { password: true, isDeleted: true },
+    });
+
+    if (!dbUser || dbUser.isDeleted || !dbUser.password) {
+      return jsonError("User not found", 404);
     }
 
-    const newHashedPassword = await bcrypt.hash(newPassword, 10);
+    const isMatch = await bcrypt.compare(oldPassword, dbUser.password);
+    if (!isMatch) return jsonError("Old password is incorrect", 400);
 
+    if (await bcrypt.compare(newPassword, dbUser.password)) {
+      return jsonError("New password must be different from the old password", 400);
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
     await prisma.user.update({
-      where: { id: waiterId },
+      where: { id: user.id },
       data: {
-        password: newHashedPassword,
+        password: hashedPassword,
+        sessionVersion: { increment: 1 },
       },
     });
 
-    return NextResponse.json({ success: true }, { status: 200 });
+    return jsonSuccess(null, {
+      message: "Password updated successfully. Other sessions have been signed out.",
+    });
   } catch (error) {
-    console.log(error);
-    return NextResponse.json(
-      { error: "Failed to change password" },
-      { status: 500 }
-    );
+    console.error("Change password error:", error);
+    return jsonError("Failed to change password", 500);
   }
 }

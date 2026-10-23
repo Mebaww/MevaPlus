@@ -1,6 +1,21 @@
 import { del, get, set, createStore } from 'idb-keyval';
 
+// Dummy no-op storage for SSR to prevent Node.js crashes or warnings
+const serverStorage = {
+  getItem: async () => null,
+  setItem: async () => {},
+  removeItem: async () => {},
+};
+
 export const createIDBStorage = () => {
+  if (typeof window === 'undefined') {
+    return serverStorage;
+  }
+
+  if (!isIDBSupported()) {
+    return createFallbackStorage();
+  }
+
   // Main cart store
   const cartStore = createStore('cart-db', 'cart-store');
   // Dedicated store for offline orders
@@ -9,7 +24,6 @@ export const createIDBStorage = () => {
   return {
     getItem: async (name) => {
       try {
-        // Use the correct store based on the name
         const store = name === 'offline-cart-storage' ? offlineStore : cartStore;
         const value = await get(name, store);
         return value || null;
@@ -21,7 +35,6 @@ export const createIDBStorage = () => {
     
     setItem: async (name, value) => {
       try {
-        // Use the correct store based on the name
         const store = name === 'offline-cart-storage' ? offlineStore : cartStore;
         await set(name, value, store);
       } catch (error) {
@@ -31,7 +44,6 @@ export const createIDBStorage = () => {
     
     removeItem: async (name) => {
       try {
-        // Use the correct store based on the name
         const store = name === 'offline-cart-storage' ? offlineStore : cartStore;
         await del(name, store);
       } catch (error) {
@@ -44,20 +56,20 @@ export const createIDBStorage = () => {
 /**
  * Simple utility to check if IndexedDB is supported
  */
-export const isIDBSupported = () => {
+const isIDBSupported = () => {
   return typeof window !== 'undefined' && 
          'indexedDB' in window &&
          typeof indexedDB !== 'undefined';
 };
 
-/**
- * Fallback to localStorage if IndexedDB is not supported
- */
-export const createFallbackStorage = () => {
+const createFallbackStorage = () => {
+  if (typeof window === 'undefined') {
+    return serverStorage;
+  }
+
   return {
     getItem: (name) => {
       try {
-        if (typeof window === 'undefined') return null;
         const item = localStorage.getItem(name);
         return item ? JSON.parse(item) : null;
       } catch (error) {
@@ -68,7 +80,6 @@ export const createFallbackStorage = () => {
     
     setItem: (name, value) => {
       try {
-        if (typeof window === 'undefined') return;
         localStorage.setItem(name, JSON.stringify(value));
       } catch (error) {
         console.error('LocalStorage set error:', error);
@@ -77,23 +88,10 @@ export const createFallbackStorage = () => {
     
     removeItem: (name) => {
       try {
-        if (typeof window === 'undefined') return;
         localStorage.removeItem(name);
       } catch (error) {
         console.error('LocalStorage remove error:', error);
       }
     },
   };
-};
-
-/**
- * Main export - automatically chooses between IDB and localStorage
- */
-export const getStorage = () => {
-  if (isIDBSupported()) {
-    return createIDBStorage();
-  } else {
-    console.warn('IndexedDB not supported, falling back to localStorage');
-    return createFallbackStorage();
-  }
 };

@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { MailPlus } from "lucide-react";
 import axios from "axios";
+import { getApiErrorMessage } from "@/lib/api-client";
 
 export default function InviteMembersForm({ userRole }) {
   const [email, setEmail] = useState("");
@@ -38,11 +39,7 @@ export default function InviteMembersForm({ userRole }) {
       setEmail("");
       setRole("");
     } catch (err) {
-      if (err.response?.data?.error) {
-        toast.error(err.response.data.error);
-      } else {
-        toast.error(err.message || "Something went wrong");
-      }
+      toast.error(getApiErrorMessage(err, "Something went wrong"));
     } finally {
       setLoading(false);
     }

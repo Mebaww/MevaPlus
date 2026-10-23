@@ -1,137 +1,124 @@
-import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { getDatesFromTimeRange } from "@/components/owner/utils/DataRange";
-import { addDays, format } from "date-fns";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/authOptions";
+import { jsonError, jsonSuccess, requireTenant } from "@/lib/api";
+import {
+  formatDayLabel,
+  formatMonthLabel,
+  getAnalyticsRange,
+  getDayKeys,
+  getMonthKey,
+  normalizeTimeRange,
+} from "@/lib/analytics-range";
 
 export async function GET(request) {
+  const context = await requireTenant(["owner", "manager"]);
+  if (context.error) return context.error;
 
-
-  const session = await getServerSession(authOptions)
-  const restaurantId = session?.user?.restaurantId;
   const { searchParams } = new URL(request.url);
-  const timeRange = searchParams.get("timeRange") || "7d";
-  const allowedRoles = ["owner", "manager"];
+  const timeRange = normalizeTimeRange(searchParams.get("timeRange"));
+  const range = getAnalyticsRange(timeRange);
 
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-
-  
   try {
-    const { start, end } = getDatesFromTimeRange(timeRange);
+    const rows = await prisma.$queryRaw`
+      WITH paid_visits AS (
+        SELECT t."visitId", MIN(t."createdAt") AS paid_at
+        FROM "Transaction" t
+        WHERE t."restaurantId" = ${context.restaurantId}
+          AND t."createdAt" >= ${range.currentStart}
+          AND t."createdAt" <= ${range.currentEnd}
+        GROUP BY t."visitId"
+      )
+      SELECT to_char(
+               timezone('Africa/Addis_Ababa', pv.paid_at AT TIME ZONE 'UTC'),
+               'YYYY-MM-DD'
+             ) AS day,
+             v.type::text AS type,
+             COALESCE(SUM(oi.quantity), 0)::int AS quantity
+      FROM paid_visits pv
+      JOIN "Visit" v ON v.id = pv."visitId"
+      JOIN "Order" o ON o."visitId" = v.id
+      JOIN "OrderItem" oi ON oi."orderId" = o.id AND oi."isVoided" = false
+      WHERE v."restaurantId" = ${context.restaurantId}
+        AND o."restaurantId" = ${context.restaurantId}
+        AND o.status <> 'cancelled'
+      GROUP BY day, v.type
+      ORDER BY day
+    `;
 
-    const grouped = await prisma.orderItem.groupBy({
-      by: ["orderId"],
-      where: {
-        createdAt: { gte: start, lte: end },
-        order: {
-          restaurantId,
-          status: "completed",
-          createdAt: { gte: start, lte: end },
-        },
-      },
-      _sum: { quantity: true },
-    });
-
-    const orderIds = grouped.map((g) => g.orderId);
-    const orders = await prisma.order.findMany({
-      where: { id: { in: orderIds } },
-      select: { id: true, type: true, createdAt: true },
-    });
-
-    const dataByKey = {};
-    for (const item of grouped) {
-      const order = orders.find((o) => o.id === item.orderId);
-      if (!order) continue;
-
-      const key = format(order.createdAt, "yyyy-MM-dd");
-      if (!dataByKey[key]) {
-        dataByKey[key] = { key, period: key, dineIn: 0, delivery: 0 };
+    const dataByKey = new Map();
+    for (const row of rows) {
+      if (!dataByKey.has(row.day)) {
+        dataByKey.set(row.day, { dineIn: 0, delivery: 0 });
       }
+      const entry = dataByKey.get(row.day);
+      const quantity = Number(row.quantity) || 0;
 
-      if (order.type === "dine_in") {
-        dataByKey[key].dineIn += item._sum.quantity || 0;
-      } else if (order.type === "delivery") {
-        dataByKey[key].delivery += item._sum.quantity || 0;
-      }
+      if (row.type === "dine_in") entry.dineIn += quantity;
+      else if (row.type === "delivery") entry.delivery += quantity;
     }
 
-    const allDates = [];
-    for (let d = new Date(start); d <= end; d = addDays(d, 1)) {
-      allDates.push(format(d, "yyyy-MM-dd"));
-    }
-
-    const dailyData = allDates.map((key) => {
-      const data = dataByKey[key];
+    const dailyData = getDayKeys(range).map((key) => {
+      const entry = dataByKey.get(key) || { dineIn: 0, delivery: 0 };
       return {
         key,
-        period: format(new Date(key), "MMM d"),
-        dineIn: data?.dineIn || 0,
-        delivery: data?.delivery || 0,
+        period: formatDayLabel(key),
+        dineIn: entry.dineIn,
+        delivery: entry.delivery,
       };
     });
 
-    if (timeRange === "7d" || timeRange === "weekly") {
-      return NextResponse.json(dailyData);
+    if (timeRange === "7d" || timeRange === "lastMonth") {
+      return jsonSuccess(dailyData);
     }
 
-    if (timeRange === "30d" || timeRange === "lastMonth") {
+    if (timeRange === "30d") {
       const weeklyData = [];
       let chunkStartIndex = 0;
 
-      for (let i = 0; i < dailyData.length; i++) {
-        const isWeekEnd = (i + 1) % 7 === 0 || i === dailyData.length - 1;
-        if (isWeekEnd) {
-          const weekChunk = dailyData.slice(chunkStartIndex, i + 1);
-          const weekTotal = weekChunk.reduce(
-            (sum, day) => {
-              sum.dineIn += day.dineIn;
-              sum.delivery += day.delivery;
-              return sum;
-            },
-            { dineIn: 0, delivery: 0 }
-          );
-          const startDate = new Date(weekChunk[0].key);
-          const endDate = new Date(weekChunk[weekChunk.length - 1].key);
-          const label = `${format(startDate, "MMM d")}-${format(endDate, "MMM d")}`;
-          weeklyData.push({ period: label, ...weekTotal });
-          chunkStartIndex = i + 1;
-        }
+      for (let index = 0; index < dailyData.length; index++) {
+        const isWeekEnd = (index + 1) % 7 === 0 || index === dailyData.length - 1;
+        if (!isWeekEnd) continue;
+
+        const weekChunk = dailyData.slice(chunkStartIndex, index + 1);
+        const weekTotal = weekChunk.reduce(
+          (sum, day) => ({
+            dineIn: sum.dineIn + day.dineIn,
+            delivery: sum.delivery + day.delivery,
+          }),
+          { dineIn: 0, delivery: 0 }
+        );
+
+        const startDate = weekChunk[0];
+        const endDate = weekChunk[weekChunk.length - 1];
+        weeklyData.push({
+          period: `${startDate.period}-${endDate.period}`,
+          ...weekTotal,
+        });
+        chunkStartIndex = index + 1;
       }
 
-      return NextResponse.json(weeklyData);
+      return jsonSuccess(weeklyData);
     }
 
-    const monthlyMap = {};
-    dailyData.forEach((d) => {
-      const date = new Date(d.key);
-      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-      if (!monthlyMap[monthKey]) {
-        monthlyMap[monthKey] = {
-          period: format(date, "MMM"),
-          dineIn: 0,
-          delivery: 0,
-        };
-      }
-      monthlyMap[monthKey].dineIn += d.dineIn;
-      monthlyMap[monthKey].delivery += d.delivery;
-    });
+    const monthlyMap = new Map();
+    for (const day of dailyData) {
+      const monthKey = getMonthKey(day.key);
+      const entry = monthlyMap.get(monthKey) || {
+        period: formatMonthLabel(monthKey),
+        dineIn: 0,
+        delivery: 0,
+      };
+      entry.dineIn += day.dineIn;
+      entry.delivery += day.delivery;
+      monthlyMap.set(monthKey, entry);
+    }
 
-    const sortedMonthlyData = Object.keys(monthlyMap)
-      .sort()
-      .map((key) => monthlyMap[key]);
-
-    return NextResponse.json(sortedMonthlyData);
+    return jsonSuccess(
+      [...monthlyMap.entries()]
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([, value]) => value)
+    );
   } catch (error) {
     console.error("API Error: Failed to fetch order type analytics", error);
-    return NextResponse.json(
-      { error: "Internal Server Error" },
-      { status: 500 }
-    );
+    return jsonError("Failed to fetch analytics", 500);
   }
 }

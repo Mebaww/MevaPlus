@@ -1,46 +1,61 @@
-import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
-import { getServerSession } from "next-auth";
-import { NextResponse } from "next/server";
+import { jsonError, jsonSuccess, requireTenant } from "@/lib/api";
 
 export async function PATCH(req) {
-  const session = await getServerSession(authOptions);
-  const allowedRoles = ["waiter", "owner", "manager"];
+  const context = await requireTenant(["waiter", "owner", "manager"]);
+  if (context.error) return context.error;
+  const { restaurantId } = context;
 
-  if (!session || !allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return jsonError("Invalid JSON body", 400);
   }
 
-  const { visitId } = await req.json();
-
-  if (!visitId) {
-    return new Response("Missing visitId", { status: 400 });
-  }
+  const { visitId } = body;
+  if (!visitId) return jsonError("Missing visitId", 400);
 
   try {
-    const existingVisit = await prisma.visit.findUnique({
-      where: { id: visitId },
+    const existingVisit = await prisma.visit.findFirst({
+      where: { id: visitId, restaurantId },
     });
 
     if (!existingVisit) {
-      return new Response("Visit not found", { status: 404 });
+      return jsonError("Visit not found or access denied", 404);
     }
-    if (existingVisit.endedAt) {
-      return new Response("Visit already closed", { status: 400 });
+    if (existingVisit.endedAt || existingVisit.status === "closed") {
+      return jsonError("Visit already closed", 400);
     }
     if (existingVisit.status !== "paid") {
-      return new Response("Only paid visits can be closed", { status: 400 });
+      return jsonError("Only paid visits can be closed", 400);
     }
    
-    
-    await prisma.visit.update({
-      where: { id: visitId },
-      data: { endedAt: new Date(), status: "closed" },
+    const closed = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.visit.updateMany({
+        where: { id: visitId, restaurantId, status: "paid", endedAt: null },
+        data: { endedAt: new Date(), status: "closed" },
+      });
+
+      if (claimed.count === 0) return false;
+
+      if (existingVisit.tableId) {
+        await tx.table.update({
+          where: { id: existingVisit.tableId },
+          data: { status: "available" },
+        });
+      }
+
+      return true;
     });
 
-    NextResponse.json({ message: "Visit closed successfully" }, { status: 200 });
+    if (!closed) {
+      return jsonError("Visit status changed concurrently; refresh and retry", 409);
+    }
+
+    return jsonSuccess(null, { message: "Visit closed successfully" });
   } catch (error) {
     console.error("Error closing visit:", error);
-    return new Response("Internal Server Error", { status: 500 });
+    return jsonError("Failed to close visit", 500);
   }
 }

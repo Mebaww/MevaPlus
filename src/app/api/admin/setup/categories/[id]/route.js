@@ -1,171 +1,131 @@
 import { addCategorySchema } from "@/lib/schema/forms";
 import prisma from "@/lib/prisma";
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/authOptions";
+import { jsonError, jsonSuccess, requireTenant, toBoundedString, toPositiveInt } from "@/lib/api";
+
+const ALLOWED_ROLES = ["owner", "manager"];
+
+async function readCategoryName(req) {
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return { error: "Invalid JSON body" };
+  }
+
+  const parsed = addCategorySchema.safeParse(body);
+  if (!parsed.success) {
+    return { error: "Category name must be 2-100 characters" };
+  }
+
+  const name = toBoundedString(parsed.data.name, { min: 2, max: 100 });
+  if (!name) return { error: "Category name must be 2-100 characters" };
+  return { name };
+}
 
 export async function POST(req) {
-  const session = await getServerSession(authOptions);
+  const context = await requireTenant(ALLOWED_ROLES);
+  if (context.error) return context.error;
 
-  const allowedRoles = ["owner", "manager"];
-
-  // Check authentication
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-
-  const body = await req.json();
-  const parsed = addCategorySchema.safeParse(body);
-
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.format() }, { status: 400 });
-  }
-
-  const { name } = parsed.data;
-  const restaurantId = session.user.restaurantId;
+  const parsed = await readCategoryName(req);
+  if (parsed.error) return jsonError(parsed.error, 400);
 
   try {
     const category = await prisma.category.create({
       data: {
-        name,
-        restaurantId,
+        name: parsed.name,
+        restaurantId: context.restaurantId,
       },
     });
 
-    return NextResponse.json({ category }, { status: 201 });
+    return jsonSuccess({ category }, { status: 201 });
   } catch (err) {
+    if (err?.code === "P2002") {
+      return jsonError("A category with this name already exists", 409);
+    }
     console.error("Category creation failed:", err);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return jsonError("Failed to create category", 500);
   }
 }
 
 export async function PUT(req, { params }) {
-  const session = await getServerSession(authOptions);
-  const allowedRoles = ["owner", "manager"];
+  const context = await requireTenant(ALLOWED_ROLES);
+  if (context.error) return context.error;
 
-  // Check authentication
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
+  const { id: paramId } = await params;
+  const id = toPositiveInt(paramId);
+  if (!id) return jsonError("Invalid category ID", 400);
 
-  const { id } = params;
-  const idInt = parseInt(id, 10);
-  const restaurantId = session.user.restaurantId;
-
-  if (isNaN(idInt)) {
-    return NextResponse.json({ error: "Invalid category ID" }, { status: 400 });
-  }
-
-  const body = await req.json();
-  const parsed = addCategorySchema.safeParse(body);
-
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.format() }, { status: 400 });
-  }
-
-  const { name } = parsed.data;
+  const parsed = await readCategoryName(req);
+  if (parsed.error) return jsonError(parsed.error, 400);
 
   try {
     const updatedCategory = await prisma.category.updateMany({
       where: {
-        id: idInt,
-        restaurantId,
+        id,
+        restaurantId: context.restaurantId,
+        isDeleted: false,
       },
-      data: { name },
+      data: { name: parsed.name },
     });
 
     if (updatedCategory.count === 0) {
-      return NextResponse.json({ error: "Category not found or unauthorized" }, { status: 404 });
+      return jsonError("Category not found or unauthorized", 404);
     }
 
-    return NextResponse.json({ success: true }, { status: 200 });
+    return jsonSuccess(null);
   } catch (err) {
+    if (err?.code === "P2002") {
+      return jsonError("A category with this name already exists", 409);
+    }
     console.error("Category update failed:", err);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return jsonError("Failed to update category", 500);
   }
 }
 
-
-
 export async function DELETE(req, { params }) {
-  const session = await getServerSession(authOptions);
+  const context = await requireTenant(ALLOWED_ROLES);
+  if (context.error) return context.error;
 
-  const allowedRoles = ["owner", "manager"];
+  const { id: paramId } = await params;
+  const id = toPositiveInt(paramId);
+  if (!id) return jsonError("Invalid category ID", 400);
 
-  // Check authentication
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-
-  const { id } = params;
-  const idInt = parseInt(id);
-  const restaurantId = session.user.restaurantId;
-
-  if (isNaN(idInt)) {
-    return NextResponse.json({ error: "Invalid category ID" }, { status: 400 });
+  const existingCategory = await prisma.category.findFirst({
+    where: { id, restaurantId: context.restaurantId, isDeleted: false },
+    select: { id: true },
+  });
+  if (!existingCategory) {
+    return jsonError("Category not found or unauthorized", 404);
   }
 
   try {
-    // Attempt a hard delete first
-    await prisma.category.delete({
-      where: {
-        id: idInt,
-        restaurantId, 
-      },
-    });
-
-    return NextResponse.json(
-      { success: true, message: "Category deleted permanently" },
-      { status: 200 }
-    );
+    await prisma.category.delete({ where: { id } });
+    return jsonSuccess(null, { message: "Category deleted permanently" });
   } catch (error) {
-   
-    if (error.code === 'P2003') {
+    if (error?.code === "P2003") {
       try {
-        // Perform a soft delete instead
-        const updatedCategory = await prisma.category.update({
-          where: {
-            id: idInt,
-            restaurantId,
-          },
+        await prisma.category.update({
+          where: { id },
           data: {
             isDeleted: true,
             deletedAt: new Date(),
           },
         });
-        
-        // This check is a safeguard, though an update won't error out on a not-found record
-        if (!updatedCategory) {
-            return NextResponse.json({ error: "Category not found or unauthorized" }, { status: 404 });
-        }
 
-        return NextResponse.json(
-          { success: true, message: "Category soft-deleted due to existing items" },
-          { status: 200 }
-        );
+        return jsonSuccess(null, {
+          message: "Category soft-deleted due to existing items",
+        });
       } catch (updateError) {
         console.error("Soft delete failed:", updateError);
-        return NextResponse.json(
-          { error: "Server Error", message: "Failed to perform soft delete" },
-          { status: 500 }
-        );
+        return jsonError("Failed to perform soft delete", 500);
       }
-    } else if (error.code === 'P2025') {
-      // This error means the record to delete or update was not found
-      return NextResponse.json({ error: "Category not found or unauthorized" }, { status: 404 });
-    } else {
-   
-      console.error("Category deletion failed:", error);
-      return NextResponse.json({ error: "Server Error" }, { status: 500 });
     }
+
+    if (error?.code === "P2025") {
+      return jsonError("Category not found or unauthorized", 404);
+    }
+
+    console.error("Category deletion failed:", error);
+    return jsonError("Failed to delete category", 500);
   }
 }

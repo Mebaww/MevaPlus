@@ -1,154 +1,160 @@
-import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/authOptions";
+import { jsonError, jsonSuccess, requireTenant, toBoundedString, toPositiveInt } from "@/lib/api";
+import { fromCents, hasAtMostTwoDecimals, toCents } from "@/lib/money";
+import { validateDishIds } from "@/lib/tenant-validation";
 
+const ALLOWED_ROLES = ["owner", "manager"];
+
+function parseAddOnPayload(body, { partial = false } = {}) {
+  const data = {};
+
+  if (body.name !== undefined || !partial) {
+    const name = toBoundedString(body.name, { min: 1, max: 100 });
+    if (!name) return { error: "Name is required and cannot exceed 100 characters" };
+    data.name = name;
+  }
+
+  if (body.price !== undefined || !partial) {
+    const priceCents = toCents(body.price);
+    if (
+      priceCents === null ||
+      priceCents < 0 ||
+      priceCents > 1_000_000_000 ||
+      !hasAtMostTwoDecimals(body.price)
+    ) {
+      return { error: "Price must be a non-negative amount with at most 2 decimals" };
+    }
+    data.price = fromCents(priceCents);
+  }
+
+  return { data };
+}
 
 export async function POST(req) {
-  const session = await getServerSession(authOptions);
-  const allowedRoles = ["owner", "manager"];
+  const context = await requireTenant(ALLOWED_ROLES);
+  if (context.error) return context.error;
 
-  // Check authentication
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
+  let body;
   try {
-    const body = await req.json();
-    const { name, price, dishIds, restaurantId } = body; // dishIds should be an array
+    body = await req.json();
+  } catch {
+    return jsonError("Invalid JSON body", 400);
+  }
 
-    if (!name || !restaurantId) {
-      return NextResponse.json({ error: "Name and restaurantId are required" }, { status: 400 });
-    }
+  const parsed = parseAddOnPayload(body);
+  if (parsed.error) return jsonError(parsed.error, 400);
 
-    // Use a transaction to ensure both create and connect operations succeed
+  const dishResult = await validateDishIds(context.restaurantId, body.dishIds ?? []);
+  if (dishResult.error) return jsonError(dishResult.error, 400);
+
+  try {
     const addon = await prisma.$transaction(async (tx) => {
       const newAddon = await tx.addOn.create({
-        data: {
-          name,
-          price,
-          restaurantId,
-        },
+        data: { ...parsed.data, restaurantId: context.restaurantId },
       });
 
-      // Connect the new addon to the specified dishes
-      if (dishIds && dishIds.length > 0) {
+      if (dishResult.ids.length > 0) {
         await tx.dishAddOn.createMany({
-          data: dishIds.map((dishId) => ({
-            dishId: dishId,
-            addOnId: newAddon.id,
-          })),
+          data: dishResult.ids.map((dishId) => ({ dishId, addOnId: newAddon.id })),
         });
       }
 
       return newAddon;
     });
 
-    return NextResponse.json({ success: true, addon }, { status: 201 });
-  } catch (err) {
-    console.error("Create AddOn error:", err);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return jsonSuccess({ addon }, { status: 201 });
+  } catch (error) {
+    console.error("Create AddOn error:", error);
+    return jsonError("Failed to create add-on", 500);
   }
 }
 
 export async function PATCH(req, { params }) {
-  const session = await getServerSession(authOptions);
-  const allowedRoles = ["owner", "manager"];
+  const context = await requireTenant(ALLOWED_ROLES);
+  if (context.error) return context.error;
 
-  // Check authentication
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
+  const { id: paramId } = await params;
+  const id = toPositiveInt(paramId);
+  if (!id) return jsonError("Valid ID is required", 400);
+
+  const existing = await prisma.addOn.findFirst({
+    where: { id, restaurantId: context.restaurantId },
+  });
+  if (!existing) return jsonError("Add-on not found", 404);
+
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return jsonError("Invalid JSON body", 400);
   }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
+
+  const parsed = parseAddOnPayload(body, { partial: true });
+  if (parsed.error) return jsonError(parsed.error, 400);
+
+  let dishIds;
+  if (Array.isArray(body.dishIds)) {
+    const dishResult = await validateDishIds(context.restaurantId, body.dishIds);
+    if (dishResult.error) return jsonError(dishResult.error, 400);
+    dishIds = dishResult.ids;
   }
 
   try {
-    const body = await req.json();
-    const { name, price, dishIds } = body;
-    const id = parseInt(params.id);
+    const addon = await prisma.$transaction(async (tx) => {
+      const updated = await tx.addOn.update({ where: { id }, data: parsed.data });
 
-    if (!id) {
-      return NextResponse.json({ error: "ID is required for update" }, { status: 400 });
-    }
+      if (Array.isArray(dishIds)) {
+        await tx.dishAddOn.deleteMany({ where: { addOnId: id } });
+        if (dishIds.length > 0) {
+          await tx.dishAddOn.createMany({
+            data: dishIds.map((dishId) => ({ dishId, addOnId: id })),
+          });
+        }
+      }
 
-    const updatedAddon = await prisma.addOn.update({
-      where: { id },
-      data: {
-        name,
-        price,
-        // Manage the many-to-many relationship using set
-        dishes: {
-          set: dishIds.map((dishId) => ({
-            dishId: dishId,
-            addOnId: id
-          })),
-        },
-      },
+      return updated;
     });
 
-    return NextResponse.json({ success: true, addon: updatedAddon });
-  } catch (err) {
-    console.error("Update AddOn error:", err);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return jsonSuccess({ addon });
+  } catch (error) {
+    console.error("Update AddOn error:", error);
+    return jsonError("Failed to update add-on", 500);
   }
 }
 
-
 export async function DELETE(req, { params }) {
-  const session = await getServerSession(authOptions);
-  const allowedRoles = ["owner", "manager"];
+  const context = await requireTenant(ALLOWED_ROLES);
+  if (context.error) return context.error;
 
-  // Check authentication
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
+  const { id: paramId } = await params;
+  const id = toPositiveInt(paramId);
+  if (!id) return jsonError("Valid ID is required", 400);
 
-  const id = parseInt(params.id);
-  const restaurantId = session?.user?.restaurantId;
+  const existing = await prisma.addOn.findFirst({
+    where: { id, restaurantId: context.restaurantId },
+  });
+  if (!existing) return jsonError("Add-on not found", 404);
 
   try {
-    // Check if the add-on is associated with any dishes or order items
-    const associatedRecords = await prisma.dishAddOn.count({
-      where: { addOnId: id },
-    });
+    const [dishLinks, orderUsage] = await Promise.all([
+      prisma.dishAddOn.count({ where: { addOnId: id } }),
+      prisma.orderItemAddOn.count({ where: { addOnId: id } }),
+    ]);
 
-    const isUsedInOrders = await prisma.orderItemAddOn.count({
-      where: { addOnId: id }
-    });
-    
-    // If it's used anywhere, perform a soft delete
-    if (associatedRecords > 0 || isUsedInOrders > 0) {
-      const softDeletedAddon = await prisma.addOn.update({
-        where: { id, restaurantId },
-        data: {
-          isDeleted: true,
-          deletedAt: new Date(),
-        },
+    if (dishLinks > 0 || orderUsage > 0) {
+      await prisma.addOn.update({
+        where: { id },
+        data: { isDeleted: true, deletedAt: new Date() },
       });
-      if (!softDeletedAddon) {
-        return NextResponse.json({ error: "Addon not found or unauthorized" }, { status: 404 });
-      }
-      return NextResponse.json({
-        success: true,
-        message: "Addon soft-deleted due to existing associations.",
-      }, { status: 200 });
+      return jsonSuccess(null, {
+        message: "Add-on soft-deleted due to existing associations",
+      });
     }
 
-    // If not used anywhere, perform a hard delete
-    await prisma.addOn.delete({
-      where: { id, restaurantId },
-    });
-
-    return NextResponse.json({ success: true, message: "Addon deleted permanently." }, { status: 200 });
-
+    await prisma.addOn.delete({ where: { id } });
+    return jsonSuccess(null, { message: "Add-on deleted permanently" });
   } catch (error) {
     console.error("Addon deletion failed:", error);
-    return NextResponse.json({ error: "Server Error" }, { status: 500 });
+    return jsonError("Failed to delete add-on", 500);
   }
 }

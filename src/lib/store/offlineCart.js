@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { createIDBStorage } from "./idb";
 import { offlineOrdersCache } from "@/lib/cache/offlineOrdersCache";
+import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
 import axios from "axios";
 import { v4 as uuidv4 } from "uuid";
 import toast from "react-hot-toast";
@@ -25,11 +26,13 @@ export const useOfflineCartStore = create(
       }),
 
       // ========== OFFLINE ORDERS MANAGEMENT ==========
-      initialize: async () => {
+      initialize: async (restaurantId) => {
+        if (typeof window === "undefined") return;
+        const scope = restaurantId || get().restaurantId;
+        if (!scope) return;
         try {
-          const savedOrders = await offlineOrdersCache.getOrders();
-          set({ ordersQueue: savedOrders });
-          console.log("📦 Loaded offline orders from IndexedDB:", savedOrders.length);
+          const savedOrders = await offlineOrdersCache.getOrders(scope);
+          set({ ordersQueue: savedOrders || [], restaurantId: scope });
         } catch (error) {
           console.error("Failed to initialize offline orders:", error);
           set({ ordersQueue: [] });
@@ -38,9 +41,11 @@ export const useOfflineCartStore = create(
 
       addOfflineOrder: async (order, role) => {
         const authorizedRoles = ["cashier", "owner", "manager", "waiter"];
-        if (!authorizedRoles.includes(role)) {
-          console.warn("Unauthorized role for offline orders");
-          return;
+        if (!authorizedRoles.includes(role)) return;
+
+        const scope = get().restaurantId;
+        if (!scope) {
+          throw new Error("Restaurant context is not ready");
         }
 
         const offlineOrder = {
@@ -56,11 +61,10 @@ export const useOfflineCartStore = create(
         };
 
         try {
-          await offlineOrdersCache.addOrder(offlineOrder);
+          await offlineOrdersCache.addOrder(offlineOrder, scope);
           set((state) => ({
             ordersQueue: [...state.ordersQueue, offlineOrder],
           }));
-          console.log("✅ Offline order saved to IndexedDB");
           return offlineOrder;
         } catch (error) {
           console.error("Failed to save offline order:", error);
@@ -79,11 +83,10 @@ export const useOfflineCartStore = create(
           }
 
           if (newStatus === 'canceled' && !orderToUpdate.id) {
-            await offlineOrdersCache.removeOrder(offlineId);
+            await offlineOrdersCache.removeOrder(offlineId, get().restaurantId);
             set(state => ({
               ordersQueue: state.ordersQueue.filter(o => o.offlineId !== offlineId)
             }));
-            console.log(`🗑️ New offline order ${offlineId} canceled and removed.`);
             return;
           }
 
@@ -97,11 +100,10 @@ export const useOfflineCartStore = create(
             actionType: 'status-update',
           };
 
-          await offlineOrdersCache.updateOrder(offlineId, updatedOrderData);
+          await offlineOrdersCache.updateOrder(offlineId, updatedOrderData, get().restaurantId);
           set(state => ({
             ordersQueue: state.ordersQueue.map(o => o.offlineId === offlineId ? updatedOrderData : o)
           }));
-          console.log(`✅ Offline order ${offlineId} status updated to ${newStatus}.`);
         } catch (error) {
           console.error(`Failed to update status for offline order ${offlineId}:`, error);
         }
@@ -110,15 +112,12 @@ export const useOfflineCartStore = create(
       // ========== SYNC MANAGEMENT (CENTRALIZED) ==========
       syncAllPendingOrders: async () => {
         const state = get();
-        if (state.isSyncing) {
-          console.log('✅ Sync already in progress, skipping...');
-          return 0;
-        }
-        
+        if (state.isSyncing) return 0;
+
         set({ isSyncing: true });
 
         try {
-          const offlineOrders = await offlineOrdersCache.getOrders();
+          const offlineOrders = await offlineOrdersCache.getOrders(state.restaurantId);
           
           const pendingOrders = offlineOrders.filter(order =>
             order.pendingSync &&
@@ -127,12 +126,10 @@ export const useOfflineCartStore = create(
           );
 
           if (pendingOrders.length === 0) {
-            console.log('✅ No pending orders to sync');
             set({ isSyncing: false, lastSyncTime: new Date() });
             return 0;
           }
 
-          console.log(`🔄 Syncing ${pendingOrders.length} offline orders...`);
           let successfulSyncs = 0;
 
           // Process orders sequentially to avoid race conditions on the backend
@@ -165,7 +162,7 @@ export const useOfflineCartStore = create(
         if (!offlineOrder.pendingSync) return;
 
         try {
-          await offlineOrdersCache.updateOrder(offlineOrder.offlineId, { syncing: true });
+          await offlineOrdersCache.updateOrder(offlineOrder.offlineId, { syncing: true }, get().restaurantId);
           set((state) => ({
             ordersQueue: state.ordersQueue.map((o) =>
               o.offlineId === offlineOrder.offlineId ? { ...o, syncing: true } : o
@@ -185,9 +182,10 @@ export const useOfflineCartStore = create(
           }
 
           const response = await axios.post(endpoint, payload);
-          const realOrder = response.data.order; // ✅ Updated to get the order object
+          const result = unwrapApiData(response.data);
+          const realOrder = result?.order || result;
 
-          await offlineOrdersCache.removeOrder(offlineOrder.offlineId);
+          await offlineOrdersCache.removeOrder(offlineOrder.offlineId, get().restaurantId);
           set((state) => ({
             ordersQueue: state.ordersQueue.filter(
               (o) => o.offlineId !== offlineOrder.offlineId
@@ -202,14 +200,11 @@ export const useOfflineCartStore = create(
                 order: realOrder,
                 room: get().restaurantId,
               });
-              console.log("✅ Emitted order-placed event for synced order:", realOrder.id);
             } else {
-              // For status updates, use the appropriate event type
               get().socket.emit(eventType, {
                 order: realOrder,
                 room: get().restaurantId,
               });
-              console.log(`✅ Emitted ${eventType} event for synced order:`, realOrder.id);
             }
           }
 
@@ -218,9 +213,9 @@ export const useOfflineCartStore = create(
           const updatedOrderData = {
             syncing: false,
             syncAttempts: (offlineOrder.syncAttempts || 0) + 1,
-            lastError: error.response?.data?.message || error.message,
+            lastError: getApiErrorMessage(error, error.message),
           };
-          await offlineOrdersCache.updateOrder(offlineOrder.offlineId, updatedOrderData);
+          await offlineOrdersCache.updateOrder(offlineOrder.offlineId, updatedOrderData, get().restaurantId);
           set((state) => ({
             ordersQueue: state.ordersQueue.map((o) =>
               o.offlineId === offlineOrder.offlineId
@@ -245,7 +240,7 @@ export const useOfflineCartStore = create(
       // ========== UTILITY FUNCTIONS ==========
       clearQueue: async () => {
         set({ ordersQueue: [] });
-        await offlineOrdersCache.clearOrders();
+        await offlineOrdersCache.clearOrders(get().restaurantId);
       },
     }),
     {

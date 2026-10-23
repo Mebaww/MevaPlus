@@ -2,17 +2,12 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Box,
   ChefHat,
   ChevronDown,
-  HandPlatter,
   LayoutDashboard,
   LogOut,
   Settings,
-  UserCogIcon,
   Users,
-  BarChart3,
-  ClipboardList,
 } from "lucide-react";
 
 import {
@@ -45,7 +40,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useSession, signOut } from "next-auth/react";
+import { useSession } from "next-auth/react";
+import { logout } from "@/lib/logout";
 import { ModeToggle } from "@/components/mode-toggle";
 import { MdPointOfSale } from "react-icons/md";
 import { AvatarInitials } from "@/components/shared/avatar-initials";
@@ -58,9 +54,7 @@ const ROUTES = {
     menuCategories: "/owner/setup/categories",
     menuTables: "/owner/setup/tables",
     addons: "/owner/setup/addons",
-    teamMembers: "/owner/team/",
-    teamPermissions: "/owner/team/permissions",
-    inventory: "/owner/inventory",
+    teamMembers: "/owner/team",
     settings: "/owner/settings",
   },
   manager: {
@@ -69,8 +63,7 @@ const ROUTES = {
     menuCategories: "/manager/setup/categories",
     menuTables: "/manager/setup/tables",
     addons: "/manager/setup/addons",
-    teamMembers: "/manager/setup/team/",
-    inventory: "/manager/inventory",
+    teamMembers: "/manager/setup/team",
   }
 };
 
@@ -83,20 +76,22 @@ export function AppSidebar({ user }) {
   const router = useRouter();
   
   const userRole = user?.role;
-  const routes = ROUTES[userRole];
-  console.log("User Role:", userRole);
+  const routes = ROUTES[userRole] || ROUTES.owner;
 
-  const normalize = (path) => path.replace(/\/+$/, "");
-  const isPathActive = (path) => {
-    if (!mounted) return false;
-    return normalize(pathname) === normalize(path);
-  };
+  const normalize = React.useCallback((path) => (path ? String(path).replace(/\/+$/, "") : ""), []);
+  const isPathActive = React.useCallback(
+    (path) => {
+      if (!mounted || !path) return false;
+      return normalize(pathname) === normalize(path);
+    },
+    [mounted, pathname, normalize]
+  );
 
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
   const [isTeamOpen, setIsTeamOpen] = React.useState(false);
 
   React.useEffect(() => {
-    if (mounted) {
+    if (mounted && routes) {
       // Menu collapsible logic
       setIsMenuOpen(
         isPathActive(routes.menu) ||
@@ -107,13 +102,10 @@ export function AppSidebar({ user }) {
       
       // Team collapsible logic only for owner
       if (userRole === 'owner') {
-        setIsTeamOpen(
-          isPathActive(routes.teamMembers) || 
-          (routes.teamPermissions && isPathActive(routes.teamPermissions))
-        );
+        setIsTeamOpen(isPathActive(routes.teamMembers));
       }
     }
-  }, [mounted, pathname, routes, userRole]);
+  }, [mounted, routes, userRole, isPathActive]);
 
   const isParentActive = (parentRoute, subRoutes) => {
     if (!mounted) return false;
@@ -254,11 +246,7 @@ export function AppSidebar({ user }) {
                           "group flex w-full items-center justify-between gap-1 rounded-md px-2 py-1.5 transition",
                           hoverClass,
                           mounted &&
-                            isParentActive(routes.teamMembers, 
-                              routes.teamPermissions 
-                                ? [routes.teamMembers, routes.teamPermissions]
-                                : [routes.teamMembers]
-                            ) &&
+                            isParentActive(routes.teamMembers, [routes.teamMembers]) &&
                             activeClass
                         )}
                       >
@@ -285,23 +273,6 @@ export function AppSidebar({ user }) {
                             Members
                           </Link>
                         </SidebarMenuSubItem>
-                        {/* Permissions only for owner */}
-                        {routes.teamPermissions && (
-                          <SidebarMenuSubItem>
-                            <Link
-                              href={routes.teamPermissions}
-                              className={cn(
-                                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
-                                hoverClass,
-                                mounted &&
-                                  isPathActive(routes.teamPermissions) &&
-                                  activeClass
-                              )}
-                            >
-                              Permissions
-                            </Link>
-                          </SidebarMenuSubItem>
-                        )}
                       </SidebarMenuSub>
                     </CollapsibleContent>
                   </SidebarMenuItem>
@@ -324,23 +295,6 @@ export function AppSidebar({ user }) {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               )}
-
-              {/* Inventory */}
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild>
-                  <Link
-                    href={routes.inventory}
-                    className={cn(
-                      "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
-                      hoverClass,
-                      mounted && isPathActive(routes.inventory) && activeClass
-                    )}
-                  >
-                    <Box className="h-4 w-4" />
-                    Inventory
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
 
               {/* Settings - Only for owner */}
               {userRole === 'owner' && routes.settings && (
@@ -408,9 +362,7 @@ export function AppSidebar({ user }) {
               </a>
             </DropdownMenuItem>
             <DropdownMenuItem
-              onClick={() =>
-                signOut({ redirect: false }).then(() => router.push("/login"))
-              }
+              onClick={() => logout(router)}
             >
               <div className="flex gap-2">
                 <LogOut className="text-foreground" />

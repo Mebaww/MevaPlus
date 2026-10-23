@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Settings, Loader2 } from "lucide-react";
 import { ModeToggle } from "@/components/mode-toggle";
-import ResponsiveLayout from "@/components/layouts/ResponsiveLayouts";
+import ResponsiveLayout from "@/components/layouts/ResponsiveLayout";
 import { AvatarInitials } from "@/components/shared/avatar-initials";
 import axios from "axios";
 import { toast } from "react-hot-toast";
@@ -30,9 +30,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { signOut } from "next-auth/react";
+import { logout } from "@/lib/logout";
+import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
+import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
 
 export default function ProfilePage() {
+  const router = useRouter();
+  const { update } = useSession();
   const [user, setUser] = useState(null);
   const [settings, setSettings] = useState(null);
   const [changedFields, setChangedFields] = useState({});
@@ -46,10 +51,11 @@ export default function ProfilePage() {
     const fetchData = async () => {
       try {
         const res = await axios.get("/api/user/info");
-        setSettings(res.data);
-        setUser(res.data.user);
+        const data = unwrapApiData(res.data);
+        setSettings(data);
+        setUser(data.user);
       } catch (err) {
-        toast.error("Failed to load user profile.");
+        toast.error(getApiErrorMessage(err, "Failed to load user profile."));
       } finally {
         setLoading(false);
       }
@@ -71,7 +77,7 @@ export default function ProfilePage() {
       setChangedFields({});
       toast.success("Preferences updated");
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to save preferences");
+      toast.error(getApiErrorMessage(err, "Failed to save preferences"));
     } finally {
       setSavingSettings(false);
     }
@@ -82,16 +88,17 @@ export default function ProfilePage() {
     if (data.newPassword !== data.confirmPassword) {
       return toast.error("New passwords do not match.");
     }
-    if (data.newPassword.length < 6) {
-      return toast.error("Password must be at least 6 characters.");
+    if (data.newPassword.length < 8) {
+      return toast.error("Password must be at least 8 characters.");
     }
     setChangingPassword(true);
     try {
       await axios.post("/api/user/changePassword", data);
+      await update();
       toast.success("Password updated successfully!");
       closeDialog();
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to change password");
+      toast.error(getApiErrorMessage(err, "Failed to change password"));
     } finally {
       setChangingPassword(false);
     }
@@ -109,7 +116,7 @@ export default function ProfilePage() {
       toast.success("PIN updated successfully!");
       closeDialog();
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to change PIN");
+      toast.error(getApiErrorMessage(err, "Failed to change PIN"));
     } finally {
       setChangingPin(false);
     }
@@ -154,7 +161,7 @@ export default function ProfilePage() {
               </div>
             </CardContent>
             <CardFooter className={'flex justify-end'}>
-              <Button variant="ghost" onClick={()=>signOut()} className={'text-destructive'}>
+              <Button variant="ghost" onClick={() => logout(router)} className={'text-destructive'}>
                 Logout
               </Button>
             </CardFooter>

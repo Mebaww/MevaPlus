@@ -34,6 +34,7 @@ import { Button } from "@/components/ui/button";
 import AddOnModal from "../../shared/Cart/addOnModal";
 import ViewOrderDialog from "./ViewOrderDialog";
 import { useCartStore } from "@/lib/store/cart";
+import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
 
 export default function TableActionDialog({
   open,
@@ -126,14 +127,15 @@ export default function TableActionDialog({
   };
 
   // Mark visit as paid
-  const handleMarkAsPaid = async (paymentType) => {
+  const handleMarkAsPaid = async (paymentType, verificationId) => {
     if (!selectedVisit) return;
     setLoading(true);
     try {
-      const { data } = await axios.patch(
-        `/api/order/approve/cashier/${selectedVisit.id}/`,
-        { paymentType }
+      const response = await axios.patch(
+        `/api/order/approve/cashier/${selectedVisit.id}`,
+        { paymentType, verificationId }
       );
+      const data = unwrapApiData(response.data);
       setSelectedVisit(data.visit);
       if (socket && isConnected) {
         socket.emit("visit-paid", { visit: data.visit, room: restaurantId });
@@ -142,7 +144,7 @@ export default function TableActionDialog({
       setShowPaymentDialog(false);
     } catch (err) {
       console.error("Mark as paid failed", err);
-      toast.error(err?.response?.data?.error || "Failed to mark visit as paid");
+      toast.error(getApiErrorMessage(err, "Failed to mark visit as paid"));
     } finally {
       if (isMounted.current) setLoading(false);
     }
@@ -160,9 +162,8 @@ export default function TableActionDialog({
 
     setLoading(true);
     try {
-      const { data: updatedOrder } = await axios.post("/api/order/cancel", {
-        orderId,
-      });
+      const response = await axios.post("/api/order/cancel", { orderId });
+      const updatedOrder = unwrapApiData(response.data);
 
       // Emit as order-status-update with cancelled status
       if (socket && isConnected) {
@@ -191,7 +192,7 @@ export default function TableActionDialog({
 
     } catch (err) {
       console.error("Cancel failed", err);
-      toast.error(err?.response?.data?.error || "Cancel failed");
+      toast.error(getApiErrorMessage(err, "Cancel failed"));
     } finally {
       if (isMounted.current) setLoading(false);
     }
@@ -201,15 +202,15 @@ export default function TableActionDialog({
   const handleReleaseTable = async () => {
     if (!selectedVisit) return;
 
-    //  Waiters can only release paid tables
-    if (session?.user?.role === "waiter" && selectedVisit.status !== "paid") {
+    // Tables can only be released after payment is completed
+    if (selectedVisit.status !== "paid") {
       toast.error("You can only release a table after payment is completed.");
       return;
     }
 
     setLoading(true);
     try {
-      const { data } = await axios.post("/api/order/complete", {
+      await axios.post("/api/order/complete", {
         visitId: selectedVisit.id,
       });
       if (socket && isConnected) {
@@ -219,7 +220,7 @@ export default function TableActionDialog({
       onClose();
     } catch (err) {
       console.error("Release table failed", err);
-      toast.error(err?.response?.data?.error || "Failed to release table");
+      toast.error(getApiErrorMessage(err, "Failed to release table"));
     } finally {
       if (isMounted.current) setLoading(false);
     }

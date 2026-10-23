@@ -1,47 +1,61 @@
+"use client";
 
 import { useEffect, useState } from "react";
 import { io } from "socket.io-client";
 
-const SOCKET_URL = process.env.NODE_ENV === "development" ? "http://localhost:4000" : process.env.NEXT_PUBLIC_SOCKET_URL;
-const socket = io(SOCKET_URL, {
+const SOCKET_URL =
+  process.env.NEXT_PUBLIC_SOCKET_URL ||
+  (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "");
+
+const socket = io(SOCKET_URL || (typeof window !== "undefined" ? window.location.origin : "http://localhost:4000"), {
   transports: ["websocket"],
-  autoConnect: false, 
+  autoConnect: false,
 });
 
+let activeSubscribers = 0;
+
 export function useSocket(roomId) {
-  const [isConnected, setIsConnected] = useState(false);
+  const [isConnected, setIsConnected] = useState(socket.connected);
 
   useEffect(() => {
-    // Manually connect the socket when the component mounts
-    if (!socket.connected) {
-      socket.connect();
-    }
+    activeSubscribers += 1;
 
-    // Event listeners to manage the connection state
     const onConnect = () => {
       setIsConnected(true);
-      console.log(`✅ Socket connected with ID: ${socket.id}`);
-      // Emit the 'join' event as soon as we connect
       if (roomId) {
         socket.emit("join", roomId);
-        console.log(`✅ Joined room: ${roomId}`);
       }
     };
-    
+
     const onDisconnect = () => {
       setIsConnected(false);
-      console.log(`❌ Socket disconnected.`);
     };
 
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
-    
+
+    if (socket.connected) {
+      setIsConnected(true);
+      if (roomId) {
+        socket.emit("join", roomId);
+      }
+    } else {
+      socket.connect();
+    }
 
     return () => {
-    
+      activeSubscribers -= 1;
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
-      socket.disconnect();
+
+      if (roomId && socket.connected) {
+        socket.emit("leave", roomId);
+      }
+
+      if (activeSubscribers <= 0) {
+        activeSubscribers = 0;
+        socket.disconnect();
+      }
     };
   }, [roomId]);
 

@@ -1,97 +1,144 @@
-import { authOptions } from "@/lib/authOptions";
-import { getServerSession } from "next-auth";
 import prisma from "@/lib/prisma";
-import { NextResponse } from "next/server";
+import { canTransitionOrder } from "@/lib/order-status";
+import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
+
+const ALLOWED_ROLES = ["cashier", "owner", "manager"];
+const ALLOWED_STATUSES = new Set(["preparing", "ready", "served", "cancelled"]);
+
+const ORDER_INCLUDE = {
+  items: {
+    where: { isVoided: false },
+    include: {
+      dish: true,
+      addOns: true,
+      modifierSelections: true,
+    },
+  },
+  table: true,
+  user: { select: { name: true, role: true } },
+};
 
 export async function PATCH(req) {
-  const session = await getServerSession(authOptions);
-  const restaurantId = session?.user?.restaurantId;
-  const allowedRoles = ["cashier", "owner", "manager"];
+  const context = await requireTenant(ALLOWED_ROLES);
+  if (context.error) return context.error;
 
-  if (!session || !allowedRoles.includes(session.user.role)) {
-    return new Response("Unauthorized", { status: 403 });
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return jsonError("Invalid JSON body", 400);
+  }
+
+  const orderId = toPositiveInt(body?.orderId);
+  const requestedVisitId = body?.visitId === undefined ? null : toPositiveInt(body.visitId);
+  const newStatus = body?.newStatus;
+
+  if (!orderId) return jsonError("Invalid order ID", 400);
+  if (!newStatus || !ALLOWED_STATUSES.has(newStatus)) {
+    return jsonError("Invalid order status", 400);
+  }
+
+  const existingOrder = await prisma.order.findFirst({
+    where: { id: orderId, restaurantId: context.restaurantId },
+    include: { visit: { select: { id: true, status: true, tableId: true } } },
+  });
+
+  if (!existingOrder) return jsonError("Order not found", 404);
+  if (requestedVisitId && requestedVisitId !== existingOrder.visitId) {
+    return jsonError("Order does not belong to this visit", 400);
+  }
+  if (["paid", "closed"].includes(existingOrder.visit.status)) {
+    return jsonError("Cannot change orders on a paid or closed visit", 400);
+  }
+
+  if (existingOrder.status === newStatus) {
+    const order = await prisma.order.findFirst({
+      where: { id: orderId, restaurantId: context.restaurantId },
+      include: ORDER_INCLUDE,
+    });
+    return jsonSuccess(order);
+  }
+
+  if (!canTransitionOrder(existingOrder.status, newStatus)) {
+    return jsonError(
+      `Cannot change order from ${existingOrder.status} to ${newStatus}`,
+      400
+    );
   }
 
   try {
-    const { orderId, newStatus, visitId } = await req.json();
-
-    // Ensure the visit belongs to this restaurant
-    const visit = await prisma.visit.findUnique({
-      where: { id: visitId },
-      select: { restaurantId: true, tableId: true },
-    });
-
-    if (!visit || visit.restaurantId !== restaurantId) {
-      return NextResponse.json({ error: "Visit not found" }, { status: 404 });
-    }
-
-    // If served → move visit to billing
-    if (newStatus === "served") {
-      await prisma.visit.update({
-        where: { id: visitId },
-        data: { status: "billing" },
-      });
-    }
-
-    // Update the order
-    const updatedOrder = await prisma.order.update({
-      where: {
-        id: orderId,
-        visitId: visitId, 
-      },
-      data: { status: newStatus },
-      include: {
-        items: {
-          where: {isVoided: false},
-          include: {
-            dish: true,
-            addOns: true,
-            modifierSelections: true,
-          },
+    const order = await prisma.$transaction(async (tx) => {
+      const updated = await tx.order.updateMany({
+        where: {
+          id: orderId,
+          restaurantId: context.restaurantId,
+          status: existingOrder.status,
         },
-        table: true,
-        user: {
-          select: { name: true, role: true },
-        },
-      },
-    });
-
-    // If cancelled → check whether other orders exist
-    if (newStatus === "cancelled") {
-      const remainingOrders = await prisma.order.findMany({
-        where: { visitId },
-        select: { status: true },
+        data: { status: newStatus },
       });
 
-      const hasActiveOrders = remainingOrders.some(
-        (o) => o.status !== "cancelled" && o.status !== "completed" 
-      );
+      if (updated.count !== 1) throw new Error("STATUS_CONFLICT");
 
-      // If no active orders remain → close visit + free table
-      if (!hasActiveOrders) {
-        await prisma.visit.update({
-          where: { id: visitId },
-          data: {
-            endedAt: new Date(),
-            status: "closed",
+      if (newStatus === "served") {
+        await tx.visit.updateMany({
+          where: {
+            id: existingOrder.visitId,
+            restaurantId: context.restaurantId,
+            status: { notIn: ["paid", "closed"] },
           },
+          data: { status: "billing" },
+        });
+      }
+
+      if (newStatus === "cancelled") {
+        await tx.orderItem.updateMany({
+          where: { orderId },
+          data: { isVoided: true },
         });
 
-        if (visit.tableId) {
-          await prisma.table.update({
-            where: { id: visit.tableId },
-            data: { status: "available" },
+        const remainingOrders = await tx.order.findMany({
+          where: {
+            visitId: existingOrder.visitId,
+            restaurantId: context.restaurantId,
+          },
+          select: { status: true },
+        });
+
+        const allCancelled =
+          remainingOrders.length > 0 &&
+          remainingOrders.every((entry) => entry.status === "cancelled");
+
+        if (allCancelled) {
+          await tx.visit.updateMany({
+            where: {
+              id: existingOrder.visitId,
+              restaurantId: context.restaurantId,
+              status: { notIn: ["paid", "closed"] },
+            },
+            data: { status: "closed", endedAt: new Date() },
           });
+
+          if (existingOrder.visit.tableId) {
+            await tx.table.update({
+              where: { id: existingOrder.visit.tableId },
+              data: { status: "available" },
+            });
+          }
         }
       }
-    }
 
-    return NextResponse.json(updatedOrder, { status: 200 });
-  } catch (err) {
-    console.error("Failed to update order status:", err);
-    return NextResponse.json(
-      { error: "Failed to update order status" },
-      { status: 500 }
-    );
+      return tx.order.findFirst({
+        where: { id: orderId, restaurantId: context.restaurantId },
+        include: ORDER_INCLUDE,
+      });
+    });
+
+    return jsonSuccess(order);
+  } catch (error) {
+    if (error?.message === "STATUS_CONFLICT") {
+      return jsonError("Order status changed. Refresh and try again.", 409);
+    }
+    console.error("Failed to update order status:", error);
+    return jsonError("Failed to update order status", 500);
   }
 }

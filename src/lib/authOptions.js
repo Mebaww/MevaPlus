@@ -1,6 +1,7 @@
 import Credentials from "next-auth/providers/credentials";
 import prisma from "./prisma";
 import bcrypt from "bcrypt";
+import { rateLimit } from "@/lib/rate-limit";
 
 
 export const authOptions = {
@@ -16,8 +17,17 @@ export const authOptions = {
           throw new Error("Email and password are required");
         }
 
+        const email = String(credentials.email).trim().toLowerCase();
+        const limit = rateLimit(`login:${email}`, {
+          windowMs: 15 * 60 * 1000,
+          max: 10,
+        });
+        if (!limit.allowed) {
+          throw new Error("Too many login attempts. Please try again later.");
+        }
+
         const user = await prisma.user.findUnique({
-          where: { email: credentials.email },
+          where: { email },
           include: {
             restaurant: {
               select: {
@@ -29,8 +39,11 @@ export const authOptions = {
         });
 
         if (!user) {
-        
           throw new Error("Invalid credentials");
+        }
+
+        if (user.isDeleted) {
+          throw new Error("Account has been deactivated. Please contact your manager.");
         }
 
         if (!user.password) {
@@ -51,6 +64,7 @@ export const authOptions = {
           restaurantId: user.restaurantId,
           restaurantName: user.restaurant?.name || null,
           logo: user.restaurant?.logo || null,
+          sessionVersion: user.sessionVersion,
         };
       },
     }),
@@ -66,15 +80,12 @@ export const authOptions = {
   
   session: {
     strategy: "jwt",
-    maxAge: 30 * 24 * 60 * 60, // 30 days
-    // For mobile apps, consider using database sessions instead of JWT
-    // updateAge: 24 * 60 * 60, // Update session every 24 hours
+    maxAge: 8 * 60 * 60,
+    updateAge: 30 * 60,
   },
-  
-  // For mobile app compatibility
+
   jwt: {
-    // You might want to increase this for mobile apps
-    maxAge: 30 * 24 * 60 * 60, // 30 days
+    maxAge: 8 * 60 * 60,
   },
   
   callbacks: {
@@ -88,6 +99,45 @@ export const authOptions = {
         token.restaurantId = user.restaurantId;
         token.restaurantName = user.restaurantName;
         token.logo = user.logo;
+        token.sessionVersion = user.sessionVersion;
+        token.lastValidated = Date.now();
+      }
+
+      // Revalidate active sessions at most once per minute so password changes,
+      // deactivation, and role changes invalidate existing tokens.
+      if (
+        !user &&
+        token.id &&
+        (!token.lastValidated || Date.now() - token.lastValidated > 60_000)
+      ) {
+        try {
+          const dbUser = await prisma.user.findUnique({
+            where: { id: token.id },
+            include: {
+              restaurant: { select: { name: true, logo: true } },
+            },
+          });
+
+          if (
+            !dbUser ||
+            dbUser.isDeleted ||
+            dbUser.sessionVersion !== token.sessionVersion
+          ) {
+            return {};
+          }
+
+          token.name = dbUser.name;
+          token.email = dbUser.email;
+          token.role = dbUser.role;
+          token.restaurantId = dbUser.restaurantId;
+          token.restaurantName = dbUser.restaurant?.name || null;
+          token.logo = dbUser.restaurant?.logo || null;
+          token.sessionVersion = dbUser.sessionVersion;
+          token.lastValidated = Date.now();
+        } catch (error) {
+          console.error("Error validating session:", error);
+          return {};
+        }
       }
 
       // Refresh user data from database on update
@@ -105,7 +155,7 @@ export const authOptions = {
             },
           });
 
-          if (dbUser) {
+          if (dbUser && !dbUser.isDeleted) {
             token.id = dbUser.id;
             token.name = dbUser.name;
             token.email = dbUser.email;
@@ -113,8 +163,10 @@ export const authOptions = {
             token.restaurantId = dbUser.restaurantId;
             token.restaurantName = dbUser.restaurant?.name || null;
             token.logo = dbUser.restaurant?.logo || null;
+            token.sessionVersion = dbUser.sessionVersion;
+            token.lastValidated = Date.now();
           } else {
-            // User not found in database
+            // User not found or deactivated
             return {};
           }
         } catch (error) {
@@ -136,6 +188,7 @@ export const authOptions = {
           restaurantId: token.restaurantId,
           restaurantName: token.restaurantName,
           logo: token.logo,
+          sessionVersion: token.sessionVersion,
         };
       } else {
         session.user = null;

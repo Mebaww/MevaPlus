@@ -1,118 +1,117 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/authOptions";
+import { randomBytes } from "crypto";
 import prisma from "@/lib/prisma";
-import { NextResponse } from "next/server";
 import { sendEmail } from "@/lib/email";
 import InviteEmployeeEmail from "@/components/email/InviteEmployeeEmail";
+import { getClientIp, jsonError, jsonSuccess, requireTenant, toBoundedString } from "@/lib/api";
+import { rateLimit } from "@/lib/rate-limit";
+
+const ALLOWED_ROLES = ["owner", "manager"];
+const INVITABLE_ROLES = new Set(["waiter", "kitchen", "manager", "cashier"]);
 
 export async function POST(req) {
-  const session = await getServerSession(authOptions);
+  const context = await requireTenant(ALLOWED_ROLES);
+  if (context.error) return context.error;
 
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
+  const { session, restaurantId } = context;
+  const limit = rateLimit(`invite:create:${session.user.id}:${getClientIp(req)}`, {
+    windowMs: 60 * 60 * 1000,
+    max: 30,
+  });
+  if (!limit.allowed) {
+    return jsonError("Too many invitations. Please try again later.", 429, {
+      headers: { "Retry-After": String(limit.retryAfterSeconds) },
+    });
   }
 
-  // Roles allowed to invite
-  const allowedRoles = ["owner", "manager"];
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return jsonError("Invalid JSON body", 400);
   }
 
-  const { email, role } = await req.json();
+  const email = toBoundedString(body?.email, { min: 3, max: 100 })?.toLowerCase();
+  const role = toBoundedString(body?.role, { min: 1, max: 20 });
 
-  const validRoles = ["waiter", "kitchen", "manager", "cashier"];
-  if (!validRoles.includes(role)) {
-    return NextResponse.json({ error: "Invalid role" }, { status: 400 });
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return jsonError("A valid email address is required", 400);
+  }
+  if (!role || !INVITABLE_ROLES.has(role)) {
+    return jsonError("Invalid role", 400);
   }
 
-  const restaurantId = session.user.restaurantId;
-  if (!restaurantId) {
-    return NextResponse.json({ error: "Missing Business ID" }, { status: 400 });
-  }
-
-  // 🔒 Block managers from inviting other managers
   if (session.user.role === "manager" && role === "manager") {
-    return NextResponse.json(
-      { error: "Managers cannot invite other managers." },
-      { status: 403 }
-    );
+    return jsonError("Managers cannot invite other managers", 403);
   }
 
   try {
-    const existingUser = await prisma.user.findUnique({ where: { email } });
+    const existingUser = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true },
+    });
     if (existingUser) {
-      return NextResponse.json(
-        { error: "User already exists" },
-        { status: 409 }
-      );
+      return jsonError("A user with this email already exists", 409);
     }
 
-    const latestInvite = await prisma.invite.findFirst({
-      where: { email, restaurantId },
-      orderBy: { createdAt: "desc" },
-    });
-
+    const latestInvite = await prisma.invite.findUnique({ where: { email } });
     const now = new Date();
 
     if (latestInvite) {
-      const isExpired = latestInvite.expiresAt && now > latestInvite.expiresAt;
-
-      if (latestInvite.accepted) {
-        return NextResponse.json(
-          { error: "This invite has already been accepted." },
-          { status: 409 }
-        );
+      if (latestInvite.restaurantId !== restaurantId) {
+        return jsonError("An invitation already exists for this email", 409);
       }
-
+      const isExpired = !latestInvite.expiresAt || now > latestInvite.expiresAt;
+      if (latestInvite.accepted) {
+        return jsonError("This invite has already been accepted", 409);
+      }
       if (!isExpired) {
-        return NextResponse.json(
-          {
-            error: "An active invite already exists for this user.",
-            inviteId: latestInvite.id,
-          },
-          { status: 409 }
-        );
+        return jsonError("An active invite already exists for this email", 409);
       }
     }
 
-    const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000); // 7 days
+    const token = randomBytes(32).toString("base64url");
+    const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
 
-    const newInvite = await prisma.invite.create({
-      data: {
-        email,
-        role,
-        restaurantId,
-        expiresAt,
-      },
-    });
+    const invite = latestInvite
+      ? await prisma.invite.update({
+          where: { id: latestInvite.id },
+          data: { role, restaurantId, expiresAt, accepted: false, token },
+        })
+      : await prisma.invite.create({
+          data: { email, role, restaurantId, expiresAt, token },
+        });
 
-    const inviteLink = `${process.env.NEXT_PUBLIC_APP_URL}/invite/register?token=${newInvite.id}`;
+    const configuredAppUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL;
+    const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
+    const proto = req.headers.get("x-forwarded-proto") || "https";
+    const origin =
+      configuredAppUrl ||
+      (host ? `${proto}://${host}` : null) ||
+      "http://localhost:3000";
+    const baseUrl = origin.replace(/\/$/, "");
+    const inviteLink = `${baseUrl}/invite/register?token=${encodeURIComponent(invite.token)}`;
 
     const emailComponent = InviteEmployeeEmail({
       email,
       role,
       restaurantName: session.user.restaurantName || "Your Restaurant",
       inviteLink,
-      logoUrl:
-        session.user.logo ||
-        `${process.env.NEXT_PUBLIC_APP_URL}/default-logo.png`,
+      logoUrl: session.user.logo || `${baseUrl}/default-logo.png`,
     });
 
-    await sendEmail({
-      to: email,
-      subject: "You’ve been invited to MevaPlus!",
-      react: emailComponent,
-    });
+    try {
+      await sendEmail({
+        to: email,
+        subject: "You've been invited to MevaPlus!",
+        react: emailComponent,
+      });
+    } catch (emailError) {
+      console.warn("Invite email could not be sent:", emailError);
+    }
 
-    return NextResponse.json(
-      { success: true, invite: newInvite },
-      { status: 201 }
-    );
+    return jsonSuccess({ invite, inviteLink }, { status: 201 });
   } catch (error) {
     console.error("Invite creation error:", error);
-    return NextResponse.json(
-      { error: "Internal Server Error" },
-      { status: 500 }
-    );
+    return jsonError("Failed to create invitation", 500);
   }
 }

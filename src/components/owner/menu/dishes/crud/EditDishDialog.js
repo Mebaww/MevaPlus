@@ -78,7 +78,6 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
 
     const dataToSend = {};
     const parsedData = parsed.data;
-    console.log("parsedData: ", parsedData);
 
     // Check for changes in each field and add to dataToSend if changed
     if (parsedData.name !== (dish.name || "")) {
@@ -113,7 +112,6 @@ export function EditDishDialog({ dish, categories, onUpdate }) {
       setIsOpen(false);
       return;
     }
-    console.log("Data to send", dataToSend);
     try {
       await axios.patch(`/api/admin/setup/dishes/${dish.id}`, dataToSend);
       toast.success("Dish updated!");

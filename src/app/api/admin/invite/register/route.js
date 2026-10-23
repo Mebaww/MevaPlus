@@ -1,89 +1,113 @@
-import { NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
 import bcrypt from "bcrypt";
+import prisma from "@/lib/prisma";
+import { inviteSignupSchema } from "@/lib/schema/auth";
+import { getClientIp, jsonError, jsonSuccess } from "@/lib/api";
+import { rateLimit } from "@/lib/rate-limit";
 
 export async function POST(req) {
+  const limit = rateLimit(`invite:register:${getClientIp(req)}`, {
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+  });
+  if (!limit.allowed) {
+    return jsonError("Too many registration attempts. Please try again later.", 429, {
+      headers: { "Retry-After": String(limit.retryAfterSeconds) },
+    });
+  }
+
+  let body;
   try {
-    const body = await req.json();
-    const { email, name, phone, password, pinCode } = body;
+    body = await req.json();
+  } catch {
+    return jsonError("Invalid JSON body", 400);
+  }
 
-    // Validate required fields (except pinCode for now)
-    if (!email || !name || !phone || !password) {
-      return NextResponse.json(
-        { error: "Missing fields" },
-        { status: 400 }
-      );
-    }
+  if (typeof body?.token !== "string" || body.token.length < 20 || body.token.length > 200) {
+    return jsonError("Invalid invitation token", 400);
+  }
 
-    // Find the invite
+  const parsed = inviteSignupSchema.safeParse(body);
+  if (!parsed.success) {
+    return jsonError("Validation failed", 400, {
+      details: parsed.error.issues.map((issue) => ({
+        field: issue.path.join("."),
+        message: issue.message,
+      })),
+    });
+  }
+
+  const { name, phone, password, pinCode } = parsed.data;
+
+  try {
     const invite = await prisma.invite.findUnique({
-      where: { email },
+      where: { token: body.token },
     });
 
     if (!invite || invite.accepted) {
-      return NextResponse.json(
-        { error: "Invalid or already accepted invite" },
-        { status: 400 }
-      );
+      return jsonError("Invalid or already accepted invitation", 400);
+    }
+    if (invite.expiresAt && new Date() > invite.expiresAt) {
+      return jsonError("This invitation has expired. Please contact your manager.", 400);
     }
 
-    // If the role requires a pinCode, enforce it
-    if (invite.role !== "manager" && !pinCode) {
-      return NextResponse.json(
-        { error: "PIN is required for this role" },
-        { status: 400 }
-      );
+    if (invite.role !== "manager" && !/^\d{4,6}$/.test(String(pinCode || ""))) {
+      return jsonError("A 4-6 digit PIN is required for this role", 400);
     }
 
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    // Hash pinCode if provided, otherwise keep null
-    let hashedPin = null;
-    if (pinCode) {
-      hashedPin = await bcrypt.hash(pinCode.toString(), 10);
+    const existingUser = await prisma.user.findUnique({
+      where: { email: invite.email },
+      select: { id: true },
+    });
+    if (existingUser) {
+      return jsonError("An account with this email already exists", 409);
     }
 
-    // Create user + settings + update invite in a transaction
+    const hashedPassword = await bcrypt.hash(password, 12);
+    const hashedPin = pinCode ? await bcrypt.hash(String(pinCode), 12) : null;
+
     const result = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.invite.updateMany({
+        where: {
+          token: body.token,
+          accepted: false,
+          ...(invite.expiresAt ? { expiresAt: { gt: new Date() } } : {}),
+        },
+        data: { accepted: true, name },
+      });
+
+      if (claimed.count !== 1) {
+        throw new Error("INVITE_ALREADY_USED");
+      }
+
       const user = await tx.user.create({
         data: {
           name,
-          email,
+          email: invite.email,
           personalPhone: phone,
           password: hashedPassword,
-          pinCode: hashedPin, // null for managers
+          pinCode: hashedPin,
           role: invite.role,
           restaurantId: invite.restaurantId,
         },
       });
 
-      const userSettings = await tx.userSettings.create({
-        data: {
-          user: {
-            connect: { id: user.id },
-          },
-        },
-      });
+      await tx.userSettings.create({ data: { userId: user.id } });
 
-      // Mark invite as accepted
-      await tx.invite.update({
-        where: { email },
-        data: { accepted: true, name },
-      });
-
-      return { user, userSettings };
+      return user;
     });
 
-    return NextResponse.json({
-      message: "User registered successfully",
-      userId: result.user.id,
-    });
-  } catch (err) {
-    console.error("Register error:", err);
-    return NextResponse.json(
-      { error: "Something went wrong" },
-      { status: 500 }
+    return jsonSuccess(
+      { userId: result.id },
+      { message: "User registered successfully" }
     );
+  } catch (error) {
+    if (error?.message === "INVITE_ALREADY_USED") {
+      return jsonError("Invalid or already accepted invitation", 409);
+    }
+    if (error?.code === "P2002") {
+      return jsonError("An account with this email already exists", 409);
+    }
+    console.error("Invite registration error:", error);
+    return jsonError("Something went wrong during registration", 500);
   }
 }

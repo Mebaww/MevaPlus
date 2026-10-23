@@ -10,9 +10,10 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import InviteMembersForm from "@/components/owner/invites/InviteMembersForm";
-import InvitationCard from "@/components/owner/invites/InvitaionCard";
+import InvitationCard from "@/components/owner/invites/InvitationCard";
 import EmployeesCard from "@/components/owner/invites/EmployeesCard";
 import { useRouter } from "next/navigation";
+import { getApiErrorMessage } from "@/lib/api-client";
 
 export default function TeamManagementClient({
   invitations,
@@ -30,7 +31,7 @@ export default function TeamManagementClient({
       router.refresh();
     } catch (err) {
       console.error(err);
-      toast.error("Failed to edit employee");
+      toast.error(getApiErrorMessage(err, "Failed to edit employee"));
     }
   };
 
@@ -41,7 +42,7 @@ export default function TeamManagementClient({
       router.refresh();
     } catch (err) {
       console.error(err);
-      toast.error("Failed to remove employee");
+      toast.error(getApiErrorMessage(err, "Failed to remove employee"));
       router.refresh();
     }
   };
@@ -51,7 +52,7 @@ export default function TeamManagementClient({
       toast.success("Invitation removed");
       router.refresh();
     } catch (error) {
-      toast.error("Failed to delete invitation");
+      toast.error(getApiErrorMessage(error, "Failed to delete invitation"));
     }
   };
 

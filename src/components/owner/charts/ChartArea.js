@@ -36,6 +36,12 @@ export function ChartAreaInteractive({ chartData }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentTimeRange = searchParams.get("timeRange") || "7d";
+  const granularity =
+    currentTimeRange === "7d" || currentTimeRange === "lastMonth"
+      ? "day"
+      : currentTimeRange === "30d"
+        ? "week"
+        : "month";
 
   const handleTimeRangeChange = (newRange) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -49,12 +55,7 @@ export function ChartAreaInteractive({ chartData }) {
         <div className="grid flex-1 gap-0.5">
           <CardTitle>Revenue - Interactive</CardTitle>
           <CardDescription>
-            Showing total revenue grouped by{" "}
-            {currentTimeRange === "7d" || "lastMonth"
-              ? "day" 
-              : currentTimeRange === "30d"
-              ? "week"
-              : "month"}
+            Showing total revenue grouped by {granularity}
           </CardDescription>
         </div>
         <Select

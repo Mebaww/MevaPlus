@@ -2,14 +2,18 @@
 
 import { useEffect, useState } from "react";
 import Menu from "@/components/waiter/menu/Menu";
-import ResponsiveLayout from "@/components/layouts/ResponsiveLayouts";
+import ResponsiveLayout from "@/components/layouts/ResponsiveLayout";
 import axios from "axios";
 import { Skeleton } from "@/components/ui/skeleton";
-import { deliveryCache } from "@/components/indexeddb";
+import { deliveryCache } from "@/lib/cache/client-cache";
 import { useCacheUpdater } from "@/hooks/useCacheUpdater";
+import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
 import { Frown } from "lucide-react";
+import { useSession } from "next-auth/react";
 
 export default function DeliveryPage() {
+  const { data: session, status } = useSession();
+  const restaurantId = session?.user?.restaurantId;
   const [categories, setCategories] = useState([]);
   const [allDishes, setAllDishes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -18,6 +22,8 @@ export default function DeliveryPage() {
   useCacheUpdater();
 
   useEffect(() => {
+    if (status !== "authenticated" || !restaurantId) return;
+
     async function fetchData() {
       setLoading(true);
       setError(null);
@@ -26,11 +32,10 @@ export default function DeliveryPage() {
 
       // First, try to load cached delivery menu for immediate display
       try {
-        const cached = await deliveryCache.get();
+        const cached = await deliveryCache.get(restaurantId);
         if (cached) {
           setCategories(cached.categories || []);
           setAllDishes(cached.allDishes || []);
-          console.log('📦 Using cached delivery data');
           fetchedData = cached;
         }
       } catch (cacheError) {
@@ -41,7 +46,7 @@ export default function DeliveryPage() {
       if (navigator.onLine) {
         try {
           const response = await axios.get("/api/waiter/delivery");
-          const data = response.data;
+          const data = unwrapApiData(response.data);
 
           // Create a map for quick category lookup
           const categoryMap = new Map();
@@ -61,12 +66,10 @@ export default function DeliveryPage() {
           await deliveryCache.set({
             categories: data.categories,
             allDishes: dishesWithCategories
-          });
-
-          console.log('✅ Fresh delivery data loaded and cached');
+          }, restaurantId);
         } catch (onlineError) {
-          console.error('❌ Online fetch failed:', onlineError);
-          setError('Failed to fetch fresh data');
+          console.error('Online fetch failed:', onlineError);
+          setError(getApiErrorMessage(onlineError, 'Failed to fetch fresh data'));
 
           // If no cached data was available, set empty state
           if (!fetchedData) {
@@ -75,7 +78,6 @@ export default function DeliveryPage() {
           }
         }
       } else {
-        console.log('📴 Offline mode - using cached data only');
         setError('Offline - using cached data');
       }
 
@@ -83,7 +85,7 @@ export default function DeliveryPage() {
     }
 
     fetchData();
-  }, []);
+  }, [status, restaurantId]);
 
   if (loading) {
     return (
@@ -132,7 +134,7 @@ export default function DeliveryPage() {
     <ResponsiveLayout>
       {error && (
         <div className="mx-4 mb-4 p-3 bg-amber-100 border border-amber-300 rounded-lg text-amber-800 text-sm">
-          ⚡ {error}
+          {error}
         </div>
       )}
       <div className=" py-5 ">

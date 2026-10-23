@@ -1,22 +1,13 @@
-import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
-import { getServerSession } from "next-auth";
-import { NextResponse } from "next/server";
+import { canTransitionOrder } from "@/lib/order-status";
+import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
 
 
 
-export async function GET(req) {
-  const session = await getServerSession(authOptions);
-  const restaurantId = session?.user?.restaurantId;
-
- const allowedRoles = ["cashier", "owner", "manager", "waiter", "kitchen"];
- 
-  if (!session) {
-  return new Response("Unauthorized", { status: 403 });
-}
-if (!allowedRoles.includes(session?.user?.role)) {
-  return new Response("Unauthorized", { status: 403 });
-}
+export async function GET() {
+  const context = await requireTenant(["cashier", "owner", "manager", "waiter", "kitchen"]);
+  if (context.error) return context.error;
+  const { restaurantId } = context;
 
   try{
       const kitchenOrders = await prisma.order.findMany({
@@ -42,64 +33,82 @@ if (!allowedRoles.includes(session?.user?.role)) {
     orderBy: { createdAt: "asc" },
   });
 
-  return NextResponse.json(kitchenOrders);
+  return jsonSuccess(kitchenOrders);
 } catch (error) {
-  return NextResponse.json({ error: "Failed to fetch order" }, { status: 500 });
+  return jsonError("Failed to fetch order", 500);
 }
 }
 export async function PATCH(request, { params }) {
-  const session = await getServerSession(authOptions);
-  const restaurantId = session?.user?.restaurantId;
-  const { status } = await request.json();
-  const orderId = parseInt(params.id);
+  const context = await requireTenant(["cashier", "owner", "manager", "waiter", "kitchen"]);
+  if (context.error) return context.error;
+  const { restaurantId } = context;
 
- const allowedRoles = ["cashier", "owner", "manager", "waiter"];
- 
-  if (!session) {
-  return new Response("Unauthorized", { status: 403 });
-}
-if (!allowedRoles.includes(session?.user?.role)) {
-  return new Response("Unauthorized", { status: 403 });
-}
+  const { id: paramId } = await params;
+  const orderId = toPositiveInt(paramId);
+  if (!orderId) return jsonError("Invalid orderId", 400);
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonError("Invalid JSON body", 400);
+  }
+
+  const { status } = body;
   if (!["preparing", "ready"].includes(status)) {
-    return NextResponse.json({ error: "Invalid status" }, { status: 400 });
+    return jsonError("Invalid status", 400);
   }
 
   try {
+    const existingOrder = await prisma.order.findFirst({
+      where: { id: orderId, restaurantId },
+    });
 
-    const order = await prisma.order.update({
-      where: { id: orderId },
+    if (!existingOrder) {
+      return jsonError("Order not found or access denied", 404);
+    }
+
+    if (!canTransitionOrder(existingOrder.status, status)) {
+      return jsonError(`Cannot change order from ${existingOrder.status} to ${status}`, 400);
+    }
+
+    const transitioned = await prisma.order.updateMany({
+      where: { id: orderId, restaurantId, status: existingOrder.status },
       data: { status },
+    });
+
+    if (transitioned.count === 0) {
+      return jsonError("Order status changed concurrently; refresh and retry", 409);
+    }
+
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
       include: {
-      
         items: {
           include: {
             dish: true,
             modifierSelections: {
-                include: {
-                    modifierOption: true,
-                }
+              include: {
+                modifierOption: true,
+              },
             },
             addOns: true,
           },
         },
         table: true,
         user: {
-            select: {
-                name: true,
-                personalPhone: true,
-                role: true
-            }
+          select: {
+            name: true,
+            personalPhone: true,
+            role: true,
+          },
         },
       },
     });
 
-    return NextResponse.json(order);
+    return jsonSuccess(order);
   } catch (error) {
     console.error("Failed to update order status", error);
-    return NextResponse.json(
-      { error: "Failed to update order" },
-      { status: 500 }
-    );
+    return jsonError("Failed to update order", 500);
   }
 }

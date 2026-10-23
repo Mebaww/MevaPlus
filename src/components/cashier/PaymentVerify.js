@@ -21,8 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Camera, QrCode } from "lucide-react";
 import { Scanner } from "@yudiel/react-qr-scanner";
 import toast from "react-hot-toast";
-
-const VERIFICATION_API_KEY = process.env.NEXT_PUBLIC_VERIFICATION_API_KEY;
+import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
 
 const NormalizedPaymentDetails = ({ details }) => {
   if (!details) return null;
@@ -75,56 +74,6 @@ const NormalizedPaymentDetails = ({ details }) => {
   );
 };
 
-function normalizeResponse(provider, rawResponse) {
-  switch (provider) {
-    case "telebirr":
-      return rawResponse.success && rawResponse.data
-        ? {
-            transactionId: rawResponse.data.receiptNo,
-            status: rawResponse.data.transactionStatus,
-            amount: parseFloat(rawResponse.data.totalPaidAmount),
-            payerName: rawResponse.data.payerName,
-            date: rawResponse.data.paymentDate,
-          }
-        : null;
-    case "cbe":
-      return rawResponse.success
-        ? {
-            transactionId: rawResponse.reference,
-            status: "Completed",
-            amount: parseFloat(
-              String(rawResponse.amount).replace(/,/g, "").replace(" ETB", "")
-            ),
-            payerName: rawResponse.payer,
-            date: rawResponse.date,
-          }
-        : null;
-
-    case "dashen":
-      return rawResponse.success
-        ? {
-            transactionId: rawResponse.transactionReference,
-            status: "Completed",
-            amount: parseFloat(rawResponse.total),
-            payerName: rawResponse.senderName,
-            date: new Date().toISOString(),
-          }
-        : null;
-    case "abyssinia":
-      return rawResponse.success && rawResponse.data
-        ? {
-            transactionId: rawResponse.data.reference,
-            status: "Completed",
-            amount: parseFloat(rawResponse.data.amount),
-            payerName: rawResponse.data.payer,
-            date: rawResponse.data.date,
-          }
-        : null;
-    default:
-      return null;
-  }
-}
-
 export default function PaymentVerifier() {
   const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("");
@@ -153,52 +102,33 @@ export default function PaymentVerifier() {
 
     setPaymentDetails(null);
     setIsVerifyingPayment(true);
-    var requestBody;
-
-    switch (paymentMethod) {
-      case "cbe":
-        requestBody = {
-          reference: transactionNumber,
-          accountSuffix: suffix,
-        };
-        break;
-      case "abyssinia":
-        requestBody = {
-          reference: transactionNumber,
-          suffix: suffix,
-        };
-        break;
-      case "telebirr":
-      case "dashen":
-      default:
-        requestBody = { reference: transactionNumber };
-        break;
-    }
 
     try {
-      var res = await axios.post(
-        "https://verifyapi.leulzenebe.pro/verify-" + paymentMethod,
-        requestBody,
-        {
-          headers: {
-            "Content-Type": "application/json",
-            "x-api-key": VERIFICATION_API_KEY,
-          },
-        }
-      );
+      const response = await axios.post("/api/payments/verify", {
+        provider: paymentMethod,
+        reference: transactionNumber,
+        suffix: suffix || undefined,
+      });
 
-      var normalizedData = normalizeResponse(paymentMethod, res.data);
-
-      if (normalizedData && normalizedData.status === "Completed") {
-        setPaymentDetails(normalizedData);
-        toast.success("Payment confirmed successfully!");
-      } else {
-        setPaymentDetails(null);
-        toast.error("Invalid transaction or incomplete status.");
-      }
+      const data = unwrapApiData(response.data);
+      const verification = data.verification;
+      setPaymentDetails({
+        transactionId: verification.reference,
+        status: "Completed",
+        amount: verification.amount,
+        payerName: verification.payerName,
+        date: verification.verifiedAt,
+      });
+      toast.success("Payment confirmed successfully!");
     } catch (error) {
       console.error("Payment verification failed:", error);
-      toast.error("Failed to verify payment. Please check your connection.");
+      setPaymentDetails(null);
+      toast.error(
+        getApiErrorMessage(
+          error,
+          "Failed to verify payment. Please check your connection."
+        )
+      );
     } finally {
       setIsVerifyingPayment(false);
       setTransactionNumber("");

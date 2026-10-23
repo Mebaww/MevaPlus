@@ -128,7 +128,7 @@ const CashierCard = ({ visits, onApproveVisit, onCancelOrder }) => {
                 {/* Approve */}
               <PaymentDialog
                 triggerLabel="Mark as Paid"
-                onConfirm={(paymentType) => onApproveVisit(visit, paymentType)}
+                onConfirm={(paymentType, verificationId) => onApproveVisit(visit, paymentType, verificationId)}
               />
               </div>
             </CardFooter>

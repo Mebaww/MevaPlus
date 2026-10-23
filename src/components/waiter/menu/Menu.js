@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { MenuCard } from "./MenuCard";
-import CategorySelector from "@/components/shared/categories/cat";
+import CategorySelector from "@/components/shared/categories/CategorySelector";
 
 export default function Menu({ categories, allDishes }) {
   const [activeCategory, setActiveCategory] = useState("All");

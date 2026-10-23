@@ -1,53 +1,89 @@
-import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
-import { getServerSession } from "next-auth";
-import { NextResponse } from "next/server";
+import { isPlainObject, jsonError, jsonSuccess, requireTenant } from "@/lib/api";
 
+const ALLOWED_ROLES = ["owner", "manager"];
 
-export async function GET(req) {
+export async function GET() {
+  const context = await requireTenant(ALLOWED_ROLES);
+  if (context.error) return context.error;
+
   try {
-    const session = await getServerSession(authOptions);
-     const allowedRoles = ["owner"];
-
-  // Check authentication
-  if (!session) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-  if (!allowedRoles.includes(session?.user?.role)) {
-    return new Response("Unauthorized", { status: 403 });
-  }
-
-    const restaurantId = session.user.restaurantId;
-
-    const settings = await prisma.restaurantSettings.findUnique({
-      where: { restaurantId },
+    let settings = await prisma.restaurantSettings.findUnique({
+      where: { restaurantId: context.restaurantId },
     });
 
-
-    return NextResponse.json(settings);
-  } catch (error) {
-    console.error(error);
-    return NextResponse.json({ message: "Error" }, { status: 500 });
-  }
-}
-export async function PATCH(req) {
-  try {
-    const session = await getServerSession(authOptions);
-    if (!session) {
-      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    if (!settings) {
+      settings = await prisma.restaurantSettings.create({
+        data: { restaurantId: context.restaurantId },
+      });
     }
 
-    const restaurantId = session.user.restaurantId;
-    const body = await req.json();
+    return jsonSuccess(settings);
+  } catch (error) {
+    console.error("Get restaurant settings error:", error);
+    return jsonError("Failed to fetch settings", 500);
+  }
+}
 
-    const updated = await prisma.restaurantSettings.update({
-      where: { restaurantId },
-      data: body, 
+export async function PATCH(req) {
+  const context = await requireTenant(["owner"]);
+  if (context.error) return context.error;
+
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return jsonError("Invalid JSON body", 400);
+  }
+
+  if (!isPlainObject(body)) {
+    return jsonError("Invalid settings payload", 400);
+  }
+
+  const data = {};
+
+  if (body.taxRate !== undefined) {
+    const taxRate = Number(body.taxRate);
+    if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) {
+      return jsonError("Tax rate must be between 0 and 100", 400);
+    }
+    data.taxRate = taxRate;
+  }
+
+  if (body.currencyCode !== undefined) {
+    const currencyCode = String(body.currencyCode).trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currencyCode)) {
+      return jsonError("Currency code must be a 3-letter code", 400);
+    }
+    data.currencyCode = currencyCode;
+  }
+
+  for (const field of ["lowStockNotificationsEnabled", "waiterCanMarkVisitAsPaid"]) {
+    if (body[field] !== undefined) {
+      if (typeof body[field] !== "boolean") {
+        return jsonError(`${field} must be a boolean`, 400);
+      }
+      data[field] = body[field];
+    }
+  }
+
+  if (Object.keys(data).length === 0) {
+    return jsonError("No supported settings were provided", 400);
+  }
+
+  try {
+    const updated = await prisma.restaurantSettings.upsert({
+      where: { restaurantId: context.restaurantId },
+      update: data,
+      create: {
+        restaurantId: context.restaurantId,
+        ...data,
+      },
     });
 
-    return NextResponse.json(updated);
+    return jsonSuccess(updated);
   } catch (error) {
-    console.error(error);
-    return NextResponse.json({ message: "Error" }, { status: 500 });
+    console.error("Update restaurant settings error:", error);
+    return jsonError("Failed to update settings", 500);
   }
 }

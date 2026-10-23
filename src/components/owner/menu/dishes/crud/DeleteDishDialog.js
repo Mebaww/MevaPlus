@@ -18,6 +18,7 @@ import { toast } from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { getApiErrorMessage } from "@/lib/api-client";
 
 export function DeleteDishDialog({ dishId, onDelete }) {
   const [loading, setLoading] = useState(false);
@@ -28,17 +29,12 @@ export function DeleteDishDialog({ dishId, onDelete }) {
     try {
       setLoading(true);
 
-      const res = await axios.delete(`/api/admin/setup/dishes/${dishId}`);
-      if (res.status !== 200) {
-        throw new Error(res.data.message || "Failed to delete dish");
-      }
+      await axios.delete(`/api/admin/setup/dishes/${dishId}`);
       toast.success("Dish deleted");
       setIsOpen(false);
       onDelete?.();
     } catch (err) {
-      toast.error(
-        err.response?.data?.message || err.message || "Deletion failed"
-      );
+      toast.error(getApiErrorMessage(err, "Deletion failed"));
     } finally {
       setLoading(false);
     }

@@ -1,37 +1,37 @@
-
 import prisma from "@/lib/prisma";
+import { jsonError, jsonSuccess } from "@/lib/api";
 
 export async function GET(request, { params }) {
-  const { token } = params;
+  try {
+    const { token } = await params;
 
-  if (!token) {
-    return new Response(
-      JSON.stringify({ error: "Missing token" }),
-      { status: 400, headers: { "Content-Type": "application/json" } }
-    );
-  }
+    if (!token || typeof token !== "string" || token.length < 20 || token.length > 200) {
+      return jsonError("Invalid token", 400);
+    }
 
-  const invite = await prisma.invite.findUnique({
-    where: { id: Number(token) },
-    include: { restaurant: true },
-  });
+    const invite = await prisma.invite.findUnique({
+      where: { token },
+      include: { restaurant: { select: { name: true, logo: true } } },
+    });
 
-  const isExpired = !invite || invite.accepted || new Date() > invite.expiresAt;
+    const isExpired =
+      !invite ||
+      invite.accepted ||
+      !invite.expiresAt ||
+      new Date() > invite.expiresAt;
 
-  if (isExpired) {
-    return new Response(
-      JSON.stringify({ error: "Invalid or expired invitation" }),
-      { status: 404, headers: { "Content-Type": "application/json" } }
-    );
-  }
+    if (isExpired) {
+      return jsonError("Invalid or expired invitation", 404);
+    }
 
-  return new Response(
-    JSON.stringify({
+    return jsonSuccess({
       email: invite.email,
       role: invite.role,
       restaurantName: invite.restaurant?.name,
       restaurantLogo: invite.restaurant?.logo,
-    }),
-    { status: 200, headers: { "Content-Type": "application/json" } }
-  );
+    });
+  } catch (error) {
+    console.error("Invite token check error:", error);
+    return jsonError("Failed to validate invitation", 500);
+  }
 }
