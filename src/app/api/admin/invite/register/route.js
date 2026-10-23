@@ -36,7 +36,7 @@ export async function POST(req) {
     });
   }
 
-  const { name, phone, password, pinCode } = parsed.data;
+  const { name, phone, password } = parsed.data;
 
   try {
     const invite = await prisma.invite.findUnique({
@@ -50,10 +50,6 @@ export async function POST(req) {
       return jsonError("This invitation has expired. Please contact your manager.", 400);
     }
 
-    if (invite.role !== "manager" && !/^\d{4,6}$/.test(String(pinCode || ""))) {
-      return jsonError("A 4-6 digit PIN is required for this role", 400);
-    }
-
     const existingUser = await prisma.user.findUnique({
       where: { email: invite.email },
       select: { id: true },
@@ -63,7 +59,6 @@ export async function POST(req) {
     }
 
     const hashedPassword = await bcrypt.hash(password, 12);
-    const hashedPin = pinCode ? await bcrypt.hash(String(pinCode), 12) : null;
 
     const result = await prisma.$transaction(async (tx) => {
       const claimed = await tx.invite.updateMany({
@@ -85,7 +80,6 @@ export async function POST(req) {
           email: invite.email,
           personalPhone: phone,
           password: hashedPassword,
-          pinCode: hashedPin,
           role: invite.role,
           restaurantId: invite.restaurantId,
         },

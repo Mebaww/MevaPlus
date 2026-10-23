@@ -64,7 +64,6 @@ model User {
   personalPhone   String
   role            Role
   restaurantId    Int?
-  pinCode         String?
   sessionVersion  Int           @default(0)
   isDeleted       Boolean       @default(false)
   deletedAt       DateTime?
@@ -74,7 +73,7 @@ model User {
   shifts          Shift[]
   userSettings    UserSettings?
 
-  @@unique([pinCode, restaurantId, name, isDeleted])
+  @@unique([restaurantId, name, isDeleted])
 }
 
 model UserSettings {

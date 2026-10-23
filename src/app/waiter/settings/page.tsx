@@ -19,7 +19,6 @@ import axios from "axios";
 import { toast } from "react-hot-toast";
 import { Label } from "@/components/ui/label";
 import { ChangePasswordDialog } from "@/components/shared/fields/changePassword";
-import { ChangePinDialog } from "@/components/shared/fields/changePin";
 
 import {
   Select,
@@ -58,7 +57,6 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [savingSettings, setSavingSettings] = useState<boolean>(false);
   const [changingPassword, setChangingPassword] = useState<boolean>(false);
-  const [changingPin, setChangingPin] = useState<boolean>(false);
 
   // Fetch user + settings
   useEffect(() => {
@@ -121,26 +119,6 @@ export default function ProfilePage() {
     }
   };
 
-  // Change PIN
-  const handleChangePin = async (
-    data: { currentPin?: string; newPin?: string },
-    closeDialog: () => void
-  ) => {
-    if (!data.newPin || data.newPin.length < 4 || data.newPin.length > 6) {
-      return toast.error("PIN must be 4–6 digits.");
-    }
-
-    setChangingPin(true);
-    try {
-      await axios.post("/api/user/changePin", data);
-      toast.success("PIN updated successfully!");
-      closeDialog();
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, "Failed to change PIN"));
-    } finally {
-      setChangingPin(false);
-    }
-  };
 
   // Loading state
   if (loading) {
@@ -241,24 +219,7 @@ export default function ProfilePage() {
                 />
               </div>
 
-              {/* Waiter PIN Code */}
-              <div className="pt-2 border-t space-y-2">
-                <Label className="text-sm font-medium text-foreground">
-                  Waiter Login PIN
-                </Label>
-                <div className="flex items-center justify-between">
-                  <p className="tracking-widest font-mono text-foreground">
-                    ••••
-                  </p>
-                  <ChangePinDialog
-                    onSubmit={handleChangePin}
-                    loading={changingPin}
-                  />
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Used for waiter quick login.
-                </p>
-              </div>
+
 
               {/* Save Preferences */}
               {Object.keys(changedFields).length > 0 && (

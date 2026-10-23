@@ -102,14 +102,6 @@ export const inviteSignupSchema = z
       .regex(/^\+?[0-9]+$/, "Invalid phone format"),
     password,
     confirmPassword: z.string().min(1, "Confirm Password is required."),
-    pinCode: z
-      .union([
-        z.string().regex(/^\d{4,6}$/, "PIN must be 4-6 digits"),
-        z.literal(""),
-      ])
-      .transform((val) => (val === "" ? null : val))
-      .nullable()
-      .optional(),
     confirmInfo: z.literal(true, {
       errorMap: () => ({
         message: "You must confirm the phone number is accurate.",
