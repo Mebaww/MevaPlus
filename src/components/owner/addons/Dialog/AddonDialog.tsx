@@ -12,8 +12,11 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useEffect, useState, useMemo, ReactNode } from "react";
-import axios from "axios";
-import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
+import { api, getApiErrorMessage } from "@/lib/api-client";
+import type {
+  AddOnWriteResponse,
+  CreateAddOnRequest,
+} from "@/types/api-contracts";
 import { useSession } from "next-auth/react";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
@@ -101,11 +104,17 @@ export function AddonDialog({ children, dishes = [], addon = null, onUpdate }: A
 
     try {
       setIsLoading(true);
-      const response = addon
-        ? await axios.patch(`/api/admin/setup/addons/${addon.id}`, payload)
-        : await axios.post("/api/admin/setup/addons/[id]", payload);
-
-      unwrapApiData(response.data);
+      if (addon) {
+        await api.patch<AddOnWriteResponse, CreateAddOnRequest>(
+          `/api/admin/setup/addons/${addon.id}`,
+          payload
+        );
+      } else {
+        await api.post<AddOnWriteResponse, CreateAddOnRequest>(
+          "/api/admin/setup/addons",
+          payload
+        );
+      }
       toast.success(addon ? "Add-on Updated" : "Add-on Created");
       setOpen(false);
       onUpdate?.();

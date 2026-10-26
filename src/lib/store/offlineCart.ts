@@ -2,15 +2,14 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { createIDBStorage } from "./idb";
 import { offlineOrdersCache } from "@/lib/cache/offlineOrdersCache";
-import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
-import axios from "axios";
+import { api, getApiErrorMessage } from "@/lib/api-client";
+import { toCreateOrderRequest } from "@/lib/order-request";
 import { v4 as uuidv4 } from "uuid";
 import toast from "react-hot-toast";
 import type {
   OfflineCartStore,
   OfflineOrder,
   OrderPlacementPayload,
-  SocketLike,
   SyncStats,
 } from "@/types/cart";
 
@@ -23,19 +22,9 @@ export const useOfflineCartStore = create<OfflineCartStore>()(
     (set, get) => ({
       // ========== STATE ==========
       ordersQueue: [],
-      socket: null,
-      isConnected: false,
       restaurantId: null,
       isSyncing: false,
       lastSyncTime: null,
-
-      // ========== SOCKET ACTIONS ==========
-      setSocket: (socket: SocketLike, restaurantId: number | null) =>
-        set({
-          socket,
-          isConnected: Boolean(socket),
-          restaurantId,
-        }),
 
       // ========== OFFLINE ORDERS MANAGEMENT ==========
       initialize: async (restaurantId?: number | null) => {
@@ -149,8 +138,14 @@ export const useOfflineCartStore = create<OfflineCartStore>()(
             state.restaurantId
           );
 
+          const now = Date.now();
           const pendingOrders = offlineOrders.filter(
-            (order) => order.pendingSync && order.syncAttempts < 5 && !order.syncing
+            (order) =>
+              order.pendingSync &&
+              !order.syncing &&
+              !order.deadLetter &&
+              (!order.nextRetryAt ||
+                new Date(order.nextRetryAt).getTime() <= now)
           );
 
           if (pendingOrders.length === 0) {
@@ -201,25 +196,51 @@ export const useOfflineCartStore = create<OfflineCartStore>()(
           }));
 
           let endpoint: string;
-          let payload: Record<string, unknown>;
-          let eventType: string;
+          let payload: unknown;
+          let method: "post" | "patch" = "post";
 
           if (offlineOrder.actionType === "status-update" && offlineOrder.id) {
-            endpoint =
-              offlineOrder.status === "completed"
-                ? "/api/order/complete"
-                : "/api/order/cancel";
-            payload = { orderId: offlineOrder.id };
-            eventType = "order-status-update";
+            const orderId = offlineOrder.id;
+
+            if (offlineOrder.status === "completed") {
+              // Closing a visit requires the visit id; the API resolves it from
+              // the order id when only orderId is supplied.
+              endpoint = "/api/order/complete";
+              payload = { orderId };
+            } else if (
+              offlineOrder.status === "cancelled" ||
+              offlineOrder.status === "canceled"
+            ) {
+              endpoint = "/api/order/cancel";
+              payload = { orderId };
+            } else if (
+              offlineOrder.status === "preparing" ||
+              offlineOrder.status === "ready"
+            ) {
+              endpoint = `/api/kitchen/${orderId}`;
+              payload = { status: offlineOrder.status };
+              method = "patch";
+            } else if (offlineOrder.status === "served") {
+              endpoint = `/api/order/serve/${orderId}`;
+              payload = {};
+              method = "patch";
+            } else {
+              throw new Error(
+                `Unsupported offline status transition: ${offlineOrder.status}`
+              );
+            }
           } else {
             endpoint = "/api/order/create";
-            payload = offlineOrder as unknown as Record<string, unknown>;
-            eventType = "order-placed";
+            // Offline entries keep cart presentation data so they can still be
+            // rendered while queued; only the minimal request goes on the wire.
+            payload = toCreateOrderRequest(offlineOrder);
           }
 
-          const response = await axios.post(endpoint, payload);
-          const result = unwrapApiData<{ order?: unknown }>(response.data);
-          const realOrder = result?.order || result;
+          if (method === "patch") {
+            await api.patch<unknown>(endpoint, payload);
+          } else {
+            await api.post<unknown>(endpoint, payload);
+          }
 
           await offlineOrdersCache.removeOrder(
             offlineOrder.offlineId,
@@ -230,26 +251,21 @@ export const useOfflineCartStore = create<OfflineCartStore>()(
               (o) => o.offlineId !== offlineOrder.offlineId
             ),
           }));
-
-          const socket = get().socket;
-          if (socket && get().isConnected) {
-            if (offlineOrder.actionType === "create") {
-              socket.emit("order-placed", {
-                order: realOrder,
-                room: get().restaurantId,
-              });
-            } else {
-              socket.emit(eventType, {
-                order: realOrder,
-                room: get().restaurantId,
-              });
-            }
-          }
         } catch (error) {
           console.warn("Failed to sync order:", offlineOrder.offlineId, error);
+
+          const attempts = (offlineOrder.syncAttempts || 0) + 1;
+          const maxAttempts = 10;
+          // Exponential backoff capped at 15 minutes so a sustained outage does
+          // not hammer the API, and a permanently invalid entry is parked
+          // instead of being retried forever.
+          const backoffMs = Math.min(15 * 60_000, 2 ** attempts * 1_000);
+
           const updatedOrderData = {
             syncing: false,
-            syncAttempts: (offlineOrder.syncAttempts || 0) + 1,
+            syncAttempts: attempts,
+            deadLetter: attempts >= maxAttempts,
+            nextRetryAt: new Date(Date.now() + backoffMs).toISOString(),
             lastError: getApiErrorMessage(
               error,
               error instanceof Error ? error.message : "Sync failed"

@@ -27,16 +27,23 @@ import {
 import { Check, Plus, Utensils, Eye, Trash2, CreditCard } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useSocket } from "@/hooks/use-socket";
-import axios from "axios";
+import { api, getApiErrorMessage } from "@/lib/api-client";
+import type {
+  ApproveVisitPaymentRequest,
+  ApproveVisitPaymentResponse,
+  CancelOrderRequest,
+  CancelOrderResponse,
+  CompleteVisitRequest,
+  CompleteVisitResponse,
+} from "@/types/api-contracts";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import AddOnModal from "../../shared/Cart/addOnModal";
 import ViewOrderDialog from "./ViewOrderDialog";
+import PaymentDialog from "@/components/cashier/PaymentDialog";
 import { useCartStore } from "@/lib/store/cart";
-import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
 import { AddOnItem } from "@/types/cart";
-import { Dish, OrderSummary, PaymentType, RestaurantSettingsSummary, VisitSummary } from "@/types/pos";
+import { Dish, PaymentType, RestaurantSettingsSummary, VisitSummary } from "@/types/pos";
 
 export interface TableActionDialogProps {
   open: boolean;
@@ -61,8 +68,6 @@ export default function TableActionDialog({
 }: TableActionDialogProps) {
   const router = useRouter();
   const { data: session } = useSession();
-  const restaurantId = session?.user?.restaurantId;
-  const { socket, isConnected } = useSocket(restaurantId);
 
   const assigntable = useCartStore((s) => s.assignTable);
   const [selectedVisit, setSelectedVisit] = useState<VisitSummary | null>(null);
@@ -72,8 +77,6 @@ export default function TableActionDialog({
   const [showAddOnModal, setShowAddOnModal] = useState(false);
   const [showViewOrder, setShowViewOrder] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
-  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
-  const [paymentType, setPaymentType] = useState<PaymentType>("cash");
 
   const isMounted = useRef(true);
 
@@ -155,17 +158,18 @@ export default function TableActionDialog({
     if (!selectedVisit) return;
     setLoading(true);
     try {
-      const response = await axios.patch(
-        `/api/order/approve/cashier/${selectedVisit.id}`,
-        { paymentType: paymentTypeValue, verificationId }
-      );
-      const data = unwrapApiData(response.data) as { visit: VisitSummary };
-      setSelectedVisit(data.visit);
-      if (socket && isConnected) {
-        socket.emit("visit-paid", { visit: data.visit, room: restaurantId });
+      const data = await api.patch<
+        ApproveVisitPaymentResponse,
+        ApproveVisitPaymentRequest
+      >(`/api/order/approve/cashier/${selectedVisit.id}`, {
+        paymentType: paymentTypeValue,
+        verificationId,
+      });
+      if (!data.visit) {
+        throw new Error("The visit was not returned by the server.");
       }
+      setSelectedVisit(data.visit);
       toast.success(`Visit marked as paid (${paymentTypeValue}) successfully!`);
-      setShowPaymentDialog(false);
     } catch (err) {
       console.error("Mark as paid failed", err);
       toast.error(getApiErrorMessage(err, "Failed to mark visit as paid"));
@@ -186,15 +190,13 @@ export default function TableActionDialog({
 
     setLoading(true);
     try {
-      const response = await axios.post("/api/order/cancel", { orderId });
-      const updatedOrder = unwrapApiData(response.data) as OrderSummary;
+      const updatedOrder = await api.post<CancelOrderResponse, CancelOrderRequest>(
+        "/api/order/cancel",
+        { orderId }
+      );
 
-      // Emit as order-status-update with cancelled status
-      if (socket && isConnected) {
-        socket.emit("order-status-update", {
-          order: { ...updatedOrder, status: "cancelled" },
-          room: restaurantId,
-        });
+      if (!updatedOrder) {
+        throw new Error("The cancelled order was not returned by the server.");
       }
 
       toast.success(`Order #${updatedOrder.id} canceled.`);
@@ -238,12 +240,12 @@ export default function TableActionDialog({
 
     setLoading(true);
     try {
-      await axios.post("/api/order/complete", {
-        visitId: selectedVisit.id,
-      });
-      if (socket && isConnected) {
-        socket.emit("visit-closed", { visit: selectedVisit, room: restaurantId });
-      }
+      await api.post<CompleteVisitResponse, CompleteVisitRequest>(
+        "/api/order/complete",
+        {
+          visitId: selectedVisit.id,
+        }
+      );
       toast.success("Table released successfully!");
       onVisitClosed?.(selectedVisit.id);
       onClose();
@@ -255,8 +257,6 @@ export default function TableActionDialog({
     }
   };
 
-  const handlePaymentConfirm = () => handleMarkAsPaid(paymentType);
-
   // Reset on close
   useEffect(() => {
     if (!open) {
@@ -264,8 +264,6 @@ export default function TableActionDialog({
       setShowAddOnModal(false);
       setShowViewOrder(false);
       setShowCancelDialog(false);
-      setShowPaymentDialog(false);
-      setPaymentType("cash");
       setLoading(false);
     }
   }, [open]);
@@ -331,13 +329,14 @@ export default function TableActionDialog({
 
               {/* Mark as Paid */}
               {canMarkAsPaid && selectedVisit.status !== "paid" && (
-                <ActionButton
-                  label="Mark as Paid"
-                  icon={<CreditCard />}
-                  onClick={() => setShowPaymentDialog(true)}
-                  disabled={loading || visitOrders.length === 0}
-                  className="bg-blue-600 hover:bg-blue-700"
-                />
+                <div className="col-span-1 flex [&>button]:w-full [&>button]:h-full [&>button]:py-3 [&>button]:bg-blue-600 [&>button]:hover:bg-blue-700">
+                  <PaymentDialog
+                    triggerLabel="Mark as Paid"
+                    onConfirm={(paymentTypeValue, verificationId) =>
+                      handleMarkAsPaid(paymentTypeValue, verificationId)
+                    }
+                  />
+                </div>
               )}
 
               {/* Release Table (waiters allowed, but only if paid) */}
@@ -388,38 +387,7 @@ export default function TableActionDialog({
         visit={selectedVisit}
       />
 
-      {/* Payment Dialog */}
-      <AlertDialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Complete Payment</AlertDialogTitle>
-            <AlertDialogDescription>
-              Choose a payment method to complete this visit.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
 
-          <div className="mt-4">
-            <Select value={paymentType} onValueChange={(val: string) => setPaymentType(val as PaymentType)}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select payment method" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="cash">Cash</SelectItem>
-                <SelectItem value="card">Card</SelectItem>
-                <SelectItem value="mobile_money">Mobile Money</SelectItem>
-                <SelectItem value="other">Other</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <AlertDialogFooter className="mt-4">
-            <AlertDialogCancel disabled={loading}>Go Back</AlertDialogCancel>
-            <AlertDialogAction onClick={handlePaymentConfirm} disabled={loading}>
-              {loading ? "Processing..." : "Confirm Payment"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
       {/* Cancel Orders Dialog */}
       {showCancelDialog && selectedVisit && (

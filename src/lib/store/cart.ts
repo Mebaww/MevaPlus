@@ -5,7 +5,6 @@ import type {
   CartStore,
   CartItem,
   CartTable,
-  SocketLike,
   ModifierGroup,
   ModifierOption,
   AddOnItem,
@@ -23,16 +22,7 @@ export const useCartStore = create<CartStore>()(
       cart: {},
       selectedTable: null,
 
-      // Socket for real-time updates (online only)
-      socket: null,
-      isConnected: false,
-      restaurantId: null,
-
       addonEditOnlyItemName: null,
-
-      // ========== SOCKET ACTIONS ==========
-      setSocket: (socket: SocketLike, restaurantId: number | null) =>
-        set({ socket, isConnected: Boolean(socket), restaurantId }),
 
       // ========== CART ACTIONS ==========
       addToCart: (item: CartItem) =>

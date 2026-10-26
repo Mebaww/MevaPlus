@@ -1,8 +1,15 @@
 import prisma from "@/lib/prisma";
 import { isPlainObject, jsonError, jsonSuccess, requireAuth } from "@/lib/api";
+import type { UpdateUserSettingsResponse } from "@/types/api-contracts";
 
 const THEMES = new Set(["light", "dark", "system"]);
-const LANGUAGES = new Set(["English", "Amharic", "Afaan Oromo"]);
+const LANGUAGE_MAP: Record<string, string> = {
+  english: "English",
+  amharic: "Amharic",
+  "afaan oromo": "Afaan Oromo",
+  "afaan_oromo": "Afaan Oromo",
+  oromo: "Afaan Oromo",
+};
 
 export async function updateUserSettings(req: Request, label: string = "user") {
   const context = await requireAuth();
@@ -34,10 +41,14 @@ export async function updateUserSettings(req: Request, label: string = "user") {
   }
 
   if (payload.preferredLanguage !== undefined) {
-    if (typeof payload.preferredLanguage !== "string" || !LANGUAGES.has(payload.preferredLanguage)) {
+    if (typeof payload.preferredLanguage !== "string") {
       return jsonError("Invalid preferred language", 400);
     }
-    data.preferredLanguage = payload.preferredLanguage;
+    const normalized = LANGUAGE_MAP[payload.preferredLanguage.trim().toLowerCase()];
+    if (!normalized) {
+      return jsonError("Invalid preferred language", 400);
+    }
+    data.preferredLanguage = normalized;
   }
 
   if (payload.notificationsEnabled !== undefined) {
@@ -66,7 +77,7 @@ export async function updateUserSettings(req: Request, label: string = "user") {
       },
     });
 
-    return jsonSuccess(
+    return jsonSuccess<UpdateUserSettingsResponse>(
       { settings: updated },
       { message: "Settings updated successfully" }
     );

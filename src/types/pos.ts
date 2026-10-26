@@ -1,4 +1,7 @@
-import { AddOnItem, ModifierGroup, OrderType } from "./cart";
+import { MenuAddOn, ModifierGroup } from "./cart";
+import type { OrderType } from "./cart";
+
+export type { OrderType };
 
 export type TableStatus = "available" | "reserved" | "on_dine";
 export type OrderStatus =
@@ -30,6 +33,32 @@ export interface Table {
   isDeleted?: boolean;
 }
 
+/** Minimal section shape embedded in table admin payloads. */
+interface TableSectionSummary {
+  id: number;
+  name: string;
+  color?: string | null;
+}
+
+/**
+ * Row rendered by the tables admin grid. The setup page loads tables from
+ * Prisma, so only the columns needed for display are guaranteed here.
+ */
+export interface AdminTableRow
+  extends Omit<Table, "section" | "isDeleted"> {
+  section?: TableSectionSummary | null;
+}
+
+/**
+ * Accordion group in the tables admin grid. `id` is `"unassigned"` for the
+ * synthetic group that holds tables without a section.
+ */
+export interface TableSectionGroup {
+  id: number | "unassigned";
+  name: string;
+  tables: AdminTableRow[];
+}
+
 export interface Category {
   id: number;
   name: string;
@@ -48,15 +77,8 @@ export interface Dish {
   categoryId?: number | null;
   category?: Category | null;
   restaurantId: number;
-  addOns?: AddOnItem[];
+  addOns?: MenuAddOn[];
   modifierGroups?: ModifierGroup[];
-}
-
-export interface OrderItemModifierOptionSummary {
-  id: number | string;
-  name?: string;
-  price?: number;
-  quantity?: number;
 }
 
 export interface OrderItemModifierSelection {
@@ -72,7 +94,7 @@ export interface OrderItemModifierSelection {
     id: number | string;
     name: string;
     price?: number;
-  };
+  } | null;
 }
 
 export interface OrderItemAddOnSummary {
@@ -89,7 +111,7 @@ export interface OrderItemSummary {
   dish?: {
     id: number;
     name: string;
-  };
+  } | null;
   name: string;
   quantity: number;
   basePrice?: number;
@@ -128,7 +150,7 @@ export interface OrderSummary {
   total: number;
   offlineId?: string | null;
   visitId?: number | null;
-  visit?: VisitSummary | null;
+  visit?: VisitReference | null;
   items: OrderItemSummary[];
   offline?: boolean;
 }
@@ -152,6 +174,14 @@ export interface VisitSummary {
   restaurantId?: number;
   orders: OrderSummary[];
 }
+
+/**
+ * A visit as embedded in an order payload. Order endpoints only join the
+ * visit's scalar fields, so `orders` is optional there.
+ */
+export type VisitReference = Omit<VisitSummary, "orders"> & {
+  orders?: OrderSummary[];
+};
 
 export interface RestaurantSettingsSummary {
   id?: number;

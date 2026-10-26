@@ -84,12 +84,6 @@ export function toPositiveInt(value: unknown): number | null {
   return number;
 }
 
-export function toNonNegativeNumber(value: unknown): number | null {
-  const number = Number(value);
-  if (!Number.isFinite(number) || number < 0) return null;
-  return number;
-}
-
 export function toBoundedString(
   value: unknown,
   { min = 1, max = 255 }: { min?: number; max?: number } = {}
@@ -101,9 +95,16 @@ export function toBoundedString(
 }
 
 export function getClientIp(request: Request): string {
+  const realIp = request.headers.get("x-real-ip");
+  if (realIp) return realIp.trim();
+
   const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return request.headers.get("x-real-ip") || "unknown";
+  if (forwarded) {
+    const parts = forwarded.split(",").map((p) => p.trim()).filter(Boolean);
+    return parts[parts.length - 1] || "unknown";
+  }
+
+  return "unknown";
 }
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {

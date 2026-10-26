@@ -15,7 +15,11 @@ import { Label } from "@/components/ui/label";
 import { useEffect, useState, useMemo, ReactNode } from "react";
 import { useSession } from "next-auth/react";
 import toast from "react-hot-toast";
-import axios from "axios";
+import { api } from "@/lib/api-client";
+import type {
+  ModifierGroupWriteRequest,
+  ModifierGroupWriteResponse,
+} from "@/types/api-contracts";
 import { useRouter } from "next/navigation";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SearchIcon } from "lucide-react";
@@ -158,8 +162,7 @@ export function AddModifierGroupDialog({
 
     const url = existingGroup
       ? `/api/admin/setup/modifiers/${existingGroup.id}`
-      : `/api/admin/setup/modifiers/[id]`;
-    const method = existingGroup ? axios.patch : axios.post;
+      : `/api/admin/setup/modifiers`;
 
     try {
       setIsLoading(true);
@@ -179,7 +182,17 @@ export function AddModifierGroupDialog({
         restaurantId,
       };
 
-      await method(url, payload);
+      if (existingGroup) {
+        await api.patch<ModifierGroupWriteResponse, ModifierGroupWriteRequest>(
+          url,
+          payload
+        );
+      } else {
+        await api.post<ModifierGroupWriteResponse, ModifierGroupWriteRequest>(
+          url,
+          payload
+        );
+      }
       toast.success(
         existingGroup ? "Modifier group updated" : "Modifier group created"
       );

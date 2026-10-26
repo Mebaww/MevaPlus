@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant } from "@/lib/api";
+import type { MenuResponse } from "@/types/api-contracts";
 
 export async function GET() {
   const context = await requireTenant(["cashier", "owner", "manager", "waiter"]);
@@ -8,7 +9,7 @@ export async function GET() {
   const { restaurantId } = context;
 
   try {
-    const [dishes, categories, orders] = await Promise.all([
+    const [dishes, categories] = await Promise.all([
       prisma.dish.findMany({
         where: {
           restaurantId,
@@ -71,70 +72,6 @@ export async function GET() {
         where: { restaurantId, isDeleted: false },
         select: { id: true, name: true },
       }),
-
-      prisma.order.findMany({
-        where: {
-          restaurantId,
-          type: "dine_in",
-          status: { notIn: ["completed", "cancelled", "served"] },
-          items: {
-            some: {
-              isVoided: false,
-              dish: { isDeleted: false },
-            },
-          },
-        },
-        select: {
-          id: true,
-          total: true,
-          status: true,
-          type: true,
-          createdAt: true,
-          tableId: true,
-          userId: true,
-          items: {
-            where: { isVoided: false },
-            select: {
-              id: true,
-              totalPrice: true,
-              quantity: true,
-              note: true,
-              dish: {
-                select: { id: true, name: true, price: true },
-              },
-              addOns: {
-                where: { addOn: { isDeleted: false } },
-                select: {
-                  id: true,
-                  addOn: { select: { id: true, name: true, price: true } },
-                },
-              },
-              modifierSelections: {
-                where: { modifierOption: { isDeleted: false } },
-                select: {
-                  id: true,
-                  modifierOption: {
-                    select: {
-                      id: true,
-                      name: true,
-                      price: true,
-                      modifierGroup: { select: { id: true, name: true, isDeleted: false } },
-                    },
-                  },
-                },
-              },
-            },
-          },
-          table: {
-            where: { isDeleted: false },
-            select: { name: true, status: true },
-          },
-          user: {
-            select: { name: true, role: true },
-          },
-        },
-        orderBy: { createdAt: "desc" },
-      }),
     ]);
 
     // Process the data to flatten the nested relations and combine global add-ons
@@ -151,7 +88,7 @@ export async function GET() {
       };
     });
 
-    return jsonSuccess({ allDishes, categories, orders });
+    return jsonSuccess<MenuResponse>({ allDishes, categories, orders: [] });
   } catch (error) {
     console.error("Error fetching data:", error);
     return jsonError("Failed to fetch menu data", 500);

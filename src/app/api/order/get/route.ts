@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant } from "@/lib/api";
+import type { OrderListResponse } from "@/types/api-contracts";
 
 export async function GET(_req: NextRequest) {
   const context = await requireTenant(["cashier", "owner", "manager", "waiter"]);
@@ -50,7 +51,7 @@ export async function GET(_req: NextRequest) {
         visit: true,
       },
     });
-    return jsonSuccess(orders);
+    return jsonSuccess<OrderListResponse>(orders);
   } catch (error) {
     console.error("Failed to fetch orders", error);
     return jsonError("Failed to fetch orders", 500);

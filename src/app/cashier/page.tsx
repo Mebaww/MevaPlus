@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { useSession } from "next-auth/react";
 import { useSocket } from "@/hooks/use-socket";
-import axios from "axios";
+import { api, getApiErrorMessage } from "@/lib/api-client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ModeToggle } from "@/components/mode-toggle";
 import CashierCard from "@/components/cashier/CashierCard";
@@ -14,29 +14,43 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { HandPlatter, Settings } from "lucide-react";
 import PaymentVerifier from "@/components/cashier/PaymentVerify";
-import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
+import type {
+  ApproveVisitPaymentResponse,
+  CancelOrderRequest,
+  CancelOrderResponse,
+  CashierVisitsResponse,
+  CompleteVisitRequest,
+  CompleteVisitResponse,
+  ManageOrderRequest,
+  ManageOrderResponse,
+} from "@/types/api-contracts";
 import { OrderStatus, OrderSummary, PaymentType, VisitSummary } from "@/types/pos";
-
-interface CashierVisitsData {
-  billingVisits?: VisitSummary[];
-  ongoingVisits?: VisitSummary[];
-}
+import type {
+  OrderCancelledPayload,
+  OrderEventPayload,
+  VisitPayload,
+} from "@/types/socket";
 
 export default function CashierClient() {
   // --- Session & Socket ---
   const { data: session, status } = useSession();
   const restaurantId = session?.user?.restaurantId;
-  const { socket, isConnected } = useSocket(restaurantId);
+  const { socket, isConnected, connectionEpoch } = useSocket(restaurantId);
 
   // --- Local State ---
-  const [billingVisits, setBillingVisits] = useState<VisitSummary[]>([]);
   const [allVisits, setAllVisits] = useState<VisitSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
   // --- Helper functions ---
   const areAllOrdersServed = useCallback((visit: VisitSummary) => {
-    const activeOrders = visit.orders?.filter((order) => order.status !== "cancelled") || [];
-    return activeOrders.length > 0 && activeOrders.every((order) => order.status === "served");
+    const activeOrders =
+      visit.orders?.filter((order) => order.status !== "cancelled") || [];
+    return (
+      activeOrders.length > 0 &&
+      activeOrders.every(
+        (order) => order.status === "served" || order.status === "completed"
+      )
+    );
   }, []);
 
   const shouldBeInBilling = useCallback(
@@ -44,6 +58,19 @@ export default function CashierClient() {
       return visit.status === "billing" || areAllOrdersServed(visit);
     },
     [areAllOrdersServed]
+  );
+
+  // Billing is derived from the single visit list. Keeping a second copy in
+  // state let a visit stay in billing after a new order reopened it.
+  const billingVisits = useMemo(
+    () =>
+      allVisits.filter(
+        (visit) =>
+          visit.status !== "paid" &&
+          visit.status !== "closed" &&
+          shouldBeInBilling(visit)
+      ),
+    [allVisits, shouldBeInBilling]
   );
 
   // --- Remove cancelled order from visits ---
@@ -56,75 +83,88 @@ export default function CashierClient() {
         }))
         .filter((visit) => (visit.orders?.length || 0) > 0)
     );
-
-    setBillingVisits((prev) =>
-      prev
-        .map((visit) => ({
-          ...visit,
-          orders: visit.orders?.filter((order) => order.id !== orderId) || [],
-        }))
-        .filter((visit) => (visit.orders?.length || 0) > 0)
-    );
   }, []);
 
   // --- Merge order into existing visit or create new visit ---
-  const mergeOrderIntoVisits = useCallback((order: OrderSummary, currentVisits: VisitSummary[]) => {
-    const visitId = order.visitId || order.visit?.id;
-    if (!visitId) return currentVisits;
+  const mergeOrderIntoVisits = useCallback(
+    (order: OrderSummary, currentVisits: VisitSummary[]): VisitSummary[] => {
+      const visitId = order.visitId || order.visit?.id;
+      if (!visitId) return currentVisits;
 
-    const existingVisitIndex = currentVisits.findIndex((v) => v.id === visitId);
+      const existingVisitIndex = currentVisits.findIndex((v) => v.id === visitId);
 
-    if (existingVisitIndex >= 0) {
-      // Update existing visit
-      return currentVisits.map((visit, index) => {
-        if (index !== existingVisitIndex) return visit;
-
-        // Check if order already exists in visit
-        const orderExists = visit.orders?.some((o) => o.id === order.id);
-
-        if (orderExists) {
-          // Update existing order
-          return {
-            ...visit,
-            orders: visit.orders.map((o) => (o.id === order.id ? order : o)),
-            status: order.visit?.status || visit.status,
-            table: order.table || visit.table,
-            user: order.user || visit.user,
-          };
-        } else {
-          // Add new order to visit
-          return {
-            ...visit,
-            orders: [...(visit.orders || []), order],
-            status: order.visit?.status || visit.status,
-            table: order.table || visit.table,
-            user: order.user || visit.user,
-          };
+      // A visit is `billing` only once every live order is served. Deriving it
+      // here keeps the billing tab correct when an add-on reopens a visit.
+      const deriveStatus = (
+        visit: VisitSummary,
+        orders: OrderSummary[]
+      ): VisitSummary["status"] => {
+        if (visit.status === "paid" || visit.status === "closed") {
+          return visit.status;
         }
-      });
-    } else {
-      // Create new visit
+        const liveOrders = orders.filter((entry) => entry.status !== "cancelled");
+        const allServed =
+          liveOrders.length > 0 &&
+          liveOrders.every(
+            (entry) =>
+              entry.status === "served" || entry.status === "completed"
+          );
+        return allServed ? "billing" : "active";
+      };
+
+      if (existingVisitIndex >= 0) {
+        return currentVisits.map((visit, index) => {
+          if (index !== existingVisitIndex) return visit;
+
+          const orderExists = visit.orders?.some((o) => o.id === order.id);
+          const orders = orderExists
+            ? visit.orders.map((o) => (o.id === order.id ? order : o))
+            : [...(visit.orders || []), order];
+
+          return {
+            ...visit,
+            orders,
+            status: deriveStatus(visit, orders),
+            // Mirror the table board: a live line reopens an ended visit, while
+            // paid/closed visits stay terminal.
+            endedAt:
+              visit.status === "paid" || visit.status === "closed"
+                ? visit.endedAt
+                : null,
+            table: order.table || visit.table,
+            user: order.user || visit.user,
+          };
+        });
+      }
+
+      const nextStatus: VisitSummary["status"] =
+        order.status === "served" || order.status === "completed"
+          ? "billing"
+          : "active";
+
       return [
         ...currentVisits,
         {
           id: visitId,
           restaurantId: order.restaurantId,
-          status: order.visit?.status || "active",
+          status: nextStatus,
+          tableId: order.tableId ?? null,
           table: order.table,
           user: order.user,
           orders: [order],
+          endedAt: null,
         },
       ];
-    }
-  }, []);
+    },
+    []
+  );
 
   // --- Fetch visits from backend ---
-  const fetchAllOrders = useCallback(async () => {
+  const fetchAllOrders = useCallback(async (options?: { silent?: boolean }) => {
     if (!restaurantId || status !== "authenticated") return;
-    setLoading(true);
+    if (!options?.silent) setLoading(true);
     try {
-      const res = await axios.get("/api/cashier/");
-      const data = unwrapApiData(res.data) as CashierVisitsData;
+      const data = await api.get<CashierVisitsResponse>("/api/cashier/");
 
       const allVisitsData = [
         ...(data.billingVisits || []),
@@ -132,63 +172,42 @@ export default function CashierClient() {
       ];
 
       setAllVisits(allVisitsData);
-
-      const finalBillingVisits = allVisitsData.filter(
-        (visit) => shouldBeInBilling(visit) && visit.status !== "paid"
-      );
-
-      setBillingVisits(finalBillingVisits);
     } catch (err) {
       console.error("Failed to fetch orders", err);
       toast.error("Failed to load visits");
     } finally {
-      setLoading(false);
+      if (!options?.silent) setLoading(false);
     }
-  }, [restaurantId, status, shouldBeInBilling]);
+  }, [restaurantId, status]);
 
   // --- Update order status ---
   const onUpdateStatus = useCallback(
-    async (orderId: number, newStatus: string, visitId: number) => {
-      if (!isConnected) {
-        toast.error("You are offline. Cannot update orders.");
-        return;
-      }
-
+    async (orderId: number, newStatus: OrderStatus, visitId: number) => {
       try {
         if (newStatus === "cancelled") {
           // Handle cancellation separately
-          const res = await axios.post("/api/order/cancel", { orderId });
-          const cancelledOrder = unwrapApiData(res.data) as OrderSummary;
+          await api.post<CancelOrderResponse, CancelOrderRequest>(
+            "/api/order/cancel",
+            { orderId }
+          );
           toast.success("Order cancelled successfully");
 
           // Remove the cancelled order from state
           removeCancelledOrder(orderId);
-
-          // Emit socket event
-          if (socket && isConnected) {
-            socket.emit("order-status-update", {
-              order: cancelledOrder,
-              room: restaurantId,
-            });
-          }
         } else {
           // Handle other status updates
-          const res = await axios.patch(`/api/cashier/manage/order/`, {
-            orderId,
-            visitId,
-            newStatus,
-          });
-          const updatedOrder = unwrapApiData(res.data) as OrderSummary;
+          const updatedOrder = await api.patch<ManageOrderResponse, ManageOrderRequest>(
+            `/api/cashier/manage/order`,
+            {
+              orderId,
+              visitId,
+              newStatus,
+            }
+          );
 
-          // Update the order in state
-          setAllVisits((prev) => mergeOrderIntoVisits(updatedOrder, prev));
-
-          // Broadcast the update
-          if (socket) {
-            socket.emit("order-status-update", {
-              order: updatedOrder,
-              room: restaurantId,
-            });
+          if (updatedOrder) {
+            // Update the order in state
+            setAllVisits((prev) => mergeOrderIntoVisits(updatedOrder, prev));
           }
         }
       } catch (err) {
@@ -197,7 +216,7 @@ export default function CashierClient() {
         fetchAllOrders(); // Re-fetch to ensure state consistency
       }
     },
-    [socket, isConnected, restaurantId, fetchAllOrders, removeCancelledOrder, mergeOrderIntoVisits]
+    [fetchAllOrders, removeCancelledOrder, mergeOrderIntoVisits]
   );
 
   // --- Approve a billing visit (mark as paid) ---
@@ -208,40 +227,23 @@ export default function CashierClient() {
   ) => {
     if (!visit?.id) return;
     try {
-      const response = await axios.patch(
-        `/api/order/approve/cashier/${visit.id}`,
-        { paymentType, verificationId }
-      );
-      const data = unwrapApiData(response.data) as {
-        visit: VisitSummary;
-        visitClosed?: boolean;
-      };
-
+      const data = await api.patch<
+        ApproveVisitPaymentResponse,
+        { paymentType: PaymentType; verificationId?: number | string | null }
+      >(`/api/order/approve/cashier/${visit.id}`, { paymentType, verificationId });
       if (data?.visit) {
         toast.success("Visit marked as paid!");
 
-        // Remove from billing tab
-        setBillingVisits((prev) => prev.filter((v) => v.id !== visit.id));
-
-        // Update in all visits (for management tab)
-        setAllVisits((prev) =>
-          prev.map((v) => (v.id === visit.id ? data.visit : v))
-        );
-
-        // Emit socket events
-        if (socket && restaurantId) {
-          socket.emit("visit-paid", {
-            visit: data.visit,
-            room: restaurantId,
-          });
-
-          // Emit visit-closed if backend indicated closed
-          if (data.visitClosed) {
-            socket.emit("visit-closed", {
-              visit: data.visit,
-              room: restaurantId,
-            });
-          }
+        // Delivery visits close in the same transaction. Remove them instead
+        // of leaving a terminal row in the management tab.
+        if (data.visit.status === "closed") {
+          setAllVisits((prev) => prev.filter((v) => v.id !== visit.id));
+        } else {
+          // The derived billing list drops the visit as soon as it is paid,
+          // while management keeps it until the table is released.
+          setAllVisits((prev) =>
+            prev.map((v) => (v.id === visit.id && data.visit ? data.visit : v))
+          );
         }
       } else {
         toast.error("Failed to mark visit as paid");
@@ -262,20 +264,17 @@ export default function CashierClient() {
     }
 
     try {
-      await axios.post("/api/order/complete", {
-        visitId: visit.id,
-      });
+      await api.post<CompleteVisitResponse, CompleteVisitRequest>(
+        "/api/order/complete",
+        {
+          visitId: visit.id,
+        }
+      );
 
       toast.success("Table released successfully!");
 
-      // Remove from both tabs
+      // Remove from the visit list; billing is derived from it.
       setAllVisits((prev) => prev.filter((v) => v.id !== visit.id));
-      setBillingVisits((prev) => prev.filter((v) => v.id !== visit.id));
-
-      // Emit event
-      if (socket && isConnected) {
-        socket.emit("visit-closed", { visit: visit, room: restaurantId });
-      }
     } catch (err) {
       console.error("Release table failed", err);
       toast.error(getApiErrorMessage(err, "Failed to release table"));
@@ -286,75 +285,51 @@ export default function CashierClient() {
   useEffect(() => {
     if (!socket || !isConnected) return;
 
-    const handleNewOrder = (payload: { order: OrderSummary }) => {
+    const handleNewOrder = (payload: OrderEventPayload) => {
       const order = payload.order;
       if (!order) return;
       setAllVisits((prev) => mergeOrderIntoVisits(order, prev));
     };
 
-    const handleOrderUpdate = (payload: { order?: OrderSummary }) => {
-      const order = payload?.order;
+    const handleOrderUpdate = (payload: OrderEventPayload) => {
+      const order = payload.order;
       if (!order) return;
-      setAllVisits((prev) => {
-        const updated = mergeOrderIntoVisits(order, prev);
-
-        // Check if any visits should move to billing
-        const visitsReadyForBilling = updated.filter(
-          (visit) =>
-            shouldBeInBilling(visit) &&
-            visit.status !== "billing" &&
-            visit.status !== "paid"
-        );
-
-        if (visitsReadyForBilling.length > 0) {
-          setBillingVisits((billingPrev) => {
-            const existingBillingIds = new Set(billingPrev.map((v) => v.id));
-            const newBillingVisits = visitsReadyForBilling.filter(
-              (v) => !existingBillingIds.has(v.id)
-            );
-            return [
-              ...billingPrev,
-              ...newBillingVisits.map((v) => ({
-                ...v,
-                status: "billing" as const,
-              })),
-            ];
-          });
-        }
-
-        return updated;
-      });
+      // Billing/active status is derived inside the merge from the orders that
+      // are actually present, so an add-on automatically moves a visit back.
+      setAllVisits((prev) => mergeOrderIntoVisits(order, prev));
     };
 
-    const handleOrderCancelled = (payload: { order?: OrderSummary; orderId?: number }) => {
-      const orderId = payload?.order?.id ?? payload?.orderId;
+    const handleOrderCancelled = (payload: OrderCancelledPayload) => {
+      const orderId = payload.order?.id ?? payload.orderId;
       if (orderId) removeCancelledOrder(orderId);
     };
 
-    const handleVisitPaid = (payload: { visit: VisitSummary }) => {
-      const visit = payload?.visit;
+    const handleVisitPaid = (payload: VisitPayload) => {
+      const visit = payload.visit;
       if (!visit?.id) return;
       const visitId = visit.id;
 
-      setBillingVisits((prev) => prev.filter((v) => v.id !== visitId));
+      if (visit.status === "closed") {
+        setAllVisits((prev) => prev.filter((v) => v.id !== visitId));
+        return;
+      }
+
       setAllVisits((prev) =>
-        prev.map((v) =>
-          v.id === visitId ? { ...v, ...visit, status: "paid" as const } : v
-        )
+        prev.map((v) => (v.id === visitId ? { ...v, ...visit } : v))
       );
     };
 
-    const handleVisitClosed = (payload: { visit: VisitSummary }) => {
-      const visit = payload?.visit;
+    const handleVisitClosed = (payload: VisitPayload) => {
+      const visit = payload.visit;
       if (!visit?.id) return;
       const visitId = visit.id;
 
       setAllVisits((prev) => prev.filter((v) => v.id !== visitId));
-      setBillingVisits((prev) => prev.filter((v) => v.id !== visitId));
     };
 
     socket.on("order-placed", handleNewOrder);
     socket.on("order-status-update", handleOrderUpdate);
+    socket.on("order-served", handleOrderUpdate);
     socket.on("order-cancelled", handleOrderCancelled);
     socket.on("visit-paid", handleVisitPaid);
     socket.on("visit-closed", handleVisitClosed);
@@ -362,11 +337,12 @@ export default function CashierClient() {
     return () => {
       socket.off("order-placed", handleNewOrder);
       socket.off("order-status-update", handleOrderUpdate);
+      socket.off("order-served", handleOrderUpdate);
       socket.off("order-cancelled", handleOrderCancelled);
       socket.off("visit-paid", handleVisitPaid);
       socket.off("visit-closed", handleVisitClosed);
     };
-  }, [socket, isConnected, mergeOrderIntoVisits, shouldBeInBilling, removeCancelledOrder]);
+  }, [socket, isConnected, mergeOrderIntoVisits, removeCancelledOrder]);
 
   // --- Initial fetch ---
   useEffect(() => {
@@ -377,6 +353,13 @@ export default function CashierClient() {
       return () => window.removeEventListener("online", handleOnline);
     }
   }, [status, restaurantId, fetchAllOrders]);
+
+  // --- Resynchronise after a reconnect (events may have been missed) ---
+  useEffect(() => {
+    if (connectionEpoch > 0) {
+      void fetchAllOrders({ silent: true });
+    }
+  }, [connectionEpoch, fetchAllOrders]);
 
   // --- Loading state ---
   if (loading || status === "loading") {

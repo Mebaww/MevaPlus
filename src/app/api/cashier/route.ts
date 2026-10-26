@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant } from "@/lib/api";
+import type { CashierVisitsResponse } from "@/types/api-contracts";
 
 export async function GET() {
   const context = await requireTenant(["cashier", "owner", "manager", "waiter"]);
@@ -31,7 +32,7 @@ export async function GET() {
     const ongoingVisits = visits.filter((v) => v.status === "active" || v.status === "paid");
     const billingVisits = visits.filter((v) => v.status === "billing");
 
-    return jsonSuccess({ ongoingVisits, billingVisits });
+    return jsonSuccess<CashierVisitsResponse>({ ongoingVisits, billingVisits });
   } catch (err) {
     console.error("Failed to fetch cashier visits:", err);
     return jsonError("Failed to fetch visits", 500);

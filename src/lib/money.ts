@@ -58,7 +58,7 @@ export function roundMoney(value: MoneyInput): number {
   return cents === null ? NaN : fromCents(cents);
 }
 
-export function sumCents(values: readonly MoneyInput[]): number {
+function sumCents(values: readonly MoneyInput[]): number {
   return values.reduce<number>((total, value) => total + (toCents(value) ?? 0), 0);
 }
 

@@ -2,9 +2,17 @@ import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant, toBoundedString, toPositiveInt } from "@/lib/api";
 import { fromCents, multiplyCents, toCents } from "@/lib/money";
-import { lockVisit } from "@/lib/visit-lock";
+import { findOpenVisitForTable, lockTable, syncVisitStatusFromOrders } from "@/lib/visit-service";
+import type { LockedVisitRow } from "@/lib/visit-service";
+import { broadcastToTenant } from "@/lib/realtime";
+import { toRealtimeOrder } from "@/lib/realtime-payloads";
 import { rateLimit } from "@/lib/rate-limit";
 import { Prisma } from "@prisma/client";
+import type {
+  CreateOrderItemRequest,
+  CreateOrderRequest,
+  CreateOrderResponse,
+} from "@/types/api-contracts";
 
 const ALLOWED_ROLES = ["cashier", "owner", "manager", "waiter"];
 const ALLOWED_TYPES = new Set(["dine_in", "delivery"]);
@@ -19,7 +27,7 @@ const ORDER_INCLUDE = {
   visit: true,
   table: true,
   user: {
-    select: { id: true, name: true, personalPhone: true, role: true },
+    select: { id: true, name: true, role: true },
   },
 } satisfies Prisma.OrderInclude;
 
@@ -31,39 +39,17 @@ function findExistingOrder(restaurantId: number, offlineId: string) {
   });
 }
 
-interface CreateOrderItemAddOn {
-  addOnId?: number | string;
-  id?: number | string;
-  quantity?: number;
-}
+/**
+ * The HTTP body is untrusted input, so every contract field is optional here and
+ * validated at runtime below. Deriving from the shared DTO keeps the accepted
+ * shape in lockstep with `useOrderPlacement`'s request type.
+ */
+type CreateOrderItemInput = Partial<CreateOrderItemRequest>;
 
-interface CreateOrderItemModifierOption {
-  modifierOptionId?: number | string;
-  id?: number | string;
-  quantity?: number;
-}
-
-interface CreateOrderItemModifierGroup {
-  groupId?: number | string;
-  id?: number | string;
-  options?: CreateOrderItemModifierOption[];
-}
-
-interface CreateOrderItemInput {
-  dishId?: number | string;
-  quantity?: number;
-  note?: string | null;
-  addOns?: CreateOrderItemAddOn[];
-  modifiers?: CreateOrderItemModifierGroup[];
-}
-
-interface CreateOrderRequestBody {
-  type?: "dine_in" | "delivery";
+type CreateOrderRequestBody = Partial<Omit<CreateOrderRequest, "items">> & {
   tableId?: number | string | null;
-  guests?: number;
-  offlineId?: string | null;
   items?: CreateOrderItemInput[];
-}
+};
 
 export async function POST(req: NextRequest) {
   const context = await requireTenant(ALLOWED_ROLES);
@@ -121,7 +107,7 @@ export async function POST(req: NextRequest) {
   if (normalizedOfflineId) {
     const existing = await findExistingOrder(restaurantId, normalizedOfflineId);
     if (existing) {
-      return jsonSuccess({ order: existing, idempotent: true });
+      return jsonSuccess<CreateOrderResponse>({ order: existing, idempotent: true });
     }
   }
 
@@ -184,7 +170,7 @@ export async function POST(req: NextRequest) {
     let addOnsTotalCents = 0;
 
     for (const requested of requestedAddOns) {
-      const addOnId = toPositiveInt(requested?.addOnId ?? requested?.id);
+      const addOnId = toPositiveInt(requested?.addOnId);
       const addOnQuantity = toPositiveInt(requested?.quantity) ?? 1;
       if (!addOnId || addOnQuantity > 100) {
         return jsonError("Invalid add-on selection", 400);
@@ -222,7 +208,7 @@ export async function POST(req: NextRequest) {
     let modifiersTotalCents = 0;
 
     for (const requestedGroup of requestedGroups) {
-      const groupId = toPositiveInt(requestedGroup?.groupId ?? requestedGroup?.id);
+      const groupId = toPositiveInt(requestedGroup?.groupId);
       if (!groupId) return jsonError("Invalid modifier group", 400);
       if (selectedGroupIds.has(groupId)) {
         return jsonError("A modifier group cannot be selected more than once", 400);
@@ -259,7 +245,7 @@ export async function POST(req: NextRequest) {
 
       for (const requestedOption of options) {
         const optionId = toPositiveInt(
-          requestedOption?.modifierOptionId ?? requestedOption?.id
+          requestedOption?.modifierOptionId
         );
         const optionQuantity = toPositiveInt(requestedOption?.quantity) ?? 1;
         if (!optionId || optionQuantity > 100) {
@@ -344,39 +330,31 @@ export async function POST(req: NextRequest) {
     const newOrder = await prisma.$transaction(
       async (tx) => {
         let visitId: number;
+        // Set when the order is attached to an already-open visit; its status
+        // must be recomputed after the order is written.
+        let lockedVisit: LockedVisitRow | null = null;
 
         if (type === "dine_in") {
-          const tables = await tx.$queryRaw<Array<{ id: number }>>`
-            SELECT id FROM "Table"
-            WHERE id = ${parsedTableId}
-              AND "restaurantId" = ${restaurantId}
-              AND "isDeleted" = false
-            FOR UPDATE
-          `;
-
-          if (tables.length === 0) {
+          const table = await lockTable(tx, parsedTableId!, restaurantId);
+          if (!table) {
             throw new Error("TABLE_NOT_FOUND");
           }
 
-          let existingVisit = await tx.visit.findFirst({
-            where: {
-              tableId: parsedTableId,
-              restaurantId,
-              endedAt: null,
-              status: { notIn: ["paid", "closed"] },
-            },
-            select: { id: true },
-          });
+          const existingVisit = await findOpenVisitForTable(
+            tx,
+            parsedTableId!,
+            restaurantId
+          );
 
-          if (existingVisit) {
-            const lockedVisit = await lockVisit(tx, existingVisit.id, restaurantId);
-            if (!lockedVisit || ["paid", "closed"].includes(lockedVisit.status)) {
-              existingVisit = null;
-            }
+          if (existingVisit && !["active", "billing"].includes(existingVisit.status)) {
+            // The table still has an open visit that is already paid (the table
+            // has not been released yet). Orders must not be added to it.
+            throw new Error("TABLE_OCCUPIED");
           }
 
           if (existingVisit) {
             visitId = existingVisit.id;
+            lockedVisit = existingVisit;
           } else {
             const newVisit = await tx.visit.create({
               data: {
@@ -402,7 +380,7 @@ export async function POST(req: NextRequest) {
           visitId = newVisit.id;
         }
 
-        return tx.order.create({
+        const createdOrder = await tx.order.create({
           data: {
             type,
             status: "ordered",
@@ -417,22 +395,52 @@ export async function POST(req: NextRequest) {
           },
           include: ORDER_INCLUDE,
         });
+
+        // A new line reopens a visit that had already moved to billing.
+        if (lockedVisit) {
+          await syncVisitStatusFromOrders(tx, lockedVisit, restaurantId);
+
+          // `createdOrder.visit` was loaded before the recomputation, so reload
+          // the order to return the authoritative visit status as well.
+          const refreshed = await tx.order.findFirst({
+            where: { id: createdOrder.id, restaurantId },
+            include: ORDER_INCLUDE,
+          });
+          if (refreshed) return refreshed;
+        }
+
+        return createdOrder;
       },
       { timeout: 30_000, maxWait: 10_000 }
     );
 
-    return jsonSuccess({ order: newOrder }, { status: 201 });
+    await broadcastToTenant(restaurantId, "order-placed", {
+      order: toRealtimeOrder(newOrder),
+    });
+
+    return jsonSuccess<CreateOrderResponse>({ order: newOrder }, { status: 201 });
   } catch (error: unknown) {
     const err = error as { code?: string; message?: string };
     if (err?.code === "P2002" && normalizedOfflineId) {
       const existing = await findExistingOrder(restaurantId, normalizedOfflineId);
       if (existing) {
-        return jsonSuccess({ order: existing, idempotent: true });
+        return jsonSuccess<CreateOrderResponse>({ order: existing, idempotent: true });
       }
     }
 
     if (err?.message === "TABLE_NOT_FOUND") {
       return jsonError("Table not found in this restaurant", 400);
+    }
+
+    if (err?.message === "TABLE_OCCUPIED") {
+      return jsonError(
+        "This table has a paid visit that has not been released yet.",
+        409
+      );
+    }
+
+    if (err?.code === "23505" || err?.message?.includes("Visit_one_open_per_table_key")) {
+      return jsonError("This table was just occupied by another order. Please retry.", 409);
     }
 
     console.error("Order create error:", error);

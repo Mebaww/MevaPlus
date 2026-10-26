@@ -16,12 +16,10 @@ import { usePathname } from "next/navigation";
 import Modal from "./Modal";
 import AddonControl from "./addOnControl";
 import ModifierOptionRadio from "./modifiersRadio";
-import { useSocket } from "@/hooks/use-socket";
 import toast from "react-hot-toast";
 
 import useCartCalculations from "@/hooks/cart/useCartCalculation";
 import useOrderPlacement from "@/hooks/cart/useOrderPlacement";
-import { useOfflineCartStore } from "@/lib/store/offlineCart";
 import { calculateCartItemTotals } from "@/lib/cart-totals";
 import type { CartItem, ModifierOption } from "@/types/cart";
 
@@ -45,7 +43,6 @@ const CartDrawer = () => {
   const isDelivery = pathname === "/waiter/delivery";
 
   const router = useRouter();
-  const { socket, isConnected } = useSocket(restaurantId);
   const [noteModalItem, setNoteModalItem] = useState<CartItem | null>(null);
   const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
   const [showWarning, setShowWarning] = useState<boolean>(false);
@@ -58,17 +55,8 @@ const CartDrawer = () => {
     restaurantId,
     user,
     selectedTable,
-    isDelivery,
-    socket,
-    isConnected
+    isDelivery
   );
-
-  useEffect(() => {
-    if (socket) {
-      useCartStore.getState().setSocket(socket, restaurantId ?? null);
-      useOfflineCartStore.getState().setSocket(socket, restaurantId ?? null);
-    }
-  }, [socket, restaurantId]);
 
   // Fixed useEffect to only auto-expand NEW items with required modifiers
   useEffect(() => {

@@ -22,7 +22,7 @@ export interface CashierCardProps {
   onCancelOrder?: (orderId: number, status: string, visitId: number) => void;
 }
 
-export const CashierCard: React.FC<CashierCardProps> = ({
+const CashierCard: React.FC<CashierCardProps> = ({
   visits,
   onApproveVisit,
 }) => {

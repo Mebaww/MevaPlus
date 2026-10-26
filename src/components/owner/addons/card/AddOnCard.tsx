@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { MoreVertical, Trash2, Edit2 } from "lucide-react";
 import { AddonDialog } from "../Dialog/AddonDialog";
 import { useState } from "react";
-import axios from "axios";
+import { api } from "@/lib/api-client";
 import { toast } from "react-hot-toast";
 import {
   DropdownMenu,
@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { SetupAddon } from "@/types/addons";
+import type { DeleteAddOnResponse } from "@/types/api-contracts";
 
 interface AddonCardProps {
   addon: SetupAddon;
@@ -42,7 +43,7 @@ export function AddonCard({ addon, dishName, dishes, onUpdate, onDelete }: Addon
   const handleDelete = async () => {
     setLoading(true);
     try {
-      await axios.delete(`/api/admin/setup/addons/${addon.id}`);
+      await api.delete<DeleteAddOnResponse>(`/api/admin/setup/addons/${addon.id}`);
       toast.success("Addon deleted successfully");
       onDelete?.();
     } catch (err) {

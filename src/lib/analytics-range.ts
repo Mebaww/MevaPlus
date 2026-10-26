@@ -59,10 +59,6 @@ function startOfUTCDay(date: Date): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 }
 
-function endOfUTCDay(date: Date): Date {
-  return new Date(startOfUTCDay(date).getTime() + 24 * 60 * 60 * 1000 - 1);
-}
-
 function addUTCDays(date: Date, amount: number): Date {
   const result = new Date(date);
   result.setUTCDate(result.getUTCDate() + amount);
@@ -228,11 +224,6 @@ export function formatMonthLabel(key: string): string {
   return formatBucketLabel(key, "month");
 }
 
-export function addDaysToKey(key: string, amount: number): string {
-  const date = parseKey(key);
-  return date ? dateKey(addUTCDays(date, amount)) : key;
-}
-
 export function getMonthKey(key: string): string {
   const date = parseKey(key);
   return date ? `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}` : key;
@@ -249,10 +240,6 @@ export function getDayKeys(range: AnalyticsRange): string[] {
   }
 
   return keys;
-}
-
-export function getBusinessHour(date: Date): number {
-  return toWallTime(date).getUTCHours();
 }
 
 export function formatHourRange(hour: number): string {

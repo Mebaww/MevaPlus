@@ -1,9 +1,14 @@
-import type { TypedSocket } from "./socket";
-
-export type AddOnItem = {
+/**
+ * An add-on as exposed by the menu endpoints. Quantity only exists once the
+ * add-on is attached to a cart line, so it is not part of this shape.
+ */
+export type MenuAddOn = {
   id: number | string;
   name: string;
   price: number | string;
+};
+
+export type AddOnItem = MenuAddOn & {
   quantity: number;
 };
 
@@ -107,6 +112,10 @@ export type OfflineOrder = OrderPlacementPayload & {
   syncing: boolean;
   actionType: OfflineOrderActionType;
   id?: number | string;
+  /** Earliest time this entry may be retried (exponential backoff). */
+  nextRetryAt?: string | null;
+  /** True once automatic retries are exhausted; a human must retry it. */
+  deadLetter?: boolean;
 };
 
 export type SyncStats = {
@@ -116,19 +125,13 @@ export type SyncStats = {
   syncing: number;
 };
 
-export type SocketLike = TypedSocket | null;
-
 export type CartState = {
   cart: Record<string, CartItem>;
   selectedTable: CartTable | null;
-  socket: SocketLike;
-  isConnected: boolean;
-  restaurantId: number | null;
   addonEditOnlyItemName: string | null;
 };
 
 export type CartActions = {
-  setSocket: (socket: SocketLike, restaurantId: number | null) => void;
   addToCart: (item: CartItem) => void;
   selectModifierOption: (
     itemName: string,
@@ -155,15 +158,12 @@ export type CartStore = CartState & CartActions;
 
 export type OfflineCartState = {
   ordersQueue: OfflineOrder[];
-  socket: SocketLike;
-  isConnected: boolean;
   restaurantId: number | null;
   isSyncing: boolean;
   lastSyncTime: Date | string | null;
 };
 
 export type OfflineCartActions = {
-  setSocket: (socket: SocketLike, restaurantId: number | null) => void;
   initialize: (restaurantId?: number | null) => Promise<void>;
   addOfflineOrder: (
     order: OrderPlacementPayload & { offlineId?: string },

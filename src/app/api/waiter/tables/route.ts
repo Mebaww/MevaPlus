@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant } from "@/lib/api";
+import type { TablesResponse } from "@/types/api-contracts";
 
 export async function GET() {
   const context = await requireTenant(["cashier", "owner", "manager", "waiter"]);
@@ -14,7 +15,13 @@ export async function GET() {
         orderBy: { id: "asc" },
         include: {
           section: {
-            select: { id: true, name: true, color: true, isDeleted: true },
+            select: {
+              id: true,
+              name: true,
+              color: true,
+              isDeleted: true,
+              restaurantId: true,
+            },
           },
         },
       }),
@@ -37,6 +44,11 @@ export async function GET() {
               total: true,
               createdAt: true,
               status: true,
+              type: true,
+              guests: true,
+              restaurantId: true,
+              visitId: true,
+              userId: true,
               items: {
                 include: {
                   modifierSelections: {
@@ -48,22 +60,16 @@ export async function GET() {
                     },
                   },
                   addOns: {
-                    include: { addOn: true },
-                  },
-                  dish: {
-                    include: {
-                      addOns: {
-                        where: { addOn: { isDeleted: false } },
-                        include: { addOn: true },
-                      },
-                      modifierGroups: {
-                        where: { modifierGroup: { isDeleted: false } },
-                        include: {
-                          modifierGroup: { include: { options: { where: { isDeleted: false } } } },
-                        },
-                      },
+                    select: {
+                      id: true,
+                      addOnId: true,
+                      name: true,
+                      quantity: true,
+                      price: true,
+                      addOn: true,
                     },
                   },
+                  dish: true,
                 },
               },
             },
@@ -82,7 +88,7 @@ export async function GET() {
       section: table.section && !table.section.isDeleted ? table.section : null,
     }));
 
-    return jsonSuccess({ tables, visits, settings });
+    return jsonSuccess<TablesResponse>({ tables, visits, settings });
   } catch (error) {
     console.error("Error fetching data:", error);
     return jsonError("Failed to fetch table data", 500);

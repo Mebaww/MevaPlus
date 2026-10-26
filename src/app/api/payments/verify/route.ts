@@ -9,7 +9,11 @@ import {
 } from "@/lib/api";
 import { rateLimit } from "@/lib/rate-limit";
 import { fromCents, hasAtMostTwoDecimals, moneyEquals, toCents } from "@/lib/money";
-import type { PaymentProvider, VerifyPaymentRequestBody } from "@/types/payment";
+import type {
+  PaymentProvider,
+  PaymentVerifySuccessResponse,
+  VerifyPaymentRequestBody,
+} from "@/types/payment";
 import { Prisma } from "@prisma/client";
 
 const ALLOWED_ROLES = ["cashier", "owner", "manager", "waiter"];
@@ -97,17 +101,20 @@ export async function POST(req: Request) {
   }
 
   try {
-    const existing = await prisma.paymentVerification.findUnique({
+    const existing = await prisma.paymentVerification.findFirst({
       where: {
-        restaurantId_provider_reference: {
-          restaurantId: context.restaurantId,
-          provider,
-          reference: verified.reference,
-        },
+        provider,
+        reference: verified.reference,
       },
     });
 
     if (existing) {
+      if (existing.restaurantId !== context.restaurantId) {
+        return jsonError(
+          "This transaction receipt belongs to another restaurant",
+          409
+        );
+      }
       if (existing.usedAt) {
         return jsonError("This transaction receipt has already been used", 409);
       }
@@ -117,7 +124,7 @@ export async function POST(req: Request) {
           409
         );
       }
-      return jsonSuccess({ verification: existing });
+      return jsonSuccess<PaymentVerifySuccessResponse>({ verification: existing });
     }
 
     const verification = await prisma.paymentVerification.create({
@@ -131,7 +138,10 @@ export async function POST(req: Request) {
       },
     });
 
-    return jsonSuccess({ verification }, { status: 201 });
+    return jsonSuccess<PaymentVerifySuccessResponse>(
+      { verification },
+      { status: 201 }
+    );
   } catch (error: unknown) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&

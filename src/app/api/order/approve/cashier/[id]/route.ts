@@ -1,10 +1,16 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/prisma";
+import prisma, {
+  TRANSACTION_OPTIONS,
+  isRetryableTransactionError,
+} from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
 import { fromCents, moneyEquals, toCents } from "@/lib/money";
 import { lockVisit } from "@/lib/visit-lock";
-import { PaymentType } from "@/types/pos";
+import { lockTable, releaseTableIfIdle } from "@/lib/visit-service";
+import { broadcastToTenant } from "@/lib/realtime";
+import { toRealtimeVisit } from "@/lib/realtime-payloads";
 import { Prisma } from "@prisma/client";
+import type { ApproveVisitPaymentResponse, ApproveVisitPaymentRequest } from "@/types/api-contracts";
 
 const ALLOWED_ROLES = ["cashier", "owner", "manager", "waiter"];
 const VALID_PAYMENT_TYPES = new Set<string>(["cash", "card", "mobile_money", "other"]);
@@ -33,11 +39,6 @@ const VISIT_INCLUDE = {
   paymentVerifications: true,
 } satisfies Prisma.VisitInclude;
 
-interface ApproveCashierRequestBody {
-  paymentType?: PaymentType;
-  verificationId?: number | string | null;
-}
-
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -49,9 +50,9 @@ export async function PATCH(
   const visitId = toPositiveInt(paramId);
   if (!visitId) return jsonError("Invalid visit ID", 400);
 
-  let body: ApproveCashierRequestBody;
+  let body: Partial<ApproveVisitPaymentRequest>;
   try {
-    body = (await req.json()) as ApproveCashierRequestBody;
+    body = (await req.json()) as Partial<ApproveVisitPaymentRequest>;
   } catch {
     return jsonError("Invalid JSON body", 400);
   }
@@ -68,8 +69,8 @@ export async function PATCH(
   if (body?.verificationId !== undefined && body?.verificationId !== null && !verificationId) {
     return jsonError("Invalid payment verification", 400);
   }
-  if (paymentType !== "cash" && !verificationId) {
-    return jsonError("A verified payment receipt is required for non-cash payments", 400);
+  if (paymentType === "mobile_money" && !verificationId) {
+    return jsonError("A verified payment receipt is required for mobile money payments", 400);
   }
 
   if (context.user.role === "waiter") {
@@ -86,7 +87,21 @@ export async function PATCH(
   }
 
   try {
-    const updatedVisit = await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
+      // Read-ahead is unnecessary here: the visit row is locked below, but the
+      // table lock must be acquired first to keep a consistent lock order
+      // (Table -> Visit) with the order create/close paths.
+      const snapshot = await tx.visit.findFirst({
+        where: { id: visitId, restaurantId: context.restaurantId },
+        select: { tableId: true },
+      });
+      if (!snapshot) throw new Error("VISIT_NOT_FOUND");
+
+      if (snapshot.tableId) {
+        const table = await lockTable(tx, snapshot.tableId, context.restaurantId);
+        if (!table) throw new Error("VISIT_NOT_FOUND");
+      }
+
       const lockedVisit = await lockVisit(tx, visitId, context.restaurantId);
       if (!lockedVisit) throw new Error("VISIT_NOT_FOUND");
       if (["paid", "closed"].includes(lockedVisit.status)) {
@@ -186,25 +201,38 @@ export async function PATCH(
         });
 
         if (lockedVisit.tableId) {
-          await tx.table.update({
-            where: { id: lockedVisit.tableId },
-            data: { status: "available" },
-          });
+          await releaseTableIfIdle(tx, lockedVisit.tableId, context.restaurantId);
         }
       }
+    }, TRANSACTION_OPTIONS);
 
-      return tx.visit.findFirst({
-        where: { id: visitId, restaurantId: context.restaurantId },
-        include: VISIT_INCLUDE,
-      });
+    // Load the response payload *after* the transaction commits. This include
+    // fans out across orders, items, dishes, add-ons and modifiers; running it
+    // inside the transaction was what pushed payments past the interactive
+    // transaction limit on hosted Postgres. The committed rows are stable, so
+    // reading them afterwards is equivalent and far cheaper on locks.
+    const updatedVisit = await prisma.visit.findFirst({
+      where: { id: visitId, restaurantId: context.restaurantId },
+      include: VISIT_INCLUDE,
     });
 
-    return jsonSuccess({
+    if (updatedVisit) {
+      await broadcastToTenant(context.restaurantId, "visit-paid", {
+        visit: toRealtimeVisit(updatedVisit),
+      });
+      if (updatedVisit.status === "closed") {
+        await broadcastToTenant(context.restaurantId, "visit-closed", {
+          visit: toRealtimeVisit(updatedVisit),
+        });
+      }
+    }
+
+    return jsonSuccess<ApproveVisitPaymentResponse>({
       visit: updatedVisit,
       visitClosed: updatedVisit?.status === "closed",
     });
   } catch (error: unknown) {
-    const err = error as { message?: string };
+    const err = error as { code?: string; message?: string };
     if (err?.message === "VISIT_NOT_FOUND") {
       return jsonError("Visit not found", 404);
     }
@@ -220,11 +248,21 @@ export async function PATCH(
     if (err?.message === "VERIFICATION_AMOUNT_MISMATCH") {
       return jsonError("The verified amount does not match the visit total", 409);
     }
-    if (err?.message === "VERIFICATION_ALREADY_USED") {
+    if (err?.message?.includes("VERIFICATION_ALREADY_USED")) {
       return jsonError("This payment receipt has already been used", 409);
     }
-    if (err?.message === "VISIT_ALREADY_PAID") {
+    if (err?.message?.includes("VISIT_ALREADY_PAID")) {
       return jsonError("Visit has already been paid", 409);
+    }
+    // P2028: transaction expired before commit; P2034: write conflict /
+    // deadlock. Neither leaves partial payment data behind, so the client can
+    // safely retry. Return a retryable status instead of an opaque 500.
+    if (isRetryableTransactionError(error)) {
+      return jsonError(
+        "Payment processing took too long and was rolled back. Please retry.",
+        503,
+        { headers: { "Retry-After": "2" } }
+      );
     }
     console.error("Failed to mark visit as paid:", error);
     return jsonError("Failed to mark visit as paid", 500);

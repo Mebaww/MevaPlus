@@ -1,6 +1,5 @@
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 generator client {
@@ -73,7 +72,12 @@ model User {
   shifts          Shift[]
   userSettings    UserSettings?
 
-  @@unique([restaurantId, name, isDeleted])
+  // Active-name uniqueness is enforced by the partial unique index
+  // "User_restaurantId_name_active_key" (see migration 20261025000000).
+  // A plain @@unique([restaurantId, name, isDeleted]) cannot express
+  // "unique among rows where isDeleted = false" and blocks a second delete
+  // of the same name with a P2002 error.
+  @@index([restaurantId, isDeleted])
 }
 
 model UserSettings {
@@ -81,7 +85,7 @@ model UserSettings {
   userId               Int     @unique
   user                 User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   theme                String  @default("system")
-  preferredLanguage    String  @default("english")
+  preferredLanguage    String  @default("English")
   notificationsEnabled Boolean @default(true)
 }
 
@@ -153,8 +157,9 @@ model Table {
   orders      Order[]
   visits      Visit[]
 
-  @@unique([name, restaurantId, isDeleted])
+  // Active-name uniqueness: partial unique index in SQL (see migration 20261025000000).
   @@index([restaurantId, status])
+  @@index([restaurantId, isDeleted])
 }
 
 model Section {
@@ -168,7 +173,7 @@ model Section {
   isDeleted    Boolean     @default(false)
   deletedAt    DateTime?
 
-  @@unique([name, restaurantId, isDeleted])
+  // Active-name uniqueness: partial unique index in SQL (see migration 20261025000000).
   @@index([restaurantId, isDeleted])
 }
 
@@ -193,6 +198,8 @@ model Order {
 
   @@unique([restaurantId, offlineId])
   @@index([restaurantId, status, createdAt])
+  @@index([restaurantId, createdAt])
+  @@index([restaurantId, visitId])
   @@index([visitId])
   @@index([tableId])
 }
@@ -241,7 +248,7 @@ model Dish {
   addOns         DishAddOn[]
   modifierGroups DishModifierGroup[]
 
-  @@unique([name, restaurantId, isDeleted])
+  // Active-name uniqueness: partial unique index in SQL (see migration 20261025000000).
   @@index([restaurantId, isDeleted, available])
   @@index([categoryId])
 }
@@ -255,7 +262,7 @@ model Category {
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
   dishes       Dish[]
 
-  @@unique([name, restaurantId, isDeleted])
+  // Active-name uniqueness: partial unique index in SQL (see migration 20261025000000).
   @@index([restaurantId, isDeleted])
 }
 
@@ -276,7 +283,7 @@ model OrderItem {
   addOns             OrderItemAddOn[]
   modifierSelections OrderItemModifierOption[]
 
-  @@index([orderId])
+  @@index([orderId, isVoided])
   @@index([dishId])
 }
 
@@ -328,6 +335,8 @@ model Visit {
   paymentVerifications PaymentVerification[]
 
   @@index([restaurantId, status, endedAt])
+  @@index([restaurantId, tableId, endedAt])
+  @@index([restaurantId, paidAt])
   @@index([tableId])
 }
 
@@ -391,7 +400,7 @@ model PaymentVerification {
   visitId      Int?
   visit        Visit?     @relation(fields: [visitId], references: [id], onDelete: SetNull)
 
-  @@unique([restaurantId, provider, reference])
+  @@unique([provider, reference])
   @@index([restaurantId, verifiedAt])
   @@index([visitId])
 }
@@ -411,7 +420,7 @@ model ModifierGroup {
   dishes                   DishModifierGroup[]
   orderItemModifierOptions OrderItemModifierOption[]
 
-  @@unique([name, restaurantId, isDeleted])
+  // Active-name uniqueness: partial unique index in SQL (see migration 20261025000000).
   @@index([restaurantId, isDeleted])
 }
 
@@ -425,7 +434,7 @@ model ModifierOption {
   isDeleted           Boolean                   @default(false)
   deletedAt           DateTime?
 
-  @@unique([name, modifierGroupId, isDeleted])
+  // Active-name uniqueness: partial unique index in SQL (see migration 20261025000000).
   @@index([modifierGroupId])
 }
 
@@ -440,6 +449,6 @@ model AddOn {
   usedIn       OrderItemAddOn[]
   dishes       DishAddOn[]
 
-  @@unique([name, restaurantId, isDeleted])
+  // Active-name uniqueness: partial unique index in SQL (see migration 20261025000000).
   @@index([restaurantId, isDeleted])
 }

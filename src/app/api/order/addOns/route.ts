@@ -1,23 +1,20 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/prisma";
+import prisma, {
+  TRANSACTION_OPTIONS,
+  isRetryableTransactionError,
+} from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
 import { fromCents, multiplyCents, toCents } from "@/lib/money";
-import { lockVisit } from "@/lib/visit-lock";
+import { lockTable, lockVisit, syncVisitStatusFromOrders } from "@/lib/visit-service";
+import { broadcastToTenant } from "@/lib/realtime";
+import { toRealtimeOrder } from "@/lib/realtime-payloads";
 import { Prisma, OrderType } from "@prisma/client";
+import type {
+  AddOrderAddOnsRequest,
+  AddOrderAddOnsResponse,
+} from "@/types/api-contracts";
 
 const ALLOWED_ROLES = ["cashier", "owner", "manager", "waiter"];
-
-interface AddOnSelectionInput {
-  addOnId?: number | string;
-  id?: number | string;
-  quantity?: number;
-}
-
-interface AddOnsRequestBody {
-  visitId?: number | string;
-  dishId?: number | string;
-  addOns?: AddOnSelectionInput[];
-}
 
 export async function POST(req: NextRequest) {
   const context = await requireTenant(ALLOWED_ROLES);
@@ -25,9 +22,9 @@ export async function POST(req: NextRequest) {
 
   const { restaurantId } = context;
 
-  let body: AddOnsRequestBody;
+  let body: Partial<AddOrderAddOnsRequest>;
   try {
-    body = (await req.json()) as AddOnsRequestBody;
+    body = (await req.json()) as Partial<AddOrderAddOnsRequest>;
   } catch {
     return jsonError("Invalid JSON body", 400);
   }
@@ -111,7 +108,18 @@ export async function POST(req: NextRequest) {
   const total = fromCents(totalCents);
 
   try {
-    const result = await prisma.$transaction(async (tx) => {
+    const order = await prisma.$transaction(async (tx) => {
+      // Consistent lock order: Table -> Visit.
+      const snapshot = await tx.visit.findFirst({
+        where: { id: visitId, restaurantId },
+        select: { tableId: true },
+      });
+      if (!snapshot) throw new Error("VISIT_NOT_FOUND");
+      if (snapshot.tableId) {
+        const table = await lockTable(tx, snapshot.tableId, restaurantId);
+        if (!table) throw new Error("VISIT_NOT_FOUND");
+      }
+
       const lockedVisit = await lockVisit(tx, visitId, restaurantId);
       if (!lockedVisit) throw new Error("VISIT_NOT_FOUND");
       if (["paid", "closed"].includes(lockedVisit.status)) {
@@ -149,26 +157,45 @@ export async function POST(req: NextRequest) {
               modifierSelections: { include: { modifierOption: true, modifierGroup: true } },
             },
           },
-        },
-      });
-
-      const updatedVisit = await tx.visit.findUnique({
-        where: { id: visitId },
-        include: {
-          orders: {
-            include: {
-              items: {
-                include: { dish: true, addOns: true, modifierSelections: true },
-              },
-            },
+          // The realtime projection renders the table and waiter, so both
+          // relations must be part of the payload (toRealtimeOrder enforces it).
+          table: true,
+          user: {
+            select: { id: true, name: true, role: true },
           },
         },
       });
 
-      return { order, updatedVisit };
+      // Adding a line reopens a visit that was already in billing.
+      await syncVisitStatusFromOrders(tx, lockedVisit, restaurantId);
+
+      return order;
+    }, TRANSACTION_OPTIONS);
+
+    // The visit aggregate (all orders + items) is read after commit: keeping it
+    // inside the transaction extended lock time and risked P2028 on hosted
+    // Postgres. The just-created order is already durable here.
+    const updatedVisit = await prisma.visit.findFirst({
+      where: { id: visitId, restaurantId },
+      include: {
+        orders: {
+          include: {
+            items: {
+              include: { dish: true, addOns: true, modifierSelections: true },
+            },
+          },
+        },
+      },
     });
 
-    return jsonSuccess({ visit: result.updatedVisit, order: result.order });
+    await broadcastToTenant(restaurantId, "order-placed", {
+      order: toRealtimeOrder(order),
+    });
+
+    return jsonSuccess<AddOrderAddOnsResponse>({
+      visit: updatedVisit,
+      order,
+    });
   } catch (error: unknown) {
     const err = error as { message?: string };
     if (err?.message === "VISIT_NOT_FOUND") {
@@ -176,6 +203,11 @@ export async function POST(req: NextRequest) {
     }
     if (err?.message === "VISIT_ALREADY_PAID") {
       return jsonError("Add-ons cannot be added to a paid or closed visit", 409);
+    }
+    if (isRetryableTransactionError(error)) {
+      return jsonError("Adding add-ons timed out and was rolled back. Please retry.", 503, {
+        headers: { "Retry-After": "2" },
+      });
     }
     console.error("Visit add-on ordering error:", error);
     return jsonError("Failed to add add-ons", 500);

@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatMoney } from "@/lib/money";
 import type { DashboardCardProps } from "@/types/analytics";
 
-export const DashBoardCards: React.FC<DashboardCardProps> = ({
+const DashBoardCards: React.FC<DashboardCardProps> = ({
   timeRange,
   totalRevenue,
   growth,

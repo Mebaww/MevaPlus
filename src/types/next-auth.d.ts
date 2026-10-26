@@ -21,7 +21,11 @@ declare module "next-auth" {
 
 declare module "next-auth/jwt" {
   interface JWT extends DefaultJWT {
-    id?: string;
+    /**
+     * Numeric database id. `next-auth`'s own `User.id` is a string, so the id
+     * is converted on sign-in and back to a string when the session is built.
+     */
+    id?: number;
     role?: Role;
     restaurantId?: number | null;
     restaurantName?: string | null;

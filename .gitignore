@@ -7,6 +7,7 @@
 .pnp.*
 /socket-server
 /webssocket
+/websocket
 # Yarn
 .yarn/*
 !.yarn/patches
@@ -20,6 +21,11 @@
 # next.js
 /.next/
 /out/
+
+# serwist service worker build output (generated from src/app/sw.js)
+/public/sw.js
+/public/sw.js.map
+/public/swe-worker-*.js
 
 # production
 /build

@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import axios from "axios";
 import {
   Dialog,
   DialogContent,
@@ -21,8 +20,12 @@ import { Input } from "@/components/ui/input";
 import { Camera, QrCode } from "lucide-react";
 import { Scanner } from "@yudiel/react-qr-scanner";
 import toast from "react-hot-toast";
-import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
-import { PaymentProvider, PaymentVerificationResult } from "@/types/payment";
+import { api, getApiErrorMessage } from "@/lib/api-client";
+import type {
+  PaymentProvider,
+  PaymentVerifySuccessResponse,
+  VerifyPaymentRequestBody,
+} from "@/types/payment";
 
 interface DisplayPaymentDetails {
   transactionId?: string;
@@ -117,15 +120,14 @@ export default function PaymentVerifier() {
     setIsVerifyingPayment(true);
 
     try {
-      const response = await axios.post("/api/payments/verify", {
-        provider: paymentMethod,
-        reference: transactionNumber,
-        suffix: suffix || undefined,
-      });
-
-      const data = unwrapApiData(response.data) as {
-        verification: PaymentVerificationResult;
-      };
+      const data = await api.post<PaymentVerifySuccessResponse, VerifyPaymentRequestBody>(
+        "/api/payments/verify",
+        {
+          provider: paymentMethod,
+          reference: transactionNumber,
+          suffix: suffix || undefined,
+        }
+      );
       const verification = data.verification;
       setPaymentDetails({
         transactionId: verification.reference,

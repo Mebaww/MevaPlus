@@ -1,150 +1,27 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
-import { jsonError, jsonSuccess, requireTenant, toBoundedString, toPositiveInt } from "@/lib/api";
-import { fromCents, hasAtMostTwoDecimals, toCents } from "@/lib/money";
+import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
 import { validateDishIds } from "@/lib/tenant-validation";
+import {
+  ADMIN_SETUP_ROLES,
+  parseModifierGroupPayload,
+  type ModifierGroupPayloadInput,
+} from "@/lib/menu-payloads";
+import type {
+  DeleteModifierGroupResponse,
+  ModifierGroupWriteResponse,
+} from "@/types/api-contracts";
 
-const ALLOWED_ROLES = ["owner", "manager"];
-
-interface ModifierOptionInput {
-  id?: number | string | null;
-  name?: string;
-  price?: number | string;
-}
-
-interface ModifierGroupPayloadInput {
-  name?: string;
-  minSelect?: number | string;
-  maxSelect?: number | string;
-  required?: boolean;
-  options?: ModifierOptionInput[];
-  dishIds?: number[];
-}
-
-interface ParsedOption {
-  id: number | null;
-  name: string;
-  price: number;
-}
-
-function parseGroupPayload(body: ModifierGroupPayloadInput) {
-  const name = toBoundedString(body.name ?? "", { min: 1, max: 100 });
-  if (!name) return { error: "Name is required and cannot exceed 100 characters" };
-
-  const minSelect = body.minSelect === undefined ? 0 : Number(body.minSelect);
-  const maxSelect = body.maxSelect === undefined ? 1 : Number(body.maxSelect);
-
-  if (!Number.isInteger(minSelect) || minSelect < 0 || minSelect > 100) {
-    return { error: "minSelect must be an integer between 0 and 100" };
-  }
-  if (!Number.isInteger(maxSelect) || maxSelect < 1 || maxSelect > 100) {
-    return { error: "maxSelect must be an integer between 1 and 100" };
-  }
-  if (minSelect > maxSelect) {
-    return { error: "minSelect cannot be greater than maxSelect" };
-  }
-
-  if (body.required !== undefined && typeof body.required !== "boolean") {
-    return { error: "required must be a boolean" };
-  }
-
-  const options = Array.isArray(body.options) ? body.options : [];
-  if (options.length > 50) return { error: "A group cannot have more than 50 options" };
-
-  const parsedOptions: ParsedOption[] = [];
-  for (const option of options) {
-    const optionName = toBoundedString(option?.name ?? "", { min: 1, max: 100 });
-    const priceCents = option?.price === undefined ? 0 : toCents(option.price);
-    if (!optionName) return { error: "Every modifier option needs a valid name" };
-    if (
-      priceCents === null ||
-      priceCents < 0 ||
-      priceCents > 1_000_000_000 ||
-      (option?.price !== undefined && !hasAtMostTwoDecimals(option.price))
-    ) {
-      return {
-        error: "Modifier option prices must be non-negative with at most 2 decimals",
-      };
-    }
-    parsedOptions.push({
-      id: option?.id === undefined || option?.id === null ? null : toPositiveInt(option.id),
-      name: optionName,
-      price: fromCents(priceCents),
-    });
-  }
-
-  return {
-    data: {
-      name,
-      minSelect,
-      maxSelect,
-      required: body.required === true,
-    },
-    options: parsedOptions,
-  };
-}
-
-export async function POST(req: NextRequest) {
-  const context = await requireTenant(ALLOWED_ROLES);
-  if (context.error) return context.error;
-
-  let body: ModifierGroupPayloadInput;
-  try {
-    body = (await req.json()) as ModifierGroupPayloadInput;
-  } catch {
-    return jsonError("Invalid JSON body", 400);
-  }
-
-  const parsed = parseGroupPayload(body);
-  if (parsed.error || !parsed.data) return jsonError(parsed.error ?? "Invalid payload", 400);
-
-  const dishResult = await validateDishIds(context.restaurantId, body.dishIds ?? []);
-  if (dishResult.error) return jsonError(dishResult.error, 400);
-  const validatedDishIds = dishResult.ids ?? [];
-
-  try {
-    const modifierGroup = await prisma.$transaction(async (tx) => {
-      const group = await tx.modifierGroup.create({
-        data: { ...parsed.data, restaurantId: context.restaurantId },
-      });
-
-      if (parsed.options.length > 0) {
-        await tx.modifierOption.createMany({
-          data: parsed.options.map((option) => ({
-            name: option.name,
-            price: option.price,
-            modifierGroupId: group.id,
-          })),
-        });
-      }
-
-      if (validatedDishIds.length > 0) {
-        await tx.dishModifierGroup.createMany({
-          data: validatedDishIds.map((dishId) => ({ dishId, modifierGroupId: group.id })),
-        });
-      }
-
-      return tx.modifierGroup.findUnique({
-        where: { id: group.id },
-        include: {
-          options: { where: { isDeleted: false } },
-          dishes: { include: { dish: true } },
-        },
-      });
-    });
-
-    return jsonSuccess({ modifierGroup }, { status: 201 });
-  } catch (error) {
-    console.error("Create modifierGroup error:", error);
-    return jsonError("Failed to create modifier group", 500);
-  }
-}
+const MODIFIER_GROUP_INCLUDE = {
+  options: { where: { isDeleted: false } },
+  dishes: { include: { dish: true } },
+} as const;
 
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const context = await requireTenant(ALLOWED_ROLES);
+  const context = await requireTenant(ADMIN_SETUP_ROLES);
   if (context.error) return context.error;
 
   const { id: paramId } = await params;
@@ -163,8 +40,8 @@ export async function PATCH(
     return jsonError("Invalid JSON body", 400);
   }
 
-  const parsed = parseGroupPayload(body);
-  if (parsed.error || !parsed.data) return jsonError(parsed.error ?? "Invalid payload", 400);
+  const parsed = parseModifierGroupPayload(body);
+  if (!parsed.ok) return jsonError(parsed.error, 400);
 
   let dishIds: number[] | undefined;
   if (Array.isArray(body.dishIds)) {
@@ -187,12 +64,14 @@ export async function PATCH(
         }
       }
 
-      await tx.modifierGroup.update({ where: { id }, data: parsed.data });
+      await tx.modifierGroup.update({ where: { id }, data: parsed.group });
 
       const incomingOptionIds = new Set(
         parsed.options.filter((option) => option.id).map((option) => option.id!)
       );
-      const removedOptionIds = [...existingOptionIds].filter((optionId) => !incomingOptionIds.has(optionId));
+      const removedOptionIds = [...existingOptionIds].filter(
+        (optionId) => !incomingOptionIds.has(optionId)
+      );
 
       if (removedOptionIds.length > 0) {
         await tx.modifierOption.updateMany({
@@ -223,17 +102,16 @@ export async function PATCH(
         }
       }
 
-      return tx.modifierGroup.findUnique({
+      const updated = await tx.modifierGroup.findUnique({
         where: { id },
-        include: {
-          options: { where: { isDeleted: false } },
-          dishes: { include: { dish: true } },
-        },
+        include: MODIFIER_GROUP_INCLUDE,
       });
+      if (!updated) throw new Error("MODIFIER_GROUP_MISSING");
+      return updated;
     });
 
-    return jsonSuccess({ modifierGroup });
-  } catch (error: unknown) {
+    return jsonSuccess<ModifierGroupWriteResponse>({ modifierGroup });
+  } catch (error) {
     const err = error as { message?: string };
     if (err?.message === "INVALID_OPTION") {
       return jsonError("A modifier option does not belong to this group", 400);
@@ -247,7 +125,7 @@ export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const context = await requireTenant(ALLOWED_ROLES);
+  const context = await requireTenant(ADMIN_SETUP_ROLES);
   if (context.error) return context.error;
 
   const { id: paramId } = await params;
@@ -277,7 +155,7 @@ export async function DELETE(
         });
       });
 
-      return jsonSuccess(null, {
+      return jsonSuccess<DeleteModifierGroupResponse>(null, {
         message: "Modifier group and its options soft-deleted due to existing associations",
       });
     }
@@ -287,7 +165,7 @@ export async function DELETE(
       await tx.modifierGroup.delete({ where: { id } });
     });
 
-    return jsonSuccess(null, {
+    return jsonSuccess<DeleteModifierGroupResponse>(null, {
       message: "Modifier group and its options deleted permanently",
     });
   } catch (error) {

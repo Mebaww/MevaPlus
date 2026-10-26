@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useEffect } from "react";
-import { MoreVertical } from "lucide-react";
+import { CheckCircle2, MoreVertical, ReceiptText } from "lucide-react";
 import TableActionDialog from "./TableActionModal";
 import { Dish, RestaurantSettingsSummary, TableStatus, VisitSummary } from "@/types/pos";
 
@@ -68,10 +68,33 @@ export default function TableCard({
     if (localStatus === "available") onSelect?.();
   }, [localStatus, onSelect]);
 
-  const statusLabel =
-    localStatus === "on_dine"
-      ? "In Use"
-      : localStatus.charAt(0).toUpperCase() + localStatus.slice(1);
+  // A visit stays open until the table is released, so `paid` without
+  // `endedAt` means "settled, waiting for release" — not "free".
+  const paidVisit = localVisits.find(
+    (visit) => !visit.endedAt && visit.status === "paid"
+  );
+  const billingVisit = !paidVisit
+    ? localVisits.find((visit) => !visit.endedAt && visit.status === "billing")
+    : undefined;
+  const awaitingRelease = Boolean(paidVisit);
+  const awaitingPayment = Boolean(billingVisit);
+
+  const statusLabel = awaitingRelease
+    ? "Paid"
+    : awaitingPayment
+      ? "Billing"
+      : localStatus === "on_dine"
+        ? "In Use"
+        : localStatus.charAt(0).toUpperCase() + localStatus.slice(1);
+
+  // Payment state is the thing waiters need at a glance: a paid visit still
+  // holds the table until it is released, and a billing visit is waiting on
+  // payment. Both outrank the generic "In Use" label.
+  const statusColor = awaitingRelease
+    ? "bg-emerald-100 text-emerald-800 ring-1 ring-inset ring-emerald-300"
+    : awaitingPayment
+      ? "bg-amber-100 text-amber-800 ring-1 ring-inset ring-amber-300"
+      : getStatusColor(localStatus);
 
   // Count all active orders (including offline)
   const totalActiveOrders = localVisits.reduce((acc, visit) => {
@@ -93,11 +116,11 @@ export default function TableCard({
     const hasActiveVisit = localVisits.some((visit) => {
       if (visit.endedAt) return false;
 
-      const hasActiveOrders = visit.orders?.some(
-        (order) => order.status !== "cancelled"
-      );
+      // A paid/billing visit still holds the table even if its live-order
+      // list is temporarily empty (orders are filtered by status server-side).
+      if (visit.status === "paid" || visit.status === "billing") return true;
 
-      return hasActiveOrders;
+      return visit.orders?.some((order) => order.status !== "cancelled");
     });
 
     const newStatus: TableStatus = hasActiveVisit ? "on_dine" : "available";
@@ -114,19 +137,35 @@ export default function TableCard({
           if (e.key === "Enter" && localStatus === "available") onSelect?.();
         }}
         aria-label={
-          localStatus === "available"
-            ? `Assign table ${name}`
-            : `Table ${name} is currently in use`
+          awaitingRelease
+            ? `Table ${name} is paid and awaiting release`
+            : awaitingPayment
+              ? `Table ${name} is billing and awaiting payment`
+              : localStatus === "available"
+                ? `Assign table ${name}`
+                : `Table ${name} is currently in use`
         }
         className={`relative p-3 rounded-xl shadow-sm max-w-[200px] transition cursor-pointer bg-card
           hover:shadow-md focus:outline-none focus:ring-2 focus:ring-primary
-          ${selected ? "ring-2 ring-primary border-primary" : "border-gray-200"}
+          ${
+            selected
+              ? "ring-2 ring-primary border-primary"
+              : awaitingRelease
+                ? "border-emerald-300 ring-1 ring-emerald-300/70"
+                : awaitingPayment
+                  ? "border-amber-300 ring-1 ring-amber-300/70"
+                  : "border-gray-200"
+          }
           ${localStatus !== "available" ? "cursor-default hover:shadow-sm" : ""}
         `}
         title={
-          localStatus === "available"
-            ? "Click to assign this table"
-            : "Table in use"
+          awaitingRelease
+            ? "Paid — release the table to reuse it"
+            : awaitingPayment
+              ? "Billing — awaiting payment"
+              : localStatus === "available"
+                ? "Click to assign this table"
+                : "Table in use"
         }
       >
         {/* Open modal if table has active visits */}
@@ -178,13 +217,13 @@ export default function TableCard({
           </div>
         </div>
 
-        {/* Status label */}
+        {/* Status label — payment state outranks occupancy for at-a-glance use */}
         <div className="mt-2 text-center">
           <span
-            className={`text-[11px] font-medium px-2 py-0.5 rounded-full select-none ${getStatusColor(
-              localStatus
-            )}`}
+            className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full select-none ${statusColor}`}
           >
+            {awaitingRelease && <CheckCircle2 size={11} aria-hidden="true" />}
+            {awaitingPayment && <ReceiptText size={11} aria-hidden="true" />}
             {statusLabel}
           </span>
         </div>

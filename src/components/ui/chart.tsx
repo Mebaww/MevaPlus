@@ -104,26 +104,46 @@ ${colorConfig
 
 const ChartTooltip = RechartsPrimitive.Tooltip;
 
+/**
+ * Minimal shape of a Recharts tooltip/legend payload entry. Recharts does not
+ * export a stable public type for these, so the fields we read are listed here
+ * instead of falling back to `any`.
+ */
+export interface ChartPayloadItem {
+  dataKey?: string | number;
+  name?: string | number;
+  value?: number | string;
+  color?: string;
+  payload?: {
+    fill?: string;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
 export interface ChartTooltipContentProps extends React.ComponentProps<"div"> {
   active?: boolean;
-  payload?: any[];
+  payload?: ChartPayloadItem[];
   indicator?: "dot" | "line" | "dashed";
   hideLabel?: boolean;
   hideIndicator?: boolean;
-  label?: any;
-  labelFormatter?: (value: any, payload: any[]) => React.ReactNode;
+  label?: unknown;
+  labelFormatter?: (
+    value: React.ReactNode,
+    payload: ChartPayloadItem[]
+  ) => React.ReactNode;
   labelClassName?: string;
   formatter?: (
-    value: any,
-    name: any,
-    item: any,
+    value: number | string,
+    name: string | number,
+    item: ChartPayloadItem,
     index: number,
-    payload: any
+    payload?: ChartPayloadItem["payload"]
   ) => React.ReactNode;
   color?: string;
   nameKey?: string | Record<string, string>;
   labelKey?: string;
-  valueFormatter?: (value: any) => string;
+  valueFormatter?: (value: number | string) => string;
 }
 
 const ChartTooltipContent = React.forwardRef<
@@ -285,7 +305,7 @@ const ChartLegend = RechartsPrimitive.Legend;
 
 export interface ChartLegendContentProps extends React.ComponentProps<"div"> {
   hideIcon?: boolean;
-  payload?: any[];
+  payload?: ChartPayloadItem[];
   verticalAlign?: "top" | "bottom";
   nameKey?: string;
 }
@@ -357,22 +377,16 @@ function getPayloadConfigFromPayload(
     "payload" in payload &&
     typeof payload.payload === "object" &&
     payload.payload !== null
-      ? (payload.payload as Record<string, any>)
+      ? (payload.payload as Record<string, unknown>)
       : undefined;
 
   let configLabelKey: string = key;
 
-  if (
-    key in payload &&
-    typeof (payload as Record<string, any>)[key] === "string"
-  ) {
-    configLabelKey = (payload as Record<string, any>)[key];
-  } else if (
-    payloadPayload &&
-    key in payloadPayload &&
-    typeof payloadPayload[key] === "string"
-  ) {
-    configLabelKey = payloadPayload[key];
+  if (key in payload && typeof (payload as Record<string, unknown>)[key] === "string") {
+    configLabelKey = (payload as Record<string, unknown>)[key] as string;
+  } else if (payloadPayload && key in payloadPayload) {
+    const candidate = payloadPayload[key];
+    if (typeof candidate === "string") configLabelKey = candidate;
   }
 
   return configLabelKey in config ? config[configLabelKey] : config[key];

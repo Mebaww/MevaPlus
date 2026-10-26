@@ -94,10 +94,10 @@ export default function CashierManagementCard({
       (sum, o) => sum + (o.total || 0),
       0
     );
-    const totalGuests = filteredOrders.reduce(
-      (sum, o) => sum + (o.guests || 0),
-      0
-    );
+    const totalGuests =
+      filteredOrders.length > 0
+        ? Math.max(...filteredOrders.map((o) => o.guests || 1))
+        : 0;
 
     return { totalAmount, totalGuests, filteredOrders };
   };

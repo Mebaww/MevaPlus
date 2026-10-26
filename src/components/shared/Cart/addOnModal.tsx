@@ -1,14 +1,15 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import axios from "axios";
 
 import { Button } from "@/components/ui/button";
 import toast from "react-hot-toast";
 import { Minus, Plus, Loader2, Ban } from "lucide-react";
-import { useSession } from "next-auth/react";
-import { useSocket } from "@/hooks/use-socket";
-import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
+import { api, getApiErrorMessage } from "@/lib/api-client";
+import type {
+  AddOrderAddOnsRequest,
+  AddOrderAddOnsResponse,
+} from "@/types/api-contracts";
 import { Card } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -19,7 +20,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AddOnItem } from "@/types/cart";
-import { OrderSummary, VisitSummary } from "@/types/pos";
 
 interface AddOnSectionProps {
   title: string;
@@ -105,10 +105,6 @@ export default function AddOnModal({
   initialSelectedAddOns = {},
   onClose,
 }: AddOnModalProps) {
-  const { data: session } = useSession();
-  const restaurantId = session?.user?.restaurantId;
-  const { socket, isConnected } = useSocket(restaurantId);
-
   const allAddOns = allAvailableAddOns;
 
   const [currentAddOns, setCurrentAddOns] = useState<Record<string | number, number>>({});
@@ -153,21 +149,17 @@ export default function AddOnModal({
 
     setLoading(true);
     try {
-      const res = await axios.post("/api/order/addOns", {
-        visitId,
-        dishId: placeholderDishId,
-        addOns: selected,
-      });
-      const data = unwrapApiData(res.data) as {
-        visit: VisitSummary;
-        order: OrderSummary;
-      };
+      await api.post<AddOrderAddOnsResponse, AddOrderAddOnsRequest>(
+        "/api/order/addOns",
+        {
+          visitId,
+          dishId: placeholderDishId,
+          addOns: selected,
+        }
+      );
 
       toast.success("Add-ons updated for visit");
 
-      if (socket && isConnected) {
-        socket.emit("order-status-update", { order: data.order, room: restaurantId });
-      }
       onClose();
     } catch (error) {
       console.error(error);

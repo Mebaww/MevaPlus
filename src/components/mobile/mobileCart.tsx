@@ -17,7 +17,6 @@ import { useRouter, usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import AddonControl from "../shared/Cart/addOnControl";
 import ModifierOptionRadio from "../shared/Cart/modifiersRadio";
-import { useSocket } from "@/hooks/use-socket";
 import { Button } from "../ui/button";
 import toast from "react-hot-toast";
 
@@ -53,7 +52,6 @@ export default function MobileCart() {
   const { data: session } = useSession();
   const user = session?.user;
   const restaurantId = session?.user?.restaurantId;
-  const { socket, isConnected } = useSocket(restaurantId);
   const cartItems: CartItem[] = Object.values(cart);
 
   const { total } = useCartCalculations(cartItems);
@@ -61,9 +59,7 @@ export default function MobileCart() {
     restaurantId,
     user,
     selectedTable,
-    isDelivery,
-    socket,
-    isConnected
+    isDelivery
   );
 
   // Calculate total item count (sum of all quantities)
@@ -76,12 +72,6 @@ export default function MobileCart() {
   useEffect(() => {
     isOnTablesPage.current = pathname === "/waiter/tables";
   }, [pathname]);
-
-  useEffect(() => {
-    if (socket) {
-      useCartStore.getState().setSocket(socket, restaurantId ?? null);
-    }
-  }, [socket, restaurantId]);
 
   useEffect(() => {
     const currentCartItemsCount = cartItems.length;

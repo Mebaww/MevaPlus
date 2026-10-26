@@ -15,10 +15,12 @@ import { Settings, Loader2 } from "lucide-react";
 import { ModeToggle } from "@/components/mode-toggle";
 import ResponsiveLayout from "@/components/layouts/ResponsiveLayout";
 import { AvatarInitials } from "@/components/shared/avatar-initials";
-import axios from "axios";
 import { toast } from "react-hot-toast";
 import { Label } from "@/components/ui/label";
-import { ChangePasswordDialog } from "@/components/shared/fields/changePassword";
+import {
+  ChangePasswordDialog,
+  type ChangePasswordFormData,
+} from "@/components/shared/fields/changePassword";
 
 import {
   Select,
@@ -32,7 +34,13 @@ import {
 import { logout } from "@/lib/logout";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
+import { api, getApiErrorMessage } from "@/lib/api-client";
+import type {
+  ChangePasswordRequest,
+  UpdateUserSettingsRequest,
+  UpdateUserSettingsResponse,
+  UserInfoResponse,
+} from "@/types/api-contracts";
 
 interface UserProfile {
   id?: number;
@@ -62,8 +70,7 @@ export default function ProfilePage() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const res = await axios.get("/api/user/info");
-        const data = unwrapApiData<UserSettingsData>(res.data);
+        const data = await api.get<UserInfoResponse>("/api/user/info");
         setSettings(data);
         setUser(data.user || null);
       } catch (err) {
@@ -85,7 +92,10 @@ export default function ProfilePage() {
     if (!Object.keys(changedFields).length) return;
     setSavingSettings(true);
     try {
-      await axios.patch("/api/waiter/settings/update", changedFields);
+      await api.patch<UpdateUserSettingsResponse, UpdateUserSettingsRequest>(
+        "/api/waiter/settings/update",
+        changedFields as UpdateUserSettingsRequest
+      );
       setChangedFields({});
       toast.success("Preferences updated");
     } catch (err) {
@@ -97,7 +107,7 @@ export default function ProfilePage() {
 
   // Change Password
   const handleChangePassword = async (
-    data: { currentPassword?: string; newPassword?: string; confirmPassword?: string },
+    data: ChangePasswordFormData,
     closeDialog: () => void
   ) => {
     if (data.newPassword !== data.confirmPassword) {
@@ -108,7 +118,14 @@ export default function ProfilePage() {
     }
     setChangingPassword(true);
     try {
-      await axios.post("/api/user/changePassword", data);
+      const payload: ChangePasswordRequest = {
+        oldPassword: data.oldPassword,
+        newPassword: data.newPassword,
+      };
+      await api.post<null, ChangePasswordRequest>(
+        "/api/user/changePassword",
+        payload
+      );
       await update();
       toast.success("Password updated successfully!");
       closeDialog();

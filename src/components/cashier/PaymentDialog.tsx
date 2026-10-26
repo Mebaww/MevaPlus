@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import axios from "axios";
 import toast from "react-hot-toast";
 import {
   AlertDialog,
@@ -23,8 +22,13 @@ import {
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
-import { PaymentProvider, PaymentVerificationResult } from "@/types/payment";
+import { api, getApiErrorMessage } from "@/lib/api-client";
+import type {
+  PaymentProvider,
+  PaymentVerificationResult,
+  PaymentVerifySuccessResponse,
+  VerifyPaymentRequestBody,
+} from "@/types/payment";
 import { PaymentType } from "@/types/pos";
 
 const PROVIDERS: { value: PaymentProvider; label: string }[] = [
@@ -51,7 +55,7 @@ export default function PaymentDialog({
   const [verification, setVerification] = useState<PaymentVerificationResult | null>(null);
   const [verifying, setVerifying] = useState(false);
 
-  const requiresVerification = paymentType !== "cash";
+  const requiresVerification = paymentType === "mobile_money";
   const needsSuffix = provider === "cbe" || provider === "abyssinia";
 
   const reset = () => {
@@ -93,14 +97,14 @@ export default function PaymentDialog({
     setVerifying(true);
     setVerification(null);
     try {
-      const response = await axios.post("/api/payments/verify", {
-        provider,
-        reference: reference.trim(),
-        suffix: needsSuffix ? suffix.trim() : undefined,
-      });
-      const data = unwrapApiData(response.data) as {
-        verification: PaymentVerificationResult;
-      };
+      const data = await api.post<PaymentVerifySuccessResponse, VerifyPaymentRequestBody>(
+        "/api/payments/verify",
+        {
+          provider,
+          reference: reference.trim(),
+          suffix: needsSuffix ? suffix.trim() : undefined,
+        }
+      );
       setVerification(data.verification);
       toast.success("Payment receipt verified.");
     } catch (error) {
@@ -143,6 +147,8 @@ export default function PaymentDialog({
             <SelectContent>
               <SelectItem value="cash">Cash</SelectItem>
               <SelectItem value="mobile_money">Mobile Money</SelectItem>
+              <SelectItem value="card">Card</SelectItem>
+              <SelectItem value="other">Other</SelectItem>
             </SelectContent>
           </Select>
 

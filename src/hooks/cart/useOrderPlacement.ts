@@ -1,12 +1,16 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import axios from "axios";
 import toast from "react-hot-toast";
 import { useCartStore } from "@/lib/store/cart";
 import { useRouter } from "next/navigation";
 import { useOfflineCartStore } from "@/lib/store/offlineCart";
-import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
+import { api, getApiErrorMessage } from "@/lib/api-client";
+import { toCreateOrderRequest } from "@/lib/order-request";
+import type {
+  CreateOrderRequest,
+  CreateOrderResponse,
+} from "@/types/api-contracts";
 import { v4 as uuidv4 } from "uuid";
 import { calculateCartItemTotals } from "@/lib/cart-totals";
 import type {
@@ -14,22 +18,19 @@ import type {
   CartTable,
   OrderPlacementItem,
   OrderPlacementPayload,
-  SocketLike,
 } from "@/types/cart";
 
-export type OrderPlacementUser = {
+type OrderPlacementUser = {
   id?: string;
   role?: string;
   name?: string | null;
 } | null | undefined;
 
-export const useOrderPlacement = (
+const useOrderPlacement = (
   restaurantId: number | null | undefined,
   user: OrderPlacementUser,
   selectedTable: CartTable | null | undefined,
-  isDelivery: boolean,
-  socket: SocketLike,
-  isConnected: boolean
+  isDelivery: boolean
 ) => {
   const [loading, setIsLoading] = useState<boolean>(false);
   const isPlacingRef = useRef<boolean>(false);
@@ -73,7 +74,7 @@ export const useOrderPlacement = (
           addOnsTotal,
           modifiersTotal,
           totalPrice,
-          ...(isDelivery ? {} : { note: note || "" }),
+          note: note || "",
           addOns: (AddOns || [])
             .filter((a) => a.quantity > 0)
             .map((addon) => ({
@@ -115,16 +116,13 @@ export const useOrderPlacement = (
 
     try {
       if (typeof navigator !== "undefined" && navigator.onLine) {
-        // Send the offlineId with the online request for idempotency
-        const response = await axios.post("/api/order/create", {
-          ...orderPayload,
-          offlineId,
-        });
-        const data = unwrapApiData<{ order: unknown }>(response.data);
+        // Send only the fields the server needs. The mapper drops cart
+        // presentation data and normalises ids before they hit the network.
+        await api.post<CreateOrderResponse, CreateOrderRequest>(
+          "/api/order/create",
+          toCreateOrderRequest({ ...orderPayload, offlineId })
+        );
         toast.success("Order placed successfully!", { duration: 2000 });
-        if (isConnected && socket && restaurantId) {
-          socket.emit("order-placed", { order: data.order, room: restaurantId });
-        }
         activeOfflineIdRef.current = null;
         clearCart();
         router.push("/waiter");

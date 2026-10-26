@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import axios from "axios";
+import { api } from "@/lib/api-client";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Trash2, MoreVertical, Edit2 } from "lucide-react";
@@ -28,6 +28,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useRouter } from "next/navigation";
 import { SetupModifierGroup } from "@/types/addons";
+import type { DeleteModifierGroupResponse } from "@/types/api-contracts";
 
 interface ModifierGroupCardProps {
   group: SetupModifierGroup;
@@ -43,7 +44,7 @@ export function ModifierGroupCard({ group, onDeleted, onUpdated, dishes }: Modif
   const handleDelete = async () => {
     setLoading(true);
     try {
-      await axios.delete(`/api/admin/setup/modifiers/${group.id}`);
+      await api.delete<DeleteModifierGroupResponse>(`/api/admin/setup/modifiers/${group.id}`);
       onDeleted?.(group.id);
       toast.success("Modifier group deleted successfully");
     } catch (err) {

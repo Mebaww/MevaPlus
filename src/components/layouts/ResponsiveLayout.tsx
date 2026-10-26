@@ -3,7 +3,6 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { useMediaQuery } from "@react-hook/media-query";
 import { useSession } from "next-auth/react";
-import { useSocket } from "@/hooks/use-socket";
 import MobileLayout from "./MobileLayout";
 import DesktopLayout from "./DesktopLayout";
 import { useOfflineCartStore } from "@/lib/store/offlineCart";
@@ -32,10 +31,9 @@ export default function ResponsiveLayout({ children }: ResponsiveLayoutProps) {
   const [clickFeedback, setClickFeedback] = useState<boolean>(false);
   const isDesktopOrTablet = useMediaQuery("(min-width: 768px)");
 
-  // Get session, restaurantId, socket, and connection status
+  // Get session and restaurant scope
   const { data: session } = useSession();
   const restaurantId = session?.user?.restaurantId;
-  const { socket, isConnected } = useSocket(restaurantId);
 
   // Use the offline cart store for state and actions
   const ordersQueue = useOfflineCartStore((state) => state.ordersQueue);
@@ -102,12 +100,6 @@ export default function ResponsiveLayout({ children }: ResponsiveLayoutProps) {
       clearTimeout(initialSyncTimeout);
     };
   }, [isOnline, ordersQueue.length, isSyncing, initialize, handleSyncAttempt, restaurantId]);
-
-  useEffect(() => {
-    if (socket && restaurantId) {
-      useOfflineCartStore.getState().setSocket(socket, restaurantId);
-    }
-  }, [socket, restaurantId]);
 
   const handleManualSync = async () => {
     if (!isOnline || isManualSyncCooldown) {

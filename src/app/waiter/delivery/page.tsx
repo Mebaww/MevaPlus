@@ -3,11 +3,10 @@
 import { useEffect, useState } from "react";
 import Menu from "@/components/waiter/menu/Menu";
 import ResponsiveLayout from "@/components/layouts/ResponsiveLayout";
-import axios from "axios";
 import { Skeleton } from "@/components/ui/skeleton";
 import { deliveryCache } from "@/lib/cache/client-cache";
-import { useCacheUpdater } from "@/hooks/useCacheUpdater";
-import { getApiErrorMessage, unwrapApiData } from "@/lib/api-client";
+import { api, getApiErrorMessage } from "@/lib/api-client";
+import type { MenuResponse } from "@/types/api-contracts";
 import { Frown } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { Category, Dish } from "@/types/pos";
@@ -20,7 +19,6 @@ export default function DeliveryPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  useCacheUpdater();
 
   useEffect(() => {
     if (status !== "authenticated" || !restaurantId) return;
@@ -49,11 +47,7 @@ export default function DeliveryPage() {
       // Then, try to fetch fresh data if online
       if (navigator.onLine) {
         try {
-          const response = await axios.get("/api/waiter/delivery");
-          const data = unwrapApiData<{
-            categories: Category[];
-            allDishes: Dish[];
-          }>(response.data);
+          const data = await api.get<MenuResponse>("/api/waiter/delivery");
 
           // Create a map for quick category lookup
           const categoryMap = new Map<number, Category>();

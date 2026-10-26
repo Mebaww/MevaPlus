@@ -16,7 +16,6 @@ const createNamedStore = (dbName: string, storeName: string): UseStore | null =>
 
 const tablesStore = createNamedStore("pos-cache-tables", "tables");
 const menuStore = createNamedStore("pos-cache-menu", "menu");
-const ongoingStore = createNamedStore("pos-cache-OngoingOrders", "ongoingOrders");
 const deliveryStore = createNamedStore("pos-cache-delivery", "delivery");
 
 const scopedKey = (key: string, scope: number | string | null | undefined): string =>
@@ -28,7 +27,7 @@ type CacheEntry<T> = {
   expires: number;
 };
 
-export const cache = {
+const cache = {
   // Set data with expiration
   set: async <T>(
     key: string,
@@ -88,13 +87,6 @@ export const menuCache = {
     cache.set<T>("menu", data, menuStore, 6, scope),
   get: <T>(scope?: number | string | null): Promise<T | null> =>
     cache.get<T>("menu", menuStore, scope),
-};
-
-export const ongoingOrdersCache = {
-  set: <T>(data: T, scope?: number | string | null) =>
-    cache.set<T>("ongoingOrders", data, ongoingStore, 2, scope),
-  get: <T>(scope?: number | string | null): Promise<T | null> =>
-    cache.get<T>("ongoingOrders", ongoingStore, scope),
 };
 
 export const deliveryCache = {

@@ -1,13 +1,13 @@
 import React from "react";
 import Image from "next/image";
 import { useCartStore } from "@/lib/store/cart";
-import { AddOnItem, ModifierGroup } from "@/types/cart";
+import { MenuAddOn, ModifierGroup } from "@/types/cart";
 
 export interface MenuCardProps {
   dishId: number;
   name: string;
   modifierGroups?: ModifierGroup[];
-  AddOns?: AddOnItem[];
+  AddOns?: MenuAddOn[];
   image: string;
   price: number;
   isFasting?: boolean;
@@ -54,7 +54,15 @@ export const MenuCard: React.FC<MenuCardProps> = ({
         <button
           onClick={() => {
             if (!isSelected) {
-              addToCart({ name, image, price, modifierGroups, dishId, AddOns, quantity: 1 });
+              addToCart({
+                name,
+                image,
+                price,
+                modifierGroups,
+                dishId,
+                AddOns: (AddOns || []).map((addOn) => ({ ...addOn, quantity: 0 })),
+                quantity: 1,
+              });
             }
           }}
           disabled={isSelected}

@@ -1,4 +1,4 @@
-export const ORDER_STATUSES = [
+const ORDER_STATUSES = [
   "ordered",
   "preparing",
   "ready",
@@ -12,7 +12,7 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 const TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   ordered: ["preparing", "cancelled"],
   preparing: ["ready", "cancelled"],
-  ready: ["served", "cancelled"],
+  ready: ["served"],
   served: ["completed"],
   completed: [],
   cancelled: [],
