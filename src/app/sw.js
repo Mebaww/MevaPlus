@@ -1,5 +1,5 @@
 import { Serwist } from "serwist";
-import { CacheFirst, NetworkOnly } from "serwist";
+import { CacheFirst, NetworkFirst, NetworkOnly } from "serwist";
 import { ExpirationPlugin } from "serwist";
 
 const serwist = new Serwist({
@@ -9,6 +9,18 @@ const serwist = new Serwist({
   navigationPreload: true,
 
   runtimeCaching: [
+    {
+      matcher: ({ request }) => request.mode === "navigate",
+      handler: new NetworkFirst({
+        cacheName: "pages",
+        plugins: [
+          new ExpirationPlugin({
+            maxEntries: 20,
+            maxAgeSeconds: 7 * 24 * 60 * 60,
+          }),
+        ],
+      }),
+    },
     {
       matcher: ({ url }) => url.pathname.startsWith("/api/"),
       handler: new NetworkOnly(),

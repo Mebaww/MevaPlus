@@ -33,13 +33,28 @@ export default function ResponsiveLayout({ children }: ResponsiveLayoutProps) {
 
   // Get session and restaurant scope
   const { data: session } = useSession();
-  const restaurantId = session?.user?.restaurantId;
+  const sessionRestaurantId = session?.user?.restaurantId;
+  const restaurantId =
+    sessionRestaurantId ??
+    (typeof window !== "undefined"
+      ? Number(localStorage.getItem("mevaplus:active-restaurant-id")) || null
+      : null);
+
+  useEffect(() => {
+    if (sessionRestaurantId && typeof window !== "undefined") {
+      localStorage.setItem("mevaplus:active-restaurant-id", String(sessionRestaurantId));
+    }
+  }, [sessionRestaurantId]);
 
   // Use the offline cart store for state and actions
   const ordersQueue = useOfflineCartStore((state) => state.ordersQueue);
   const initialize = useOfflineCartStore((state) => state.initialize);
-  const getSyncStats = useOfflineCartStore((state) => state.getSyncStats);
-  const syncAllPendingOrders = useOfflineCartStore((state) => state.syncAllPendingOrders);
+  const syncAllPendingOrders = useOfflineCartStore(
+    (state) => state.syncAllPendingOrders
+  );
+  const retryDeadLetters = useOfflineCartStore(
+    (state) => state.retryDeadLetters
+  );
   const isSyncing = useOfflineCartStore((state) => state.isSyncing);
   const lastSyncTime = useOfflineCartStore((state) => state.lastSyncTime);
 
@@ -47,65 +62,79 @@ export default function ResponsiveLayout({ children }: ResponsiveLayoutProps) {
     typeof navigator !== "undefined" ? navigator.onLine : true
   );
 
-  const syncIntervalRef = useRef<NodeJS.Timeout | number | undefined>(undefined);
+  const syncStats = {
+    pending: ordersQueue.filter(
+      (order) => order.pendingSync && !order.deadLetter
+    ).length,
+    deadLetter: ordersQueue.filter((order) => order.deadLetter).length,
+    failed: ordersQueue.filter(
+      (order) => !order.deadLetter && order.syncAttempts > 0
+    ).length,
+  };
 
-  // Use a callback to prevent recreating the handler on every render
-  const handleSyncAttempt = useCallback(() => {
-    if (ordersQueue.length > 0 && !isSyncing && isOnline) {
-      syncAllPendingOrders().catch((error) => {
-        console.error("Auto-sync failed:", error);
-      });
-    }
-  }, [ordersQueue.length, isSyncing, isOnline, syncAllPendingOrders]);
+  /**
+   * Syncs only when there is something to send. The store itself dedupes
+   * concurrent passes, so overlapping triggers (interval, online event, manual)
+   * collapse into one run.
+   */
+  const syncNow = useCallback(() => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    if (useOfflineCartStore.getState().getSyncStats().pending === 0) return;
 
-  // Initial and network-change related effects
+    syncAllPendingOrders().catch((error) => {
+      console.error("Auto-sync failed:", error);
+    });
+  }, [syncAllPendingOrders]);
+
+  // Load the persisted queue once per restaurant. Re-running this on every
+  // queue change used to overwrite in-flight sync state with a stale snapshot.
+  useEffect(() => {
+    if (!restaurantId) return;
+    void initialize(restaurantId);
+  }, [restaurantId, initialize]);
+
   useEffect(() => {
     setMounted(true);
-    if (restaurantId) {
-      initialize(restaurantId);
-    }
+  }, []);
 
+  // Keep the schedule stable: depending on `ordersQueue.length` or `isSyncing`
+  // here recreated the interval on every sync, which turned into a sync loop.
+  useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
-      setTimeout(() => handleSyncAttempt(), 2000);
+      window.setTimeout(syncNow, 1500);
     };
 
     const handleOffline = () => {
       setIsOnline(false);
     };
 
-    // Clear any existing intervals to prevent duplication
-    if (syncIntervalRef.current) {
-      clearInterval(syncIntervalRef.current as NodeJS.Timeout);
-    }
-
-    if (isOnline) {
-      syncIntervalRef.current = setInterval(() => handleSyncAttempt(), 30000);
-    }
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") syncNow();
+    };
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
-    // Initial sync
-    const initialSyncTimeout = setTimeout(() => {
-      handleSyncAttempt();
-    }, 1000);
+    const initialSyncTimeout = window.setTimeout(syncNow, 1000);
+    const syncInterval = window.setInterval(syncNow, 30000);
 
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
-      if (syncIntervalRef.current) {
-        clearInterval(syncIntervalRef.current as NodeJS.Timeout);
-      }
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      clearInterval(syncInterval);
       clearTimeout(initialSyncTimeout);
     };
-  }, [isOnline, ordersQueue.length, isSyncing, initialize, handleSyncAttempt, restaurantId]);
+  }, [syncNow]);
 
   const handleManualSync = async () => {
-    if (!isOnline || isManualSyncCooldown) {
-      if (!isOnline) toast.error("You must be online to sync.");
+    if (!isOnline) {
+      toast.error("You must be online to sync.");
       return;
     }
+    if (isManualSyncCooldown) return;
 
     setClickFeedback(true);
     setIsManualSyncCooldown(true);
@@ -118,9 +147,33 @@ export default function ResponsiveLayout({ children }: ResponsiveLayoutProps) {
     }, 5000);
   };
 
-  if (!mounted) return null;
+  const handleRetryFailed = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    if (!isOnline || isSyncing) return;
 
-  const syncStats = getSyncStats();
+    const deadLetters = ordersQueue.filter((o) => o.deadLetter);
+    const firstError = deadLetters[0]?.lastError || "Validation error";
+
+    const shouldRetry = window.confirm(
+      `${deadLetters.length} order(s) stopped syncing:\n"${firstError}"\n\nClick OK to retry syncing, or Cancel to dismiss these failed orders.`
+    );
+
+    if (shouldRetry) {
+      const rearmed = await retryDeadLetters();
+      if (rearmed > 0) {
+        toast.success(`Retrying ${rearmed} order(s)…`);
+        await syncAllPendingOrders();
+      }
+    } else {
+      const removeStore = useOfflineCartStore.getState().removeOrder;
+      for (const order of deadLetters) {
+        await removeStore(order.offlineId);
+      }
+      toast.success("Failed order(s) dismissed.");
+    }
+  };
+
+  if (!mounted) return null;
 
   const StatusIndicator = () => (
     <div
@@ -153,9 +206,21 @@ export default function ResponsiveLayout({ children }: ResponsiveLayoutProps) {
         </span>
       )}
 
+      {syncStats.deadLetter > 0 && (
+        <button
+          type="button"
+          onClick={handleRetryFailed}
+          disabled={!isOnline || isSyncing}
+          title="Click to retry orders that stopped syncing"
+          className="px-1.5 py-0.5 rounded-full bg-red-100 text-red-800 font-medium text-[11px] border border-red-200 hover:bg-red-200 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {syncStats.deadLetter} failed · retry
+        </button>
+      )}
+
       {syncStats.failed > 0 && (
-        <span className="px-1.5 py-0.5 rounded-full bg-red-100 text-red-800 font-medium text-[11px] border border-red-200">
-          {syncStats.failed} failed
+        <span className="px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-800 font-medium text-[11px] border border-orange-200">
+          retrying {syncStats.failed}
         </span>
       )}
 

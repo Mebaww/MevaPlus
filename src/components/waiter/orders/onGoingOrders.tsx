@@ -149,7 +149,7 @@ export default function OngoingOrders({ orders, onServe }: OngoingOrdersProps) {
                       <ListOrdered className="w-3.5 h-3.5 mr-1" />
                       {order._count?.items ?? order.items?.length ?? 0} items
                     </div>
-                    <div> Order ID: {order.id}</div>
+                    <div>{isOfflineOrder ? "Queued Offline" : `Order ID: ${order.id}`}</div>
                   </div>
                 </div>
               </div>
@@ -162,7 +162,9 @@ export default function OngoingOrders({ orders, onServe }: OngoingOrdersProps) {
         <DialogContent className="max-w-[425px] sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              Order #{selectedOrder?.id || selectedOrder?.offlineId} Details
+              {selectedOrder?.pendingSync || (selectedOrder?.id && selectedOrder.id < 0)
+                ? "Offline Queued Order"
+                : `Order #${selectedOrder?.id} Details`}
             </DialogTitle>
           </DialogHeader>
           {selectedOrder && (

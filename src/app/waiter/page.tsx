@@ -26,7 +26,8 @@ import type {
   ServeOrderResponse,
 } from "@/types/api-contracts";
 import type { OrderEventPayload, VisitPayload } from "@/types/socket";
-import { Category, Dish, OrderSummary } from "@/types/pos";
+import { Category, Dish, OrderStatus, OrderSummary } from "@/types/pos";
+import { useOfflineCartStore } from "@/lib/store/offlineCart";
 
 interface WaiterDataState {
   categories: Category[];
@@ -62,6 +63,13 @@ const filterOrders = (orders: OrderSummary[]) => {
 
 export default function POSDashboard() {
   const { data: session, status } = useSession();
+  const sessionRestaurantId = session?.user?.restaurantId;
+  const restaurantId =
+    sessionRestaurantId ??
+    (typeof window !== "undefined"
+      ? Number(localStorage.getItem("mevaplus:active-restaurant-id")) || null
+      : null);
+
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<WaiterDataState>({
     categories: [],
@@ -71,8 +79,14 @@ export default function POSDashboard() {
   });
   const [showNotificationPrompt, setShowNotificationPrompt] = useState(false);
 
-  const restaurantId = session?.user?.restaurantId;
   const { socket, isConnected, connectionEpoch } = useSocket(restaurantId);
+  const offlineOrders = useOfflineCartStore((s) => s.ordersQueue);
+
+  useEffect(() => {
+    if (sessionRestaurantId && typeof window !== "undefined") {
+      localStorage.setItem("mevaplus:active-restaurant-id", String(sessionRestaurantId));
+    }
+  }, [sessionRestaurantId]);
 
 
   // Helper: notify if order becomes ready
@@ -404,6 +418,36 @@ export default function POSDashboard() {
     }
   }, []);
 
+  const combinedOngoingOrders = React.useMemo(() => {
+    const queuedOrders = (offlineOrders || []).map((order, index) => ({
+      id: -(index + 1),
+      createdAt: order.createdAt,
+      status: (order.status as OrderStatus) || "ordered",
+      type: order.type,
+      guests: order.guests ?? 0,
+      userId: Number(order.userId ?? 0),
+      restaurantId: order.restaurantId ?? 0,
+      total: order.total,
+      tableId: order.tableId ?? null,
+      pendingSync: true,
+      offline: true,
+      offlineId: order.offlineId,
+      items: order.items.map((item, itemIdx) => ({
+        id: `offline-item-${itemIdx}`,
+        dishId: typeof item.dishId === "number" ? item.dishId : undefined,
+        name: item.name,
+        quantity: item.quantity,
+        basePrice: item.basePrice,
+        addOnsTotal: item.addOnsTotal,
+        totalPrice: item.totalPrice,
+        addOns: [],
+        modifierSelections: [],
+      })),
+    }));
+
+    return [...queuedOrders, ...data.ongoingOrders];
+  }, [offlineOrders, data.ongoingOrders]);
+
   if (loading || status === "loading") {
     return <LoadingSkeleton />;
   }
@@ -411,7 +455,7 @@ export default function POSDashboard() {
   return (
     <ResponsiveLayout>
       <TopBar />
-      <OngoingOrders orders={data.ongoingOrders} onServe={serveOrder} />
+      <OngoingOrders orders={combinedOngoingOrders} onServe={serveOrder} />
       <Menu categories={data.categories} allDishes={data.allDishes} />
 
       <NotificationPrompt

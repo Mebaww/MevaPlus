@@ -13,8 +13,19 @@ type TableDataResponse = TablesResponse;
 
 export default function TableGrid() {
   const { data: session } = useSession();
-  const restaurantId = session?.user?.restaurantId;
+  const sessionRestaurantId = session?.user?.restaurantId;
+  const restaurantId =
+    sessionRestaurantId ??
+    (typeof window !== "undefined"
+      ? Number(localStorage.getItem("mevaplus:active-restaurant-id")) || null
+      : null);
   const { connectionEpoch } = useSocket(restaurantId);
+
+  useEffect(() => {
+    if (sessionRestaurantId && typeof window !== "undefined") {
+      localStorage.setItem("mevaplus:active-restaurant-id", String(sessionRestaurantId));
+    }
+  }, [sessionRestaurantId]);
 
   const [data, setData] = useState<TableDataResponse>({
     tables: [],

@@ -110,6 +110,12 @@ export type OfflineOrder = OrderPlacementPayload & {
   syncAttempts: number;
   lastError: string | null;
   syncing: boolean;
+  /**
+   * Epoch ms when the current sync attempt started. Acts as a lease: an entry
+   * still marked `syncing` past the lease window is assumed to belong to a tab
+   * that crashed or was closed, and becomes eligible again.
+   */
+  syncingSince?: number | null;
   actionType: OfflineOrderActionType;
   id?: number | string;
   /** Earliest time this entry may be retried (exponential backoff). */
@@ -120,9 +126,28 @@ export type OfflineOrder = OrderPlacementPayload & {
 
 export type SyncStats = {
   total: number;
+  /** Entries still waiting for a successful sync (dead letters excluded). */
   pending: number;
+  /** Entries parked after exhausting retries; they need a manual retry. */
+  deadLetter: number;
+  /** Entries that failed at least once but are still retrying automatically. */
   failed: number;
   syncing: number;
+};
+
+/** Result of a single sync attempt for one queued entry. */
+export type SyncOutcome =
+  | { status: "synced"; idempotent: boolean }
+  | { status: "retry"; error: string }
+  | { status: "dead-letter"; error: string };
+
+/** Result of one pass over the queue. */
+export type SyncSummary = {
+  attempted: number;
+  synced: number;
+  failed: number;
+  deadLettered: number;
+  skipped: number;
 };
 
 export type CartState = {
@@ -164,17 +189,33 @@ export type OfflineCartState = {
 };
 
 export type OfflineCartActions = {
-  initialize: (restaurantId?: number | null) => Promise<void>;
+  /**
+   * Loads the persisted queue for a restaurant. Re-running it for the same
+   * scope is a no-op unless `force` is set, so it never clobbers in-flight
+   * state with a stale snapshot.
+   */
+  initialize: (
+    restaurantId?: number | null,
+    options?: { force?: boolean }
+  ) => Promise<void>;
+  /** Persists an order before it is sent, deduplicating on `offlineId`. */
   addOfflineOrder: (
     order: OrderPlacementPayload & { offlineId?: string },
     role?: string
-  ) => Promise<OfflineOrder | undefined>;
+  ) => Promise<OfflineOrder>;
   updateOrderStatus: (
     offlineId: string,
     newStatus: string
   ) => Promise<void>;
-  syncAllPendingOrders: () => Promise<number>;
-  syncSingleOrder: (offlineOrder: OfflineOrder) => Promise<void>;
+  /** Syncs every due entry; concurrent calls share the same run. */
+  syncAllPendingOrders: () => Promise<SyncSummary>;
+  /** Syncs one entry. Concurrent calls for the same id share one request. */
+  syncSingleOrder: (offlineOrder: OfflineOrder) => Promise<SyncOutcome>;
+  /** Clears the dead-letter flag and backoff so an entry can retry now. */
+  retryOrder: (offlineId: string) => Promise<void>;
+  /** Re-arms every dead-lettered entry. Returns how many were reset. */
+  retryDeadLetters: () => Promise<number>;
+  removeOrder: (offlineId: string) => Promise<void>;
   getSyncStats: () => SyncStats;
   clearQueue: () => Promise<void>;
 };

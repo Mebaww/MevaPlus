@@ -17,10 +17,17 @@ const IDB_STORES: Array<[string, string]> = [
 
 const LOCAL_STORAGE_KEYS = ["cart-storage", "offline-cart-storage"];
 
-export async function clearClientData(): Promise<void> {
+export async function clearClientData(options?: {
+  forceOfflineOrdersClear?: boolean;
+}): Promise<void> {
   if (typeof window === "undefined") return;
 
-  // 1. Reset live in-memory Zustand state to prevent cross-tenant data retention
+  const hasPendingOrders =
+    useOfflineCartStore.getState().getSyncStats().pending > 0;
+  const shouldClearOffline =
+    options?.forceOfflineOrdersClear || !hasPendingOrders;
+
+  // 1. Reset live in-memory Zustand state
   try {
     useCartStore.getState().clearCart();
     useCartStore.getState().clearSelectedTable();
@@ -28,10 +35,12 @@ export async function clearClientData(): Promise<void> {
     // Ignore in-memory reset errors
   }
 
-  try {
-    await useOfflineCartStore.getState().clearQueue();
-  } catch {
-    // Ignore in-memory reset errors
+  if (shouldClearOffline) {
+    try {
+      await useOfflineCartStore.getState().clearQueue();
+    } catch {
+      // Ignore in-memory reset errors
+    }
   }
 
   // 2. Disconnect and reset active WebSocket connection and cached tokens
@@ -60,6 +69,7 @@ export async function clearClientData(): Promise<void> {
   // 4. Clear IndexedDB persistent stores
   await Promise.all(
     IDB_STORES.map(async ([db, storeName]) => {
+      if (db === "pos-offline-orders" && !shouldClearOffline) return;
       try {
         await clear(createStore(db, storeName));
       } catch {

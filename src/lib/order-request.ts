@@ -99,6 +99,7 @@ export function toCreateOrderRequest(
 
   const tableId = order.type === "dine_in" ? toPositiveInt(order.tableId) : null;
   const guests = toPositiveInt(order.guests);
+  const userId = toPositiveInt(order.userId);
   const offlineId =
     typeof order.offlineId === "string" && order.offlineId.trim().length > 0
       ? order.offlineId.trim()
@@ -108,6 +109,7 @@ export function toCreateOrderRequest(
     type: order.type,
     ...(tableId ? { tableId } : {}),
     ...(guests ? { guests } : {}),
+    ...(userId ? { userId } : {}),
     ...(offlineId ? { offlineId } : {}),
     items,
   };

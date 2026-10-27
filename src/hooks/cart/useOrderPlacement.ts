@@ -5,12 +5,7 @@ import toast from "react-hot-toast";
 import { useCartStore } from "@/lib/store/cart";
 import { useRouter } from "next/navigation";
 import { useOfflineCartStore } from "@/lib/store/offlineCart";
-import { api, getApiErrorMessage } from "@/lib/api-client";
-import { toCreateOrderRequest } from "@/lib/order-request";
-import type {
-  CreateOrderRequest,
-  CreateOrderResponse,
-} from "@/types/api-contracts";
+import { getApiErrorMessage } from "@/lib/api-client";
 import { v4 as uuidv4 } from "uuid";
 import { calculateCartItemTotals } from "@/lib/cart-totals";
 import type {
@@ -39,7 +34,9 @@ const useOrderPlacement = (
   const clearCart = useCartStore((state) => state.clearCart);
   const cart = useCartStore((state) => state.cart);
   const router = useRouter();
-  const { addOfflineOrder } = useOfflineCartStore();
+  const addOfflineOrder = useOfflineCartStore((state) => state.addOfflineOrder);
+  const syncSingleOrder = useOfflineCartStore((state) => state.syncSingleOrder);
+  const removeOrder = useOfflineCartStore((state) => state.removeOrder);
 
   // Reset idempotency ID whenever the cart items change
   useEffect(() => {
@@ -114,33 +111,55 @@ const useOrderPlacement = (
       items: orderItems,
     };
 
+    const finishSuccess = () => {
+      activeOfflineIdRef.current = null;
+      clearCart();
+      router.push("/waiter");
+    };
+
     try {
-      if (typeof navigator !== "undefined" && navigator.onLine) {
-        // Send only the fields the server needs. The mapper drops cart
-        // presentation data and normalises ids before they hit the network.
-        await api.post<CreateOrderResponse, CreateOrderRequest>(
-          "/api/order/create",
-          toCreateOrderRequest({ ...orderPayload, offlineId })
+      // Persist first, send second. If the tab dies or the response is lost
+      // mid-request, the queued entry keeps the same offlineId and the server
+      // replays it idempotently instead of creating a second order.
+      const queued = await addOfflineOrder(
+        { ...orderPayload, offlineId },
+        user?.role
+      );
+
+      const isOnline =
+        typeof navigator === "undefined" ? true : navigator.onLine;
+
+      if (!isOnline) {
+        toast.success(
+          "You are offline. Order queued and will sync automatically when back online.",
+          { duration: 3000 }
         );
-        toast.success("Order placed successfully!", { duration: 2000 });
-        activeOfflineIdRef.current = null;
-        clearCart();
-        router.push("/waiter");
-      } else {
-        const allowedOfflineRoles = ["waiter", "cashier", "owner", "manager"];
-        if (user?.role && allowedOfflineRoles.includes(user.role)) {
-          await addOfflineOrder({ ...orderPayload, offlineId }, user.role);
-          toast.success(
-            "You are offline. Order queued and will sync automatically when back online.",
-            { duration: 3000 }
-          );
-          activeOfflineIdRef.current = null;
-          clearCart();
-          router.push("/waiter");
-        } else {
-          toast.error("You are not authorized to place offline orders.");
-        }
+        finishSuccess();
+        return;
       }
+
+      const outcome = await syncSingleOrder(queued);
+
+      if (outcome.status === "synced") {
+        toast.success("Order placed successfully!", { duration: 2000 });
+        finishSuccess();
+        return;
+      }
+
+      if (outcome.status === "retry") {
+        toast.success(
+          "Order saved. It will sync automatically once the connection is back.",
+          { duration: 3000 }
+        );
+        finishSuccess();
+        return;
+      }
+
+      // The server rejected the payload itself. Drop the entry so it is not
+      // retried forever, and keep the cart so the order can be corrected.
+      await removeOrder(offlineId);
+      activeOfflineIdRef.current = null;
+      toast.error(outcome.error);
     } catch (error) {
       toast.error(
         getApiErrorMessage(error, "An error occurred while placing the order.")

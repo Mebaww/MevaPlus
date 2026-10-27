@@ -16,7 +16,18 @@ export default function PosLayout({
   children: React.ReactNode;
 }) {
   const { data: session } = useSession();
-  const restaurantId = session?.user?.restaurantId;
+  const sessionRestaurantId = session?.user?.restaurantId;
+  const restaurantId =
+    sessionRestaurantId ??
+    (typeof window !== "undefined"
+      ? Number(localStorage.getItem("mevaplus:active-restaurant-id")) || null
+      : null);
+
+  useEffect(() => {
+    if (sessionRestaurantId && typeof window !== "undefined") {
+      localStorage.setItem("mevaplus:active-restaurant-id", String(sessionRestaurantId));
+    }
+  }, [sessionRestaurantId]);
 
   useEffect(() => {
     if (!restaurantId) return;

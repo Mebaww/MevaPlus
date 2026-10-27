@@ -42,6 +42,7 @@ import AddOnModal from "../../shared/Cart/addOnModal";
 import ViewOrderDialog from "./ViewOrderDialog";
 import PaymentDialog from "@/components/cashier/PaymentDialog";
 import { useCartStore } from "@/lib/store/cart";
+import { useOfflineCartStore } from "@/lib/store/offlineCart";
 import { AddOnItem } from "@/types/cart";
 import { Dish, PaymentType, RestaurantSettingsSummary, VisitSummary } from "@/types/pos";
 
@@ -156,6 +157,10 @@ export default function TableActionDialog({
   // Mark visit as paid
   const handleMarkAsPaid = async (paymentTypeValue: PaymentType, verificationId?: number | string | null) => {
     if (!selectedVisit) return;
+    if (selectedVisit.id < 0) {
+      toast.error("Please wait for offline orders to sync before processing payment.");
+      return;
+    }
     setLoading(true);
     try {
       const data = await api.patch<
@@ -180,6 +185,29 @@ export default function TableActionDialog({
   // Cancel order (from cancel dialog)
   const handleCancelOrder = async (orderId: number) => {
     const order = visitOrders.find((o) => o.id === orderId);
+
+    if (order?.offline || orderId < 0) {
+      const offlineId = order?.offlineId;
+      if (offlineId) {
+        await useOfflineCartStore.getState().removeOrder(offlineId);
+        toast.success("Offline order removed.");
+        setSelectedVisit((prev) =>
+          prev
+            ? {
+                ...prev,
+                orders: prev.orders.filter((o) => o.id !== orderId),
+              }
+            : null
+        );
+        const remaining = visitOrders.filter(
+          (o) => o.id !== orderId && o.status !== "cancelled"
+        );
+        if (remaining.length === 0) {
+          setShowCancelDialog(false);
+        }
+        return;
+      }
+    }
 
     // Check if order is already being prepared
     if (order && ["preparing", "ready", "served"].includes(order.status)) {
@@ -294,7 +322,9 @@ export default function TableActionDialog({
                 </option>
                 {visits.map((v) => (
                   <option key={v.id} value={v.id}>
-                    Visit #{v.id} - {v.status} - {v.orders.length} orders
+                    {v.id < 0
+                      ? `Offline Order - ${v.orders.length} order(s)`
+                      : `Visit #${v.id} - ${v.status} - ${v.orders.length} orders`}
                   </option>
                 ))}
               </select>
@@ -314,9 +344,16 @@ export default function TableActionDialog({
               <ActionButton
                 label="Add-ons"
                 icon={<Utensils />}
-                onClick={() => setShowAddOnModal(true)}
+                onClick={() => {
+                  if (selectedVisit.id < 0) {
+                    toast.error("Please sync offline orders before adding add-ons.");
+                    return;
+                  }
+                  setShowAddOnModal(true);
+                }}
                 disabled={
                   loading ||
+                  selectedVisit.id < 0 ||
                   visitOrders.length === 0 ||
                   allAvailableAddOns.length === 0
                 }
@@ -324,7 +361,7 @@ export default function TableActionDialog({
               />
 
               {/* Mark as Paid */}
-              {canMarkAsPaid && selectedVisit.status !== "paid" && (
+              {canMarkAsPaid && selectedVisit.id > 0 && selectedVisit.status !== "paid" && (
                 <div className="col-span-1 flex [&>button]:w-full [&>button]:h-full [&>button]:py-3 [&>button]:bg-blue-600 [&>button]:hover:bg-blue-700">
                   <PaymentDialog
                     triggerLabel="Mark as Paid"
@@ -336,7 +373,7 @@ export default function TableActionDialog({
               )}
 
               {/* Release Table (waiters allowed, but only if paid) */}
-              {canReleaseTable && (
+              {canReleaseTable && selectedVisit.id > 0 && (
                 <ActionButton
                   label="Release Table"
                   icon={<Check />}

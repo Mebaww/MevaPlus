@@ -13,15 +13,26 @@ import { Category, Dish } from "@/types/pos";
 
 export default function DeliveryPage() {
   const { data: session, status } = useSession();
-  const restaurantId = session?.user?.restaurantId;
+  const sessionRestaurantId = session?.user?.restaurantId;
+  const restaurantId =
+    sessionRestaurantId ??
+    (typeof window !== "undefined"
+      ? Number(localStorage.getItem("mevaplus:active-restaurant-id")) || null
+      : null);
+
   const [categories, setCategories] = useState<Category[]>([]);
   const [allDishes, setAllDishes] = useState<Dish[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (sessionRestaurantId && typeof window !== "undefined") {
+      localStorage.setItem("mevaplus:active-restaurant-id", String(sessionRestaurantId));
+    }
+  }, [sessionRestaurantId]);
 
   useEffect(() => {
-    if (status !== "authenticated" || !restaurantId) return;
+    if (!restaurantId) return;
 
     async function fetchData() {
       setLoading(true);

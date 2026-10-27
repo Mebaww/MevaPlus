@@ -61,11 +61,9 @@ export const createIDBStorage = <T>(): PersistStorage<T> => {
   }
 
   let cartStore: UseStore | undefined;
-  let offlineStore: UseStore | undefined;
 
   try {
     cartStore = createStore("cart-db", "cart-store");
-    offlineStore = createStore("offline-db", "offline-store");
   } catch (error) {
     console.error("Failed to initialize IndexedDB store:", error);
     return createFallbackStorage<T>();
@@ -74,8 +72,7 @@ export const createIDBStorage = <T>(): PersistStorage<T> => {
   return {
     getItem: async (name: string): Promise<StorageValue<T> | null> => {
       try {
-        const store = name === "offline-cart-storage" ? offlineStore : cartStore;
-        const value = await get<StorageValue<T>>(name, store);
+        const value = await get<StorageValue<T>>(name, cartStore);
         return value ?? null;
       } catch (error) {
         console.error("IDB get error:", error);
@@ -85,8 +82,7 @@ export const createIDBStorage = <T>(): PersistStorage<T> => {
 
     setItem: async (name: string, value: StorageValue<T>): Promise<void> => {
       try {
-        const store = name === "offline-cart-storage" ? offlineStore : cartStore;
-        await set(name, value, store);
+        await set(name, value, cartStore);
       } catch (error) {
         console.error("IDB set error:", error);
       }
@@ -94,8 +90,7 @@ export const createIDBStorage = <T>(): PersistStorage<T> => {
 
     removeItem: async (name: string): Promise<void> => {
       try {
-        const store = name === "offline-cart-storage" ? offlineStore : cartStore;
-        await del(name, store);
+        await del(name, cartStore);
       } catch (error) {
         console.error("IDB remove error:", error);
       }

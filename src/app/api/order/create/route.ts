@@ -48,6 +48,7 @@ type CreateOrderItemInput = Partial<CreateOrderItemRequest>;
 
 type CreateOrderRequestBody = Partial<Omit<CreateOrderRequest, "items">> & {
   tableId?: number | string | null;
+  userId?: number | string | null;
   items?: CreateOrderItemInput[];
 };
 
@@ -69,7 +70,14 @@ export async function POST(req: NextRequest) {
     return jsonError("Invalid JSON body", 400);
   }
 
-  const { type = "dine_in", tableId, guests = 1, offlineId, items } = body ?? {};
+  const {
+    type = "dine_in",
+    tableId,
+    guests = 1,
+    offlineId,
+    userId: rawUserId,
+    items,
+  } = body ?? {};
 
   if (!ALLOWED_TYPES.has(type)) {
     return jsonError("Order type must be dine_in or delivery", 400);
@@ -102,6 +110,16 @@ export async function POST(req: NextRequest) {
   }
   if (type === "delivery" && tableId !== undefined && tableId !== null && !parsedTableId) {
     return jsonError("Invalid table identifier", 400);
+  }
+
+  let effectiveUserId = Number(user.id);
+  const parsedUserId = toPositiveInt(rawUserId);
+  if (parsedUserId && parsedUserId !== effectiveUserId) {
+    const creator = await prisma.user.findFirst({
+      where: { id: parsedUserId, restaurantId, isDeleted: false },
+      select: { id: true },
+    });
+    if (creator) effectiveUserId = creator.id;
   }
 
   if (normalizedOfflineId) {
@@ -389,7 +407,7 @@ export async function POST(req: NextRequest) {
             offlineId: normalizedOfflineId,
             ...(type === "dine_in" ? { tableId: parsedTableId } : {}),
             visitId,
-            userId: Number(user.id),
+            userId: effectiveUserId,
             restaurantId,
             items: { create: processedItems },
           },

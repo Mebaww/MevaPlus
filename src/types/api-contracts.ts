@@ -104,6 +104,7 @@ export interface CreateOrderRequest {
   tableId?: number | null;
   guests?: number;
   offlineId?: string;
+  userId?: number | null;
   items: CreateOrderItemRequest[];
 }
 
