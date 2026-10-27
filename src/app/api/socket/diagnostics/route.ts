@@ -235,11 +235,12 @@ export async function GET(request: NextRequest) {
 
   checks.push({
     id: "secret-configured",
-    label: "App has a signing secret",
+    label: "App has an explicit signing secret",
     ok: socketSecret.ready,
     detail: socketSecret.ready
       ? `${socketSecret.source} (${socketSecret.length} chars, ${socketSecret.fingerprint})`
-      : "SOCKET_SECRET / NEXTAUTH_SECRET is missing or shorter than 32 characters, so token signing fails.",
+      : socketSecret.problem?.message ??
+        "SOCKET_SECRET is missing or shorter than 32 characters, so token signing fails.",
   });
 
   checks.push({
@@ -283,7 +284,9 @@ export async function GET(request: NextRequest) {
         ? "Cannot compare: one side did not report a fingerprint."
         : secretsMatch
           ? `Both deployments use ${socketSecret.fingerprint}.`
-          : `App=${socketSecret.fingerprint ?? "none"} vs socket=${socketSecretFingerprint ?? "none"}. Tokens will always be rejected.`,
+          : `App=${socketSecret.fingerprint ?? "none"} vs socket=${socketSecretFingerprint ?? "none"}. ` +
+            "Tokens will always be rejected. Re-enter the value on both hosts (no surrounding quotes, " +
+            "no trailing whitespace) and redeploy — existing deployments keep the old environment.",
   });
 
   checks.push({

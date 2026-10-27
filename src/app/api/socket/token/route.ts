@@ -1,7 +1,11 @@
 import { getServerSession, type AuthOptions } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { jsonError, jsonSuccess } from "@/lib/api";
-import { signSocketToken, SOCKET_TOKEN_TTL_MS } from "@/lib/socket-token";
+import {
+  getSocketSecretInfo,
+  signSocketToken,
+  SOCKET_TOKEN_TTL_MS,
+} from "@/lib/socket-token";
 import type { SocketTokenResponse } from "@/types/api-contracts";
 
 export async function GET() {
@@ -28,7 +32,33 @@ export async function GET() {
       headers: { "cache-control": "no-store" },
     });
   } catch (error) {
-    console.error("Socket token generation failed:", error);
-    return jsonError("Real-time service is not configured.", 503);
+    // Include the fingerprint (never the secret) so the browser debug panel and
+    // the server logs can be compared with the realtime service's /diagnostics.
+    const secret = getSocketSecretInfo();
+
+    console.error("Socket token generation failed:", error, {
+      ready: secret.ready,
+      source: secret.source,
+      length: secret.length,
+      fingerprint: secret.fingerprint,
+      problem: secret.problem?.code ?? null,
+    });
+
+    return jsonError(
+      secret.problem?.message ?? "Real-time service is not configured.",
+      503,
+      {
+        headers: { "cache-control": "no-store" },
+        details: {
+          socketSecret: {
+            ready: secret.ready,
+            source: secret.source,
+            length: secret.length,
+            fingerprint: secret.fingerprint,
+            problem: secret.problem?.code ?? null,
+          },
+        },
+      }
+    );
   }
 }

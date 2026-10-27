@@ -73,8 +73,14 @@ agree on three values. If any one of them differs, every device silently shows
 | Value | Where it comes from | Must match |
 | --- | --- | --- |
 | `NEXT_PUBLIC_SOCKET_URL` | browser bundle, **inlined at build time** | the public socket host |
-| `SOCKET_SECRET` | app env + socket env | byte for byte (min 32 chars) |
+| `SOCKET_SECRET` | app env + socket env | byte for byte (min 32 chars, **required**) |
 | `INTERNAL_BROADCAST_KEY` | app env + socket env | byte for byte |
+
+`SOCKET_SECRET` has **no fallback**. `NEXTAUTH_SECRET` is only used by NextAuth;
+it is never used to sign socket tokens. If `SOCKET_SECRET` is missing or shorter
+than 32 characters, `/api/socket/token` returns `503` with the reason and the
+app's secret fingerprint instead of signing a token the socket service will
+reject. Both hosts must set the same explicit value.
 
 ### 1. On the device
 
@@ -116,7 +122,9 @@ browser/URL side is at fault.
    browser connects to the page origin. Changing it requires a **rebuild**, not
    just a redeploy.
 2. `SOCKET_SECRET` differs between the two hosts (often a pasted `"quoted"`
-   value or a different variable on one side).
+   value or a different variable on one side). Dashboards do **not** strip
+   quotes the way `.env` loaders do, so re-enter the raw value on both hosts and
+   redeploy: existing deployments keep their old environment.
 3. The socket host is asleep (free tiers) — the first handshake times out, then
    reconnect succeeds once it wakes.
 4. The page is HTTPS but the socket URL is `http://` — mixed content and the

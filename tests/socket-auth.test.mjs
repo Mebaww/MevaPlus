@@ -1,6 +1,30 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { signSocketToken, verifySocketToken } from "../src/lib/socket-token.ts";
+import {
+  getInternalBroadcastKey,
+  getSocketSecretInfo,
+  signSocketToken,
+  verifySocketToken,
+} from "../src/lib/socket-token.ts";
+
+/** Runs `fn` with temporary env vars and restores the previous values. */
+function withEnv(overrides, fn) {
+  const previous = new Map();
+  for (const [key, value] of Object.entries(overrides)) {
+    previous.set(key, process.env[key]);
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+
+  try {
+    return fn();
+  } finally {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
 
 test("signs and verifies a valid socket token", () => {
   const secret = "test-secret-key-123";
@@ -55,4 +79,53 @@ test("rejects expired token", () => {
 
   const verified = verifySocketToken(token, secret);
   assert.equal(verified, null);
+});
+
+test("requires an explicit SOCKET_SECRET and never falls back to NEXTAUTH_SECRET", () => {
+  withEnv(
+    { SOCKET_SECRET: undefined, NEXTAUTH_SECRET: "n".repeat(64) },
+    () => {
+      const info = getSocketSecretInfo();
+      assert.equal(info.ready, false);
+      assert.equal(info.source, null);
+      assert.equal(info.problem?.code, "missing");
+      assert.equal(info.fingerprint, null);
+
+      assert.throws(
+        () => signSocketToken({ userId: "u1", restaurantId: 1 }),
+        /SOCKET_SECRET is not set/
+      );
+    }
+  );
+});
+
+test("rejects a too-short SOCKET_SECRET instead of using a fallback", () => {
+  withEnv(
+    { SOCKET_SECRET: "short", NEXTAUTH_SECRET: "n".repeat(64) },
+    () => {
+      const info = getSocketSecretInfo();
+      assert.equal(info.ready, false);
+      assert.equal(info.problem?.code, "too-short");
+      assert.match(info.problem?.message ?? "", /only 5 characters/);
+    }
+  );
+});
+
+test("reports the fingerprint of the configured secret", () => {
+  withEnv({ SOCKET_SECRET: "s".repeat(64) }, () => {
+    const info = getSocketSecretInfo();
+    assert.equal(info.ready, true);
+    assert.equal(info.source, "SOCKET_SECRET");
+    assert.equal(info.length, 64);
+    assert.match(info.fingerprint, /^sha256:[0-9a-f]{16}$/);
+  });
+});
+
+test("fails closed when INTERNAL_BROADCAST_KEY is present but too short", () => {
+  withEnv(
+    { SOCKET_SECRET: "s".repeat(64), INTERNAL_BROADCAST_KEY: "short" },
+    () => {
+      assert.equal(getInternalBroadcastKey(), null);
+    }
+  );
 });

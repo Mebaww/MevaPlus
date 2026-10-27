@@ -16,7 +16,23 @@ const MIN_SECRET_LENGTH = 32;
 
 export const SOCKET_TOKEN_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
-export type SocketSecretSource = "SOCKET_SECRET" | "NEXTAUTH_SECRET" | null;
+export type SocketSecretSource = "SOCKET_SECRET" | null;
+
+/**
+ * Explains why a signing secret is unusable, without leaking the value.
+ *
+ * Surfaced by `/api/socket/token` (503) and `/api/socket/diagnostics` so a
+ * deployment can be diagnosed from the browser instead of the host's shell.
+ */
+export interface SocketSecretProblem {
+  code: "missing" | "too-short";
+  message: string;
+}
+
+interface ResolvedSocketSecret {
+  value: string | null;
+  problem: SocketSecretProblem | null;
+}
 
 /**
  * Stable, non-reversible identifier for a configured secret.
@@ -37,31 +53,57 @@ export function fingerprintSecret(
 }
 
 /**
- * Resolves the socket signing secret.
+ * Resolves the socket signing secret from `SOCKET_SECRET` only.
  *
- * There is deliberately **no hardcoded fallback**: a public default would let
- * anyone forge a token for any tenant. When no secret is configured the
- * function returns `null` and every sign/verify operation fails closed.
+ * There is deliberately **no fallback** — not to `NEXTAUTH_SECRET` and not to a
+ * hardcoded default. The app and the realtime service are separate deployments;
+ * a fallback lets them silently resolve *different* values while both still
+ * look configured. That asymmetry is the exact failure mode that rejects every
+ * socket with "Authentication failed", so this function fails closed instead.
  */
-function getSocketSecret(): string | null {
-  const secret = process.env.SOCKET_SECRET || process.env.NEXTAUTH_SECRET;
-  if (!secret || secret.length < MIN_SECRET_LENGTH) return null;
-  return secret;
+function resolveSocketSecret(): ResolvedSocketSecret {
+  const raw = process.env.SOCKET_SECRET;
+
+  if (!raw) {
+    return {
+      value: null,
+      problem: {
+        code: "missing",
+        message:
+          "SOCKET_SECRET is not set. It must be set to the exact same value on " +
+          "the app and the realtime service (NEXTAUTH_SECRET is not used for " +
+          "socket signing).",
+      },
+    };
+  }
+
+  if (raw.length < MIN_SECRET_LENGTH) {
+    return {
+      value: null,
+      problem: {
+        code: "too-short",
+        message:
+          `SOCKET_SECRET is only ${raw.length} characters; it must be at least ` +
+          `${MIN_SECRET_LENGTH}. Check for a placeholder or a truncated paste.`,
+      },
+    };
+  }
+
+  return { value: raw, problem: null };
 }
 
-/**
- * Reports which variable supplied the signing secret. Mirrors
- * `getSocketSecret()` exactly, including its rule that a present-but-too-short
- * SOCKET_SECRET blocks the NEXTAUTH_SECRET fallback.
- */
+function getSocketSecret(): string | null {
+  return resolveSocketSecret().value;
+}
+
+/** Reports which variable supplied the signing secret (`null` when unusable). */
 export function getSocketSecretSource(): SocketSecretSource {
-  const explicit = process.env.SOCKET_SECRET;
-  if (explicit) return explicit.length >= MIN_SECRET_LENGTH ? "SOCKET_SECRET" : null;
+  return resolveSocketSecret().value ? "SOCKET_SECRET" : null;
+}
 
-  const fallback = process.env.NEXTAUTH_SECRET;
-  if (fallback) return fallback.length >= MIN_SECRET_LENGTH ? "NEXTAUTH_SECRET" : null;
-
-  return null;
+/** Non-sensitive reason the signing secret is unusable, or `null` when ready. */
+export function getSocketSecretProblem(): SocketSecretProblem | null {
+  return resolveSocketSecret().problem;
 }
 
 export interface SecretInfo {
@@ -69,16 +111,19 @@ export interface SecretInfo {
   source: SocketSecretSource;
   length: number;
   fingerprint: string | null;
+  /** Why the secret is unusable; `null` when `ready` is true. */
+  problem: SocketSecretProblem | null;
 }
 
 /** Non-sensitive description of the app's realtime signing configuration. */
 export function getSocketSecretInfo(): SecretInfo {
-  const secret = getSocketSecret();
+  const { value: secret, problem } = resolveSocketSecret();
   return {
     ready: Boolean(secret),
-    source: getSocketSecretSource(),
+    source: secret ? "SOCKET_SECRET" : null,
     length: secret?.length ?? 0,
     fingerprint: fingerprintSecret(secret),
+    problem,
   };
 }
 
@@ -91,8 +136,16 @@ export interface BroadcastKeyInfo {
 /** Non-sensitive description of the app's broadcast authentication key. */
 export function getInternalBroadcastKeyInfo(): BroadcastKeyInfo {
   const key = getInternalBroadcastKey();
+  const explicit = process.env.INTERNAL_BROADCAST_KEY;
+
+  const source: BroadcastKeyInfo["source"] = !key
+    ? null
+    : explicit && explicit.length >= MIN_SECRET_LENGTH
+      ? "INTERNAL_BROADCAST_KEY"
+      : "derived";
+
   return {
-    source: process.env.INTERNAL_BROADCAST_KEY ? "INTERNAL_BROADCAST_KEY" : "derived",
+    source,
     length: key?.length ?? 0,
     fingerprint: fingerprintSecret(key),
   };
@@ -106,7 +159,13 @@ export function getInternalBroadcastKeyInfo(): BroadcastKeyInfo {
  */
 export function getInternalBroadcastKey(): string | null {
   const explicit = process.env.INTERNAL_BROADCAST_KEY;
-  if (explicit && explicit.length >= MIN_SECRET_LENGTH) return explicit;
+  if (explicit) {
+    // A present-but-too-short key must not silently fall through to the derived
+    // key: the other deployment may hold the explicit value, and the two would
+    // then disagree without either side looking misconfigured.
+    if (explicit.length < MIN_SECRET_LENGTH) return null;
+    return explicit;
+  }
 
   const secret = getSocketSecret();
   if (!secret) return null;
@@ -126,8 +185,10 @@ export function signSocketToken(
 ): string {
   const resolved = secret ?? getSocketSecret();
   if (!resolved) {
+    const problem = getSocketSecretProblem();
     throw new Error(
-      "Socket signing secret is not configured. Set SOCKET_SECRET (or NEXTAUTH_SECRET) to a value of at least 32 characters."
+      problem?.message ??
+        "Socket signing secret is not configured. Set SOCKET_SECRET to a value of at least 32 characters."
     );
   }
 
