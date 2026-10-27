@@ -40,7 +40,6 @@ export default function CreateTableDialog() {
           shape,
         }
       );
-      toast.success("Table created");
       router.refresh();
       setOpen(false);
     } catch (err) {

@@ -12,7 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import toast from "react-hot-toast";
 import Image from "next/image";
 import { getApiErrorMessage } from "@/lib/api-client";
 import type { RegisterResponse } from "@/types/api-contracts";
@@ -129,8 +128,6 @@ const RegisterForm = () => {
       await api.post<RegisterResponse, FormData>("/api/register", formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-
-      toast.success("Registration complete!");
 
       // Auto-login
       const signInResult = await signIn("credentials", {

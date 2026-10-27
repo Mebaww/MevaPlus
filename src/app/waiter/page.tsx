@@ -285,7 +285,6 @@ export default function POSDashboard() {
 
       try {
         await api.patch<ServeOrderResponse>(`/api/order/serve/${orderId}`);
-        toast.success(`Order #${orderId} served!`);
         updateCacheWithOrder({ ...orderToServe, status: "served" });
       } catch (error) {
         console.error("Serve order failed:", error);

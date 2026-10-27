@@ -41,7 +41,6 @@ export function EditTableDialog({ table }: EditTableDialogProps) {
           shape,
         }
       );
-      toast.success("Table updated!");
       setOpen(false);
       router.refresh();
     } catch (err) {

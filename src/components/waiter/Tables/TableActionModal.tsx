@@ -169,7 +169,6 @@ export default function TableActionDialog({
         throw new Error("The visit was not returned by the server.");
       }
       setSelectedVisit(data.visit);
-      toast.success(`Visit marked as paid (${paymentTypeValue}) successfully!`);
     } catch (err) {
       console.error("Mark as paid failed", err);
       toast.error(getApiErrorMessage(err, "Failed to mark visit as paid"));
@@ -198,8 +197,6 @@ export default function TableActionDialog({
       if (!updatedOrder) {
         throw new Error("The cancelled order was not returned by the server.");
       }
-
-      toast.success(`Order #${updatedOrder.id} canceled.`);
 
       // Manually update selectedVisit's orders
       setSelectedVisit((prev) =>
@@ -246,7 +243,6 @@ export default function TableActionDialog({
           visitId: selectedVisit.id,
         }
       );
-      toast.success("Table released successfully!");
       onVisitClosed?.(selectedVisit.id);
       onClose();
     } catch (err) {

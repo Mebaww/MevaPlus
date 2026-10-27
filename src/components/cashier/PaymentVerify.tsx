@@ -157,7 +157,6 @@ export default function PaymentVerifier() {
     if (result && result.length > 0) {
       setTransactionNumber(result[0].rawValue);
       setIsScanning(false);
-      toast.success("Transaction number extracted successfully.");
     }
   }
 

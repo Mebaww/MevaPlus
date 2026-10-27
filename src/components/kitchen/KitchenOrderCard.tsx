@@ -105,11 +105,6 @@ export function KitchenOrderCard({
 
       setOrder(updatedOrder);
       onOrderUpdated?.(updatedOrder);
-      toast.success(
-        nextStatus === "ready"
-          ? `Order #${order.id} is ready for pickup`
-          : `Order #${order.id} is being prepared`
-      );
     } catch (err) {
       toast.error(getApiErrorMessage(err, "Update failed. Reverted."));
       setOrder(previousOrder);

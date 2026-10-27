@@ -55,7 +55,6 @@ export default function InviteSignupForm({ invite }: InviteSignupFormProps) {
         payload
       );
 
-      toast.success("Account created! You can now log in.");
       router.push("/login");
     } catch (err) {
       toast.error(

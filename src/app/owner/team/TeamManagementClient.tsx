@@ -44,7 +44,6 @@ export default function TeamManagementClient({
         `/api/admin/team/edit/${id}`,
         formData
       );
-      toast.success("Employee updated");
       router.refresh();
     } catch (err) {
       console.error(err);
@@ -55,7 +54,6 @@ export default function TeamManagementClient({
   const handleRemoveEmployee = async (id: number) => {
     try {
       await api.delete<DeleteTeamMemberResponse>(`/api/admin/team/edit/${id}`);
-      toast.success("Employee removed");
       router.refresh();
     } catch (err) {
       console.error(err);
@@ -67,7 +65,6 @@ export default function TeamManagementClient({
   const handleInvitationCancel = async (id: number) => {
     try {
       await api.delete<DeleteInviteResponse>(`/api/admin/invite/delete/${id}`);
-      toast.success("Invitation removed");
       router.refresh();
     } catch (error) {
       toast.error(getApiErrorMessage(error, "Failed to delete invitation"));

@@ -35,7 +35,6 @@ export function DeleteCategoryDialog({ categoryId }: DeleteCategoryDialogProps) 
       await api.delete<DeleteCategoryResponse>(
         `/api/admin/setup/categories/${categoryId}`
       );
-      toast.success("Category deleted");
       setOpen(false);
       router.refresh();
     } catch (err) {

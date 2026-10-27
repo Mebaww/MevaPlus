@@ -44,7 +44,6 @@ export function AddonCard({ addon, dishName, dishes, onUpdate, onDelete }: Addon
     setLoading(true);
     try {
       await api.delete<DeleteAddOnResponse>(`/api/admin/setup/addons/${addon.id}`);
-      toast.success("Addon deleted successfully");
       onDelete?.();
     } catch (err) {
       console.error("Delete failed", err);

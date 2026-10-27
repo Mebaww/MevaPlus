@@ -44,7 +44,6 @@ const LoginForm = () => {
         return;
       }
 
-      toast.success("Login successful!");
       router.push("/");
     } catch (err) {
       console.error(err);

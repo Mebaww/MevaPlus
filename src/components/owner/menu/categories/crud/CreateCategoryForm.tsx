@@ -41,11 +41,10 @@ export default function CreateCategoryForm({
   const onSubmit = async (data: CategoryFormValues) => {
     try {
       setIsLoading(true);
-      const result = await api.post<
-        CategoryWriteResponse,
-        CreateCategoryRequest
-      >("/api/admin/setup/categories", data);
-      toast.success(`Category "${result.category.name}" created`);
+      await api.post<CategoryWriteResponse, CreateCategoryRequest>(
+        "/api/admin/setup/categories",
+        data
+      );
       reset();
       router.refresh();
       onClose?.();

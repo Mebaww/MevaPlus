@@ -46,7 +46,6 @@ export function ModifierGroupCard({ group, onDeleted, onUpdated, dishes }: Modif
     try {
       await api.delete<DeleteModifierGroupResponse>(`/api/admin/setup/modifiers/${group.id}`);
       onDeleted?.(group.id);
-      toast.success("Modifier group deleted successfully");
     } catch (err) {
       console.error("Delete failed", err);
       toast.error("Failed to delete modifier group");

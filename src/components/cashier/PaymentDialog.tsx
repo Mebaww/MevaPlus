@@ -106,7 +106,6 @@ export default function PaymentDialog({
         }
       );
       setVerification(data.verification);
-      toast.success("Payment receipt verified.");
     } catch (error) {
       toast.error(
         getApiErrorMessage(error, "Failed to verify the payment receipt.")

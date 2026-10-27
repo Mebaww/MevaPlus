@@ -35,7 +35,6 @@ export default function DeleteTableDialog({ tableId }: DeleteTableDialogProps) {
       await api.delete<DeleteTableResponse>(
         `/api/admin/setup/tables/${tableId}`
       );
-      toast.success("Table deleted");
       router.refresh();
       setIsOpen(false);
     } catch (err) {

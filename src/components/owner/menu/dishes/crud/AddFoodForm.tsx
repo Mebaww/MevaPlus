@@ -100,7 +100,6 @@ export default function AddFoodForm({
         "/api/admin/setup/dishes",
         validation.data
       );
-      toast.success("Food added successfully");
       onClose?.();
       router.refresh();
     } catch (err) {

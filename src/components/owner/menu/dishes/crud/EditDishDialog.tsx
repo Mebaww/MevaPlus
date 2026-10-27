@@ -137,7 +137,6 @@ export function EditDishDialog({ dish, categories }: EditDishDialogProps) {
         `/api/admin/setup/dishes/${dish.id}`,
         dataToSend
       );
-      toast.success("Dish updated!");
       router.refresh();
       setIsOpen(false);
     } catch (err) {

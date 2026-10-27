@@ -36,7 +36,6 @@ export function EditCategoryDialog({ category }: EditCategoryDialogProps) {
         `/api/admin/setup/categories/${category.id}`,
         { name }
       );
-      toast.success("Category updated!");
       setOpen(false);
       router.refresh();
     } catch (err) {

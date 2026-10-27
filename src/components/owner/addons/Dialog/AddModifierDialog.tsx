@@ -193,9 +193,6 @@ export function AddModifierGroupDialog({
           payload
         );
       }
-      toast.success(
-        existingGroup ? "Modifier group updated" : "Modifier group created"
-      );
       setOpen(false);
       onUpdated?.();
       onsubmit?.();

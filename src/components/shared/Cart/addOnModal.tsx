@@ -158,8 +158,6 @@ export default function AddOnModal({
         }
       );
 
-      toast.success("Add-ons updated for visit");
-
       onClose();
     } catch (error) {
       console.error(error);

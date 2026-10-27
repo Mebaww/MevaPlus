@@ -190,7 +190,6 @@ export default function CashierClient() {
             "/api/order/cancel",
             { orderId }
           );
-          toast.success("Order cancelled successfully");
 
           // Remove the cancelled order from state
           removeCancelledOrder(orderId);
@@ -232,8 +231,6 @@ export default function CashierClient() {
         { paymentType: PaymentType; verificationId?: number | string | null }
       >(`/api/order/approve/cashier/${visit.id}`, { paymentType, verificationId });
       if (data?.visit) {
-        toast.success("Visit marked as paid!");
-
         // Delivery visits close in the same transaction. Remove them instead
         // of leaving a terminal row in the management tab.
         if (data.visit.status === "closed") {
@@ -270,8 +267,6 @@ export default function CashierClient() {
           visitId: visit.id,
         }
       );
-
-      toast.success("Table released successfully!");
 
       // Remove from the visit list; billing is derived from it.
       setAllVisits((prev) => prev.filter((v) => v.id !== visit.id));

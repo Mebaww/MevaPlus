@@ -117,7 +117,6 @@ export default function AdminTableGrid({ tables }: AdminTableGridProps) {
         `/api/admin/setup/tables/sections/${deleteSection.id}`
       );
 
-      toast.success("Section deleted successfully");
       setIsDeleteDialogOpen(false);
       setDeleteSection(null);
       router.refresh();
@@ -162,11 +161,6 @@ export default function AdminTableGrid({ tables }: AdminTableGridProps) {
           );
         }
 
-        toast.success(
-          typeof editSection.id === "number"
-            ? "Section updated"
-            : "Section created"
-        );
         setIsEditDialogOpen(false);
         setEditSection(null);
         router.refresh();

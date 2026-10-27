@@ -34,7 +34,6 @@ export function DeleteDishDialog({ dishId }: DeleteDishDialogProps) {
       setLoading(true);
 
       await api.delete<DeleteDishResponse>(`/api/admin/setup/dishes/${dishId}`);
-      toast.success("Dish deleted");
       setIsOpen(false);
       router.refresh();
     } catch (err) {

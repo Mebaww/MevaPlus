@@ -115,7 +115,6 @@ export function AddonDialog({ children, dishes = [], addon = null, onUpdate }: A
           payload
         );
       }
-      toast.success(addon ? "Add-on Updated" : "Add-on Created");
       setOpen(false);
       onUpdate?.();
       router.refresh();
