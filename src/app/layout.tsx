@@ -5,6 +5,7 @@ import AuthProvider from "@/components/auth/authProvider";
 import { Toaster } from "react-hot-toast";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import ThemeMetaUpdater from "@/components/Theme-Updater";
+import SocketDebugPanel from "@/components/shared/SocketDebugPanel";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -66,6 +67,7 @@ export default function RootLayout({
             },
           }}
         />
+        <SocketDebugPanel />
       </body>
     </html>
   );

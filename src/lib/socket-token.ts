@@ -16,6 +16,26 @@ const MIN_SECRET_LENGTH = 32;
 
 export const SOCKET_TOKEN_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
+export type SocketSecretSource = "SOCKET_SECRET" | "NEXTAUTH_SECRET" | null;
+
+/**
+ * Stable, non-reversible identifier for a configured secret.
+ *
+ * Two deployments compare fingerprints to prove they hold the *same* signing
+ * secret without either one transmitting it. Keep this algorithm byte-for-byte
+ * identical to `websocket/src/fingerprint.ts`.
+ */
+export function fingerprintSecret(
+  secret: string | null | undefined
+): string | null {
+  if (!secret) return null;
+  return `sha256:${crypto
+    .createHash("sha256")
+    .update(secret, "utf8")
+    .digest("hex")
+    .slice(0, 16)}`;
+}
+
 /**
  * Resolves the socket signing secret.
  *
@@ -27,6 +47,55 @@ function getSocketSecret(): string | null {
   const secret = process.env.SOCKET_SECRET || process.env.NEXTAUTH_SECRET;
   if (!secret || secret.length < MIN_SECRET_LENGTH) return null;
   return secret;
+}
+
+/**
+ * Reports which variable supplied the signing secret. Mirrors
+ * `getSocketSecret()` exactly, including its rule that a present-but-too-short
+ * SOCKET_SECRET blocks the NEXTAUTH_SECRET fallback.
+ */
+export function getSocketSecretSource(): SocketSecretSource {
+  const explicit = process.env.SOCKET_SECRET;
+  if (explicit) return explicit.length >= MIN_SECRET_LENGTH ? "SOCKET_SECRET" : null;
+
+  const fallback = process.env.NEXTAUTH_SECRET;
+  if (fallback) return fallback.length >= MIN_SECRET_LENGTH ? "NEXTAUTH_SECRET" : null;
+
+  return null;
+}
+
+export interface SecretInfo {
+  ready: boolean;
+  source: SocketSecretSource;
+  length: number;
+  fingerprint: string | null;
+}
+
+/** Non-sensitive description of the app's realtime signing configuration. */
+export function getSocketSecretInfo(): SecretInfo {
+  const secret = getSocketSecret();
+  return {
+    ready: Boolean(secret),
+    source: getSocketSecretSource(),
+    length: secret?.length ?? 0,
+    fingerprint: fingerprintSecret(secret),
+  };
+}
+
+export interface BroadcastKeyInfo {
+  source: "INTERNAL_BROADCAST_KEY" | "derived" | null;
+  length: number;
+  fingerprint: string | null;
+}
+
+/** Non-sensitive description of the app's broadcast authentication key. */
+export function getInternalBroadcastKeyInfo(): BroadcastKeyInfo {
+  const key = getInternalBroadcastKey();
+  return {
+    source: process.env.INTERNAL_BROADCAST_KEY ? "INTERNAL_BROADCAST_KEY" : "derived",
+    length: key?.length ?? 0,
+    fingerprint: fingerprintSecret(key),
+  };
 }
 
 /**

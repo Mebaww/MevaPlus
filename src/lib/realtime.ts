@@ -14,7 +14,7 @@ const BROADCAST_TIMEOUT_MS = 1_200;
 const BROADCAST_MAX_ATTEMPTS = 2;
 const BROADCAST_RETRY_DELAY_MS = 150;
 
-function resolveBroadcastUrl(): string | null {
+export function resolveRealtimeBaseUrl(): string | null {
   // Local development must talk to the local socket server by default, even
   // when NEXT_PUBLIC_SOCKET_URL/SOCKET_SERVER_URL point at a hosted deployment.
   const configured =
@@ -63,7 +63,7 @@ export async function broadcastToTenant<E extends RealtimeEvent>(
     return;
   }
 
-  const baseUrl = resolveBroadcastUrl();
+  const baseUrl = resolveRealtimeBaseUrl();
   if (!baseUrl) return;
 
   const timestamp = Date.now().toString();

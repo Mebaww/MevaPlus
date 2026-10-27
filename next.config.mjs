@@ -37,6 +37,11 @@ const nextConfig = {
   poweredByHeader: false,
   generateEtags: false,
 
+  // The realtime diagnostics route performs a real Socket.IO handshake from the
+  // server. Keep the client out of the server bundle so webpack resolves the
+  // Node build instead of the browser build.
+  serverExternalPackages: ['socket.io-client'],
+
   images: {
     formats: ['image/webp', 'image/avif'],
     remotePatterns: [
