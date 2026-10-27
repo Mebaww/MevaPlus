@@ -1,5 +1,5 @@
-import { ApiError } from "@/lib/api-client";
-import { toCreateOrderRequest } from "@/lib/order-request";
+import { ApiError } from "./api-client";
+import { toCreateOrderRequest } from "./order-request";
 import type {
   CompleteVisitRequest,
   CreateOrderRequest,
@@ -88,14 +88,33 @@ export const backoffFor = (
   return Math.round(base * (0.75 + random() * 0.5));
 };
 
+function extractApiStatus(
+  error: unknown
+): { status: number; message: string } | null {
+  if (!error || typeof error !== "object") return null;
+  const status =
+    "status" in error && typeof error.status === "number"
+      ? error.status
+      : error instanceof ApiError && typeof error.status === "number"
+        ? error.status
+        : null;
+  if (status === null) return null;
+  const message =
+    "message" in error && typeof error.message === "string"
+      ? error.message
+      : "";
+  return { status, message };
+}
+
 /**
  * A 4xx means the server rejected the payload, so retrying forever is pointless.
  * Auth and conflict responses are excluded: they resolve on their own once the
  * user signs in again or the table is released.
  */
 export const isPermanentFailure = (error: unknown): boolean => {
-  if (!(error instanceof ApiError) || error.status === null) return false;
-  const { status } = error;
+  const info = extractApiStatus(error);
+  if (!info) return false;
+  const { status } = info;
   if (status >= 500) return false;
   if (RETRYABLE_STATUSES.has(status)) return false;
   if (status === 401 || status === 403 || status === 409) return false;
@@ -109,8 +128,9 @@ export const isPermanentFailure = (error: unknown): boolean => {
  * timeouts still retry.
  */
 export const isAlreadyApplied = (error: unknown): boolean => {
-  if (!(error instanceof ApiError) || error.status === null) return false;
-  const { status, message } = error;
+  const info = extractApiStatus(error);
+  if (!info) return false;
+  const { status, message } = info;
   if (status < 400 || status >= 500) return false;
   if (RETRYABLE_STATUSES.has(status)) return false;
   if (status === 401 || status === 403) return false;
