@@ -1,6 +1,6 @@
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_DEV")
+  url      = env("DATABASE_URL")
 }
 
 generator client {
@@ -117,7 +117,7 @@ model User {
   personalPhone   String
   role            Role
   restaurantId    Int?
-  pinCode         String?
+  sessionVersion  Int             @default(0)
   isDeleted       Boolean         @default(false)
   deletedAt       DateTime?
   restaurant      Restaurant?     @relation("Employees", fields: [restaurantId], references: [id])
@@ -130,7 +130,12 @@ model User {
   stockAlerts     StockAlert[]
   assetMovements  AssetMovement[]
 
-  @@unique([pinCode, restaurantId, name, isDeleted])
+  // Active-name uniqueness is enforced by the partial unique index
+  // "User_restaurantId_name_active_key" (see migration 20261025000000).
+  // A plain @@unique([restaurantId, name, isDeleted]) cannot express
+  // "unique among rows where isDeleted = false" and blocks a second delete
+  // of the same name with a P2002 error.
+  @@index([restaurantId, isDeleted])
 }
 
 model UserSettings {
@@ -138,7 +143,7 @@ model UserSettings {
   userId               Int     @unique
   user                 User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   theme                String  @default("system")
-  preferredLanguage    String  @default("english")
+  preferredLanguage    String  @default("English")
   notificationsEnabled Boolean @default(true)
 }
 
@@ -176,8 +181,8 @@ model Restaurant {
   stockAlerts     StockAlert[]
   maintenanceLogs MaintenanceLog[]
   assetMovements  AssetMovement[]
-
   IngredientBatch IngredientBatch[]
+  paymentVerifications PaymentVerification[]
 }
 
 model RestaurantSettings {
@@ -197,11 +202,14 @@ model Invite {
   name         String?
   email        String     @unique
   role         Role
+  token        String     @unique
   restaurantId Int
   createdAt    DateTime   @default(now())
   accepted     Boolean    @default(false)
   expiresAt    DateTime
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+
+  @@index([restaurantId, accepted])
 }
 
 // ===== TABLE & SECTION =====
@@ -220,7 +228,9 @@ model Table {
   orders       Order[]
   visits       Visit[]
 
-  @@unique([name, restaurantId, isDeleted])
+  // Active-name uniqueness: partial unique index in SQL (see migration 20261025000000).
+  @@index([restaurantId, status])
+  @@index([restaurantId, isDeleted])
 }
 
 model Section {
@@ -234,7 +244,8 @@ model Section {
   isDeleted    Boolean    @default(false)
   deletedAt    DateTime?
 
-  @@unique([name, restaurantId, isDeleted])
+  // Active-name uniqueness: partial unique index in SQL (see migration 20261025000000).
+  @@index([restaurantId, isDeleted])
 }
 
 // ===== ORDERS =====
@@ -251,15 +262,18 @@ model Order {
   restaurantId   Int
   restaurant     Restaurant      @relation(fields: [restaurantId], references: [id])
   total          Float
+  offlineId      String?
   visitId        Int?
   visit          Visit?          @relation(fields: [visitId], references: [id], onDelete: Cascade)
   items          OrderItem[]
   stockMovements StockMovement[]
 
-  @@index([createdAt])
-  @@index([restaurantId, status])
+  @@unique([restaurantId, offlineId])
+  @@index([restaurantId, status, createdAt])
   @@index([restaurantId, createdAt])
+  @@index([restaurantId, visitId])
   @@index([visitId])
+  @@index([tableId])
 }
 
 // ===== DISHES & MENU =====
@@ -282,7 +296,9 @@ model Dish {
   modifierGroups DishModifierGroup[]
   recipeItems    RecipeItem[]
 
-  @@unique([name, restaurantId, isDeleted])
+  // Active-name uniqueness: partial unique index in SQL (see migration 20261025000000).
+  @@index([restaurantId, isDeleted, available])
+  @@index([categoryId])
   @@index([available])
 }
 
@@ -295,7 +311,8 @@ model Category {
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
   dishes       Dish[]
 
-  @@unique([name, restaurantId, isDeleted])
+  // Active-name uniqueness: partial unique index in SQL (see migration 20261025000000).
+  @@index([restaurantId, isDeleted])
 }
 
 model OrderItem {
@@ -315,7 +332,8 @@ model OrderItem {
   addOns             OrderItemAddOn[]
   modifierSelections OrderItemModifierOption[]
 
-  @@index([orderId])
+  @@index([orderId, isVoided])
+  @@index([dishId])
 }
 
 model OrderItemAddOn {
@@ -328,6 +346,9 @@ model OrderItemAddOn {
   name        String
   price       Float
   createdAt   DateTime  @default(now())
+
+  @@index([orderItemId])
+  @@index([addOnId])
 }
 
 model OrderItemModifierOption {
@@ -340,6 +361,10 @@ model OrderItemModifierOption {
   modifierGroup    ModifierGroup  @relation(fields: [modifierGroupId], references: [id])
   quantity         Int            @default(1)
   createdAt        DateTime       @default(now())
+
+  @@index([orderItemId])
+  @@index([modifierOptionId])
+  @@index([modifierGroupId])
 }
 
 // ===== VISITS =====
@@ -356,11 +381,13 @@ model Visit {
   restaurant   Restaurant    @relation(fields: [restaurantId], references: [id])
   orders       Order[]
   transactions Transaction[]
+  paymentVerifications PaymentVerification[]
 
   @@index([startedAt])
-  @@index([status])
-  @@index([restaurantId, status])
-  @@index([tableId, restaurantId, endedAt])
+  @@index([restaurantId, status, endedAt])
+  @@index([restaurantId, tableId, endedAt])
+  @@index([restaurantId, paidAt])
+  @@index([tableId])
 }
 
 // ===== TRANSACTIONS & SHIFTS =====
@@ -378,7 +405,8 @@ model Shift {
   transactions    Transaction[]
   drawerLogs      CashDrawerLog[]
 
-  @@index([startTime])
+  @@index([userId, endTime])
+  @@index([restaurantId, startTime])
 }
 
 model CashDrawerLog {
@@ -402,9 +430,29 @@ model Transaction {
   shift        Shift?      @relation(fields: [shiftId], references: [id])
   createdAt    DateTime    @default(now())
   restaurantId Int
-  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id])
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
 
-  @@index([createdAt])
+  @@index([visitId])
+  @@index([restaurantId, createdAt])
+  @@index([shiftId])
+}
+
+model PaymentVerification {
+  id           Int        @id @default(autoincrement())
+  restaurantId Int
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  provider     String
+  reference    String
+  amount       Float
+  payerName    String?
+  status       String
+  verifiedAt   DateTime   @default(now())
+  usedAt       DateTime?
+  visitId      Int?
+  visit        Visit?     @relation(fields: [visitId], references: [id], onDelete: SetNull)
+
+  @@unique([provider, reference])
+  @@index([restaurantId, verifiedAt])
   @@index([visitId])
 }
 
@@ -423,7 +471,8 @@ model ModifierGroup {
   dishes                   DishModifierGroup[]
   orderItemModifierOptions OrderItemModifierOption[]
 
-  @@unique([name, restaurantId, isDeleted])
+  // Active-name uniqueness: partial unique index in SQL (see migration 20261025000000).
+  @@index([restaurantId, isDeleted])
 }
 
 model ModifierOption {
@@ -437,7 +486,8 @@ model ModifierOption {
   deletedAt            DateTime?
   ModifierOptionRecipe ModifierOptionRecipe[]
 
-  @@unique([name, modifierGroupId, isDeleted])
+  // Active-name uniqueness: partial unique index in SQL (see migration 20261025000000).
+  @@index([modifierGroupId])
 }
 
 model AddOn {
@@ -452,7 +502,8 @@ model AddOn {
   dishes       DishAddOn[]
   AddOnRecipe  AddOnRecipe[]
 
-  @@unique([name, restaurantId, isDeleted])
+  // Active-name uniqueness: partial unique index in SQL (see migration 20261025000000).
+  @@index([restaurantId, isDeleted])
 }
 
 model DishAddOn {
@@ -767,8 +818,8 @@ model StockMovement {
 model PurchaseOrder {
   id          Int                 @id @default(autoincrement())
   orderNumber String              @unique
-  supplierId  Int
-  supplier    Supplier            @relation(fields: [supplierId], references: [id])
+  supplierId  Int?
+  supplier    Supplier?           @relation(fields: [supplierId], references: [id])
   status      PurchaseOrderStatus @default(DRAFT)
 
   orderDate    DateTime  @default(now())

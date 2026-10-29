@@ -109,7 +109,7 @@ export default function ManualStockAdjustmentDialog({
     } else {
       setSelectedIngredient(null);
     }
-  }, [formData.ingredientId, ingredients]);
+  }, [formData.ingredientId, formData.unitId, ingredients]);
 
   // Get movement type label and icon
   const getMovementTypeInfo = (type) => {

@@ -29,41 +29,7 @@ import toast from "react-hot-toast";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-
-export function convertUnit(quantity, fromUnitId, toUnitId, units) {
-  if (!quantity || !fromUnitId || !toUnitId || !units?.length) return 0;
-
-  try {
-    const fromUnit = units.find(u => u.id === fromUnitId);
-    const toUnit = units.find(u => u.id === toUnitId);
-    
-    if (!fromUnit || !toUnit) {
-      console.warn(`Units not found: from=${fromUnitId}, to=${toUnitId}`);
-      return quantity;
-    }
-    
-    if (fromUnit.id === toUnit.id) return quantity;
-    
-    if (fromUnit.unitType !== toUnit.unitType) {
-      console.warn(`Incompatible unit types: ${fromUnit.unitType} vs ${toUnit.unitType}`);
-      return quantity;
-    }
-
-    let quantityInBase = quantity;
-    if (!fromUnit.isBaseUnit && fromUnit.conversionFactor) {
-      quantityInBase = quantity * fromUnit.conversionFactor;
-    }
-
-    if (!toUnit.isBaseUnit && toUnit.conversionFactor) {
-      return quantityInBase / toUnit.conversionFactor;
-    }
-
-    return quantityInBase;
-  } catch (error) {
-    console.error("Unit conversion error:", error);
-    return quantity;
-  }
-}
+import { convertUnit } from "@/lib/unitConversions";
 
 export default function RecipeBuilderDialog({
   open,

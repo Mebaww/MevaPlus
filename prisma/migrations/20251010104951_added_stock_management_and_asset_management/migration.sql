@@ -342,16 +342,10 @@ CREATE INDEX "Dish_available_idx" ON "Dish"("available");
 CREATE INDEX "Order_createdAt_idx" ON "Order"("createdAt");
 
 -- CreateIndex
-CREATE INDEX "OrderItem_orderId_idx" ON "OrderItem"("orderId");
-
--- CreateIndex
 CREATE INDEX "Shift_startTime_idx" ON "Shift"("startTime");
 
 -- CreateIndex
 CREATE INDEX "Transaction_createdAt_idx" ON "Transaction"("createdAt");
-
--- CreateIndex
-CREATE INDEX "Transaction_visitId_idx" ON "Transaction"("visitId");
 
 -- CreateIndex
 CREATE INDEX "Visit_startedAt_idx" ON "Visit"("startedAt");

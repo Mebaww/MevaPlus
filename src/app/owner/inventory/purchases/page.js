@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -35,11 +35,7 @@ export default function PurchasesPage() {
   const [editingPurchase, setEditingPurchase] = useState(null);
   const [isDuplicate, setIsDuplicate] = useState(false);
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       const response = await fetch("/api/admin/inventory/purchase?include=all");
@@ -47,7 +43,6 @@ export default function PurchasesPage() {
 
       if (result.success) {
         setData(result.data);
-        console.log(result)
         // If no suppliers exist and user is on receive tab, guide them to suppliers
         if (result.data.suppliers.length === 0 && activeTab === "receive") {
           setActiveTab("suppliers");
@@ -60,9 +55,11 @@ export default function PurchasesPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [activeTab]);
 
-  // Validation functions
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
   const validateSupplierForm = () => {
     const errors = {};
 

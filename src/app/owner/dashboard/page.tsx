@@ -1,0 +1,51 @@
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/authOptions";
+import BaseDashboard from "@/components/admin/shared/dashboard/baseDashboard";
+import type { AuthOptions } from "next-auth";
+import type { BaseDashboardProps } from "@/types/analytics";
+import { normalizeTimeRange } from "@/lib/analytics-range";
+import { loadDashboardAnalytics } from "@/lib/dashboard-data";
+
+type PageProps = {
+  searchParams: Promise<{ timeRange?: string }>;
+};
+
+export default async function OverviewDashboard({ searchParams }: PageProps) {
+  const session = await getServerSession(authOptions as AuthOptions);
+  const role = session?.user?.role;
+  const restaurantId = session?.user?.restaurantId;
+
+  const resolvedSearchParams = await searchParams;
+  const timeRange = normalizeTimeRange(resolvedSearchParams?.timeRange);
+
+  if (!restaurantId) {
+    return <div className="p-4 text-muted-foreground">Please log in again.</div>;
+  }
+
+  try {
+    const { revenue, topDishes, ordersByType } =
+      await loadDashboardAnalytics(restaurantId, timeRange);
+
+    const propsForDashboard: BaseDashboardProps = {
+      title: "Overview Dashboard",
+      timeRange,
+      totalRevenue: revenue.totalRevenue,
+      growth: revenue.growth,
+      peakOrderingHour: revenue.peakOrderingHour,
+      topDish: topDishes[0] ?? null,
+      chartData: revenue.data,
+      topDishes,
+      orderByType: ordersByType,
+      role,
+    };
+
+    return <BaseDashboard {...propsForDashboard} />;
+  } catch (error) {
+    console.error("Dashboard Server Error", error);
+    return (
+      <div className="p-4 text-destructive">
+        Failed to load overview dashboard. Please refresh or try again later.
+      </div>
+    );
+  }
+}
