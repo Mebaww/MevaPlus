@@ -46,7 +46,7 @@ function CredentialRow({ label, value, onCopy }: CredentialRowProps) {
   );
 }
 
-const LoginForm = ({ demoMode = false, autoDemo = false }: LoginFormProps) => {
+const LoginForm = ({ demoMode = true, autoDemo = false }: LoginFormProps) => {
   const router = useRouter();
   const [isLoading, setLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
@@ -61,6 +61,12 @@ const LoginForm = ({ demoMode = false, autoDemo = false }: LoginFormProps) => {
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     mode: "onSubmit",
+    defaultValues: demoMode
+      ? {
+          email: DEMO_EMAIL,
+          password: DEMO_PASSWORD,
+        }
+      : undefined,
   });
 
   const copyToClipboard = useCallback(async (text: string, label: string) => {
@@ -252,7 +258,7 @@ const LoginForm = ({ demoMode = false, autoDemo = false }: LoginFormProps) => {
                     className={
                       errors.email ? "border-destructive" : undefined
                     }
-                    placeholder="you@example.com"
+                    placeholder={demoMode ? DEMO_EMAIL : "you@example.com"}
                   />
                   {errors.email && (
                     <p className="text-sm text-destructive">
@@ -276,7 +282,7 @@ const LoginForm = ({ demoMode = false, autoDemo = false }: LoginFormProps) => {
                     className={
                       errors.password ? "border-destructive" : undefined
                     }
-                    placeholder="Enter your password"
+                    placeholder={demoMode ? DEMO_PASSWORD : "Enter your password"}
                   />
                   {errors.password && (
                     <p className="text-sm text-destructive">
