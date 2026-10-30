@@ -3,6 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcrypt";
 import prisma from "./prisma";
 import { rateLimit } from "@/lib/rate-limit";
+import { DEMO_MODE } from "@/lib/demo";
 
 /**
  * A valid bcrypt hash used to equalize response time when the email does not
@@ -57,14 +58,17 @@ export const authOptions: AuthOptions = {
         const ip = getRequestIp(request);
 
         // Two independent buckets: per-IP blunts credential stuffing across
-        // accounts, per-email limits targeted guessing.
+        // accounts, per-email limits targeted guessing. The shared demo account
+        // is expected to be signed into by many visitors, so the demo build
+        // raises those ceilings instead of locking clients out mid-walkthrough.
+        const demoLogin = DEMO_MODE;
         const ipLimit = rateLimit(`login:ip:${ip}`, {
           windowMs: 15 * 60 * 1000,
-          max: 30,
+          max: demoLogin ? 1000 : 30,
         });
         const emailLimit = rateLimit(`login:email:${email}`, {
           windowMs: 15 * 60 * 1000,
-          max: 10,
+          max: demoLogin ? 1000 : 10,
         });
 
         if (!ipLimit.allowed || !emailLimit.allowed) {

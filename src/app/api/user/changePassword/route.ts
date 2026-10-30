@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { getClientIp, jsonError, jsonSuccess, requireAuth } from "@/lib/api";
 import { rateLimit } from "@/lib/rate-limit";
+import { DEMO_MODE } from "@/lib/demo";
 import type {
   ChangePasswordRequest,
   ChangePasswordResponse,
@@ -13,6 +14,12 @@ const PASSWORD_PATTERN =
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^a-zA-Z0-9]).{8,50}$/;
 
 export async function POST(req: NextRequest) {
+  // One shared password keeps the demo usable for every visitor; letting a
+  // visitor rotate it would lock everyone else out until the next re-seed.
+  if (DEMO_MODE) {
+    return jsonError("Password changes are disabled in the demo workspace.", 403);
+  }
+
   const context = await requireAuth(ALLOWED_ROLES);
   if (context.error) return context.error;
 

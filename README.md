@@ -54,6 +54,74 @@
 
 ---
 
+## Demo deployment
+
+The demo site runs the exact `main` codebase with an environment flag, so it
+never drifts from production. Set these on the demo host and rebuild (values
+marked *build* are inlined into the client bundle):
+
+| Variable | Example | Notes |
+| --- | --- | --- |
+| `NEXT_PUBLIC_DEMO_MODE` | `1` | *build* — enables the demo UI |
+| `NEXT_PUBLIC_DEMO_EMAIL` | `demo@mevaplus.local` | *build* — shown on the login page |
+| `NEXT_PUBLIC_DEMO_PASSWORD` | `Demo1234!` | *build* — shown on the login page |
+| `SEED_DEMO` | `1` | lets the seed script run |
+| `SEED_OWNER_EMAIL` | `demo@mevaplus.local` | must match the email above |
+| `SEED_OWNER_PASSWORD` | `Demo1234!` | must match the password above |
+
+When `NEXT_PUBLIC_DEMO_MODE=1`:
+
+- unauthenticated visitors are redirected to `/login`, which shows an
+  **Enter live demo** button plus the copyable credentials;
+- `/login?demo=1` signs the visitor in automatically (use this as the shared
+  link);
+- the owner sidebar links to the waiter, kitchen and cashier workspaces;
+- public sign-up and password changes are blocked so a visitor cannot lock
+  everyone else out.
+
+### Seeding the demo account
+
+Use a **separate database** for the demo. Apply migrations, then seed:
+
+```bash
+npm run db:deploy
+SEED_DEMO=1 npm run db:seed:demo
+```
+
+The script is idempotent and creates/refreshes:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Owner | `demo@mevaplus.local` | `Demo1234!` |
+| Manager | `manager@mevaplus.local` | `Demo1234!` |
+| Waiter | `waiter@mevaplus.local` | `Demo1234!` |
+| Kitchen | `kitchen@mevaplus.local` | `Demo1234!` |
+| Cashier | `cashier@mevaplus.local` | `Demo1234!` |
+
+Staff emails follow the owner email's domain, so `SEED_OWNER_EMAIL=demo@meva.com`
+produces `waiter@meva.com`, and so on.
+
+To reset the demo, re-run `SEED_DEMO=1 npm run db:seed:demo`. That restores the
+passwords and demo menu/tables, and skips order generation when demo orders
+already exist. Drop and recreate the demo database if you want a completely
+clean slate.
+
+### Keeping the demo branch identical to main
+
+The `demo` branch contains **no demo-specific code** — it is a mirror of
+`main`, and the behaviour comes from the environment flag above. After main is
+deployed, publish the same code to the demo branch:
+
+```bash
+git fetch origin
+git push --force-with-lease origin origin/main:demo
+```
+
+Then trigger a new build on the demo host so the `NEXT_PUBLIC_DEMO_*` values
+are baked in. Roll back by resetting `demo` to any earlier `main` commit.
+
+---
+
 ## Tech Stack
 - **Frontend**: Next.js (App Router), React, Tailwind CSS, shadcn/ui  
 - **Backend**: Prisma + PostgreSQL  

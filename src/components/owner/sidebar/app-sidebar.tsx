@@ -7,6 +7,8 @@ import type { Session } from "next-auth";
 import {
   ChefHat,
   ChevronDown,
+  CreditCard,
+  HandPlatter,
   LayoutDashboard,
   LogOut,
   Settings,
@@ -44,6 +46,7 @@ import { AvatarInitials } from "@/components/shared/avatar-initials";
 import { useMounted } from "@/hooks/use-mounted";
 import { logout } from "@/lib/logout";
 import { cn } from "@/lib/utils";
+import { DEMO_MODE } from "@/lib/demo";
 
 type SidebarRole = "owner" | "manager";
 
@@ -336,6 +339,53 @@ export function AppSidebar({ user }: AppSidebarProps) {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {DEMO_MODE && (
+          <SidebarGroup className="mt-auto px-2 pb-2">
+            <div className="rounded-xl border bg-card p-2 shadow-sm">
+              <div className="px-1 pb-2">
+                <p className="text-xs font-semibold text-foreground">
+                  Explore roles
+                </p>
+                <p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">
+                  Open the demo workspaces
+                </p>
+              </div>
+              <div className="space-y-1">
+                <Link
+                  href="/waiter"
+                  className={cn(
+                    "flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition",
+                    HOVER_CLASS
+                  )}
+                >
+                  <HandPlatter className="size-3.5 shrink-0 text-primary" />
+                  <span className="font-medium leading-4">Waiter</span>
+                </Link>
+                <Link
+                  href="/kitchen"
+                  className={cn(
+                    "flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition",
+                    HOVER_CLASS
+                  )}
+                >
+                  <ChefHat className="size-3.5 shrink-0 text-primary" />
+                  <span className="font-medium leading-4">Kitchen</span>
+                </Link>
+                <Link
+                  href="/cashier"
+                  className={cn(
+                    "flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition",
+                    HOVER_CLASS
+                  )}
+                >
+                  <CreditCard className="size-3.5 shrink-0 text-primary" />
+                  <span className="font-medium leading-4">Cashier</span>
+                </Link>
+              </div>
+            </div>
+          </SidebarGroup>
+        )}
       </SidebarContent>
 
       <SidebarFooter className="border-t p-2.5">

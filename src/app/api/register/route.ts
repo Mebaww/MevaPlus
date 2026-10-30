@@ -6,9 +6,16 @@ import { backendRegistrationSchema } from "@/lib/schema/auth";
 import { getClientIp, jsonError, jsonSuccess } from "@/lib/api";
 import { rateLimit } from "@/lib/rate-limit";
 import { generateUploadName, validateImageFile } from "@/lib/uploads";
+import { DEMO_MODE } from "@/lib/demo";
 import type { RegisterResponse } from "@/types/api-contracts";
 
 export async function POST(req: NextRequest) {
+  // The demo deployment shares one seeded workspace; never let visitors add
+  // restaurants or accounts to it.
+  if (DEMO_MODE) {
+    return jsonError("Sign-up is disabled in the demo workspace.", 403);
+  }
+
   const limit = rateLimit(`register:${getClientIp(req)}`, {
     windowMs: 60 * 60 * 1000,
     max: 10,

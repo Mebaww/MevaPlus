@@ -23,7 +23,14 @@ async function upsertDemoRestaurant() {
 
   const owner = await prisma.user.upsert({
     where: { email: DEMO_OWNER_EMAIL },
-    update: { name: "Demo Owner", role: "owner", isDeleted: false },
+    // Keep the password in sync so re-seeding a demo database always restores
+    // the credentials shown on the demo login page.
+    update: {
+      name: "Demo Owner",
+      role: "owner",
+      password,
+      isDeleted: false,
+    },
     create: {
       name: "Demo Owner",
       email: DEMO_OWNER_EMAIL,
@@ -57,6 +64,37 @@ async function upsertDemoRestaurant() {
     update: {},
     create: { restaurantId: restaurant.id },
   });
+
+  // Staff accounts let a prospective client sign straight into each workspace
+  // instead of being limited to the owner view. They share the demo password.
+  const domain = DEMO_OWNER_EMAIL.split("@")[1] || "mevaplus.local";
+  const staffSeed = [
+    { local: "manager", name: "Demo Manager", role: "manager" },
+    { local: "waiter", name: "Demo Waiter", role: "waiter" },
+    { local: "kitchen", name: "Demo Kitchen", role: "kitchen" },
+    { local: "cashier", name: "Demo Cashier", role: "cashier" },
+  ];
+
+  for (const staff of staffSeed) {
+    await prisma.user.upsert({
+      where: { email: `${staff.local}@${domain}` },
+      update: {
+        name: staff.name,
+        role: staff.role,
+        password,
+        restaurantId: restaurant.id,
+        isDeleted: false,
+      },
+      create: {
+        name: staff.name,
+        email: `${staff.local}@${domain}`,
+        personalPhone: "+251900000000",
+        password,
+        role: staff.role,
+        restaurantId: restaurant.id,
+      },
+    });
+  }
 
   return { owner, restaurant };
 }
@@ -197,7 +235,11 @@ async function main() {
   console.log(
     `Seed complete: restaurant #${restaurant.id}, ${dishes.length} dishes, ${tables.length} tables, ${orders} demo orders.`
   );
-  console.log(`Demo login: ${DEMO_OWNER_EMAIL} / ${DEMO_PASSWORD}`);
+  console.log(`Demo login (owner): ${DEMO_OWNER_EMAIL} / ${DEMO_PASSWORD}`);
+  const domain = DEMO_OWNER_EMAIL.split("@")[1] || "mevaplus.local";
+  for (const role of ["manager", "waiter", "kitchen", "cashier"]) {
+    console.log(`Demo login (${role}): ${role}@${domain} / ${DEMO_PASSWORD}`);
+  }
 }
 
 main()
