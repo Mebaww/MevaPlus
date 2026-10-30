@@ -1,11 +1,16 @@
 import { getServerSession, type AuthOptions } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { redirect } from "next/navigation";
+import LandingPage from "@/components/landing/LandingPage";
+import { DEMO_MODE } from "@/lib/demo";
 
 export default async function HomePage() {
   const session = await getServerSession(authOptions as AuthOptions);
 
   if (!session) {
+    if (DEMO_MODE) {
+      return <LandingPage />;
+    }
     redirect("/login");
   }
 

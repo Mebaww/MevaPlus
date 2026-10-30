@@ -15,8 +15,9 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: "POS System",
-  description: "Powerful Restaurant POS system",
+  title: "MevaPlus — Restaurant POS",
+  description:
+    "Tables, orders, kitchen tickets, payments, and reporting in one restaurant system.",
   manifest: "/manifest.json",
   icons: {
     icon: "icon512_maskable.png",

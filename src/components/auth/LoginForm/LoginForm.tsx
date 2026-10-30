@@ -11,15 +11,7 @@ import toast from "react-hot-toast";
 import { ModeToggle } from "@/components/mode-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Copy,
-  Eye,
-  KeyRound,
-  Loader2Icon,
-  LogInIcon,
-  Mail,
-  Sparkles,
-} from "lucide-react";
+import { Loader2Icon } from "lucide-react";
 import Link from "next/link";
 import { DEMO_EMAIL, DEMO_PASSWORD } from "@/lib/demo";
 
@@ -33,30 +25,23 @@ interface LoginFormProps {
 interface CredentialRowProps {
   label: string;
   value: string;
-  icon: React.ReactNode;
   onCopy: (value: string, label: string) => void;
 }
 
-function CredentialRow({ label, value, icon, onCopy }: CredentialRowProps) {
+function CredentialRow({ label, value, onCopy }: CredentialRowProps) {
   return (
-    <div className="flex items-center justify-between gap-2 rounded-lg border bg-background p-2.5">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span className="shrink-0 text-primary dark:text-secondary">{icon}</span>
-        <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="truncate font-mono text-sm font-semibold">{value}</p>
-        </div>
+    <div className="flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <dt className="text-xs text-muted-foreground">{label}</dt>
+        <dd className="truncate font-mono text-sm">{value}</dd>
       </div>
-      <Button
+      <button
         type="button"
-        variant="ghost"
-        size="icon"
-        className="shrink-0"
         onClick={() => onCopy(value, label)}
-        aria-label={`Copy ${label.toLowerCase()}`}
+        className="shrink-0 text-xs text-muted-foreground underline-offset-4 transition hover:text-foreground hover:underline"
       >
-        <Copy className="size-4" />
-      </Button>
+        Copy
+      </button>
     </div>
   );
 }
@@ -66,6 +51,7 @@ const LoginForm = ({ demoMode = false, autoDemo = false }: LoginFormProps) => {
   const [isLoading, setLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const autoDemoStarted = useRef(false);
+  const year = new Date().getFullYear();
 
   const {
     register,
@@ -128,7 +114,7 @@ const LoginForm = ({ demoMode = false, autoDemo = false }: LoginFormProps) => {
       fillDemoFields();
       const ok = await signInWithCredentials(DEMO_EMAIL, DEMO_PASSWORD);
       if (ok) {
-        toast.success("Welcome to the MevaPlus demo!");
+        toast.success("Welcome to the MevaPlus demo.");
       }
     } catch (err) {
       console.error(err);
@@ -147,163 +133,192 @@ const LoginForm = ({ demoMode = false, autoDemo = false }: LoginFormProps) => {
   const busy = isLoading || demoLoading;
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4 py-6">
-      <div className="bg-card border rounded-2xl shadow-2xl w-full max-w-md px-8 py-5 ">
-        <div className="bottom-0">
-          <ModeToggle />
-        </div>
-        <h2 className="text-3xl font-bold text-popover-foreground  text-center">
-          {demoMode ? "Try MevaPlus" : "Welcome Back"}
-        </h2>
-        <p className="text-muted-foreground text-center">
-          {demoMode
-            ? "Explore a live restaurant workspace with sample data."
-            : "Login to your account"}
-        </p>
+    <div className="min-h-screen bg-background">
+      <div className="grid min-h-screen lg:grid-cols-[1fr_0.9fr]">
+        <aside className="hidden flex-col justify-between bg-[#03513e] px-12 py-10 text-white lg:flex">
+          <Link href="/" className="text-lg font-semibold tracking-tight">
+            MevaPlus
+          </Link>
 
-        {demoMode && (
-          <div className="mt-5 space-y-3">
-            <Button
-              type="button"
-              onClick={handleDemoLogin}
-              disabled={busy}
-              className="w-full font-semibold py-2 rounded-lg transition"
-            >
-              {demoLoading ? (
-                <span className="flex items-center gap-2">
-                  <Loader2Icon className="animate-spin" />
-                  Opening demo…
-                </span>
-              ) : (
-                <span className="flex items-center gap-2">
-                  <Sparkles className="size-4" />
-                  Enter live demo
-                </span>
-              )}
-            </Button>
-
-            <div className="flex items-center gap-3">
-              <span className="h-px flex-1 bg-border" />
-              <span className="text-xs text-muted-foreground">
-                or sign in manually
-              </span>
-              <span className="h-px flex-1 bg-border" />
-            </div>
-
-            <div className="space-y-2">
-              <CredentialRow
-                label="Email"
-                value={DEMO_EMAIL}
-                icon={<Mail className="size-4" />}
-                onCopy={copyToClipboard}
-              />
-              <CredentialRow
-                label="Password"
-                value={DEMO_PASSWORD}
-                icon={<KeyRound className="size-4" />}
-                onCopy={copyToClipboard}
-              />
-            </div>
-
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <Eye className="size-3.5" />
-                Shared account — feel free to click around.
-              </span>
-              <button
-                type="button"
-                onClick={fillDemoFields}
-                className="font-medium text-secondary hover:underline"
-              >
-                Fill fields
-              </button>
-            </div>
-          </div>
-        )}
-
-        <form className="space-y-5 mt-5" onSubmit={handleSubmit(onSubmit)}>
-          <div>
-            <label
-              htmlFor="email"
-              className="block text-sm font-medium text-muted-foreground"
-            >
-              Email
-            </label>
-            <Input
-              id="email"
-              type="email"
-              autoComplete="email"
-              {...register("email")}
-              className={`mt-1 w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
-                errors.email ? "border-red-500" : "border"
-              }`}
-              placeholder="you@example.com"
-            />
-            {errors.email && (
-              <p className="text-red-500 text-sm mt-1">
-                {errors.email.message}
-              </p>
-            )}
+          <div className="max-w-sm">
+            <p className="text-3xl font-medium leading-snug tracking-tight">
+              Run the floor, the kitchen, and the till from one place.
+            </p>
+            <p className="mt-4 text-sm leading-6 text-white/65">
+              Tables, orders, kitchen tickets, payments, and reporting stay in
+              sync while service is running.
+            </p>
           </div>
 
-          <div>
-            <label
-              htmlFor="password"
-              className="block text-sm font-medium text-muted-foreground"
-            >
-              Password
-            </label>
-            <Input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              {...register("password")}
-              className={`mt-1 w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-secondary ${
-                errors.password ? "border-red-500" : "border"
-              }`}
-              placeholder="••••••••"
-            />
-            {errors.password && (
-              <p className="text-red-500 text-sm mt-1">
-                {errors.password.message}
-              </p>
-            )}
-          </div>
-
-          <Button
-            variant={"secondary"}
-            type="submit"
-            disabled={busy}
-            className="w-full   font-semibold py-2 rounded-lg  transition"
-          >
-            {isLoading ? (
-              <div className="flex items-center gap-2">
-                <Loader2Icon className="animate-spin" />
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 w-full justify-center">
-                {" "}
-                login <LogInIcon />{" "}
-              </div>
-            )}
-          </Button>
-        </form>
-
-        {demoMode ? (
-          <p className="text-xs text-center mt-4 text-muted-foreground">
-            Sign-up is disabled in the demo workspace.
+          <p className="text-xs text-white/40">
+            {year} MevaPlus. All rights reserved.
           </p>
-        ) : (
-          <p className="text-sm text-center mt-4 text-muted-foreground">
-            {"Don't have an account? "}
+        </aside>
+
+        <main className="flex flex-col px-6 py-6 sm:px-10">
+          <div className="flex items-center justify-between lg:justify-end">
             <Link
-              href="/register"
-              className="text-secondary font-medium cursor-pointer"
+              href="/"
+              className="text-base font-semibold tracking-tight lg:hidden"
             >
-              Sign up
+              MevaPlus
             </Link>
-          </p>
-        )}
+            <ModeToggle />
+          </div>
+
+          <div className="flex flex-1 items-center justify-center py-10">
+            <div className="w-full max-w-sm">
+              <h1 className="text-2xl font-semibold tracking-tight">
+                {demoMode ? "Sign in to the demo" : "Sign in"}
+              </h1>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {demoMode
+                  ? "Use the shared demo account, or enter your own credentials."
+                  : "Enter your details to continue."}
+              </p>
+
+              {demoMode && (
+                <div className="mt-6 rounded-lg border bg-card p-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      Demo account
+                    </p>
+                    <button
+                      type="button"
+                      onClick={fillDemoFields}
+                      className="text-xs font-medium text-primary underline-offset-4 hover:underline"
+                    >
+                      Use these
+                    </button>
+                  </div>
+
+                  <dl className="mt-3 space-y-2">
+                    <CredentialRow
+                      label="Email"
+                      value={DEMO_EMAIL}
+                      onCopy={copyToClipboard}
+                    />
+                    <CredentialRow
+                      label="Password"
+                      value={DEMO_PASSWORD}
+                      onCopy={copyToClipboard}
+                    />
+                  </dl>
+
+                  <Button
+                    type="button"
+                    onClick={handleDemoLogin}
+                    disabled={busy}
+                    className="mt-4 w-full"
+                  >
+                    {demoLoading ? (
+                      <span className="flex items-center gap-2">
+                        <Loader2Icon className="size-4 animate-spin" />
+                        Opening demo
+                      </span>
+                    ) : (
+                      "Continue to demo"
+                    )}
+                  </Button>
+                </div>
+              )}
+
+              {demoMode && (
+                <div className="my-6 flex items-center gap-3">
+                  <span className="h-px flex-1 bg-border" />
+                  <span className="text-xs text-muted-foreground">
+                    or sign in manually
+                  </span>
+                  <span className="h-px flex-1 bg-border" />
+                </div>
+              )}
+
+              <form
+                className={demoMode ? "space-y-4" : "mt-6 space-y-4"}
+                onSubmit={handleSubmit(onSubmit)}
+              >
+                <div className="space-y-2">
+                  <label
+                    htmlFor="email"
+                    className="block text-sm font-medium"
+                  >
+                    Email
+                  </label>
+                  <Input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    {...register("email")}
+                    className={
+                      errors.email ? "border-destructive" : undefined
+                    }
+                    placeholder="you@example.com"
+                  />
+                  {errors.email && (
+                    <p className="text-sm text-destructive">
+                      {errors.email.message}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <label
+                    htmlFor="password"
+                    className="block text-sm font-medium"
+                  >
+                    Password
+                  </label>
+                  <Input
+                    id="password"
+                    type="password"
+                    autoComplete="current-password"
+                    {...register("password")}
+                    className={
+                      errors.password ? "border-destructive" : undefined
+                    }
+                    placeholder="Enter your password"
+                  />
+                  {errors.password && (
+                    <p className="text-sm text-destructive">
+                      {errors.password.message}
+                    </p>
+                  )}
+                </div>
+
+                <Button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full font-medium"
+                >
+                  {isLoading ? (
+                    <span className="flex items-center gap-2">
+                      <Loader2Icon className="size-4 animate-spin" />
+                      Signing in
+                    </span>
+                  ) : (
+                    "Sign in"
+                  )}
+                </Button>
+              </form>
+
+              {demoMode ? (
+                <p className="mt-6 text-xs text-muted-foreground">
+                  Sign-up is disabled in the demo workspace.
+                </p>
+              ) : (
+                <p className="mt-6 text-sm text-muted-foreground">
+                  {"Don't have an account? "}
+                  <Link
+                    href="/register"
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    Sign up
+                  </Link>
+                </p>
+              )}
+            </div>
+          </div>
+        </main>
       </div>
     </div>
   );
