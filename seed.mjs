@@ -4,7 +4,7 @@ import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
-const DEMO_OWNER_EMAIL = process.env.SEED_OWNER_EMAIL || "demo@mevaplus.local";
+const DEMO_OWNER_EMAIL = process.env.SEED_OWNER_EMAIL || "demo@meva.work";
 const DEMO_PASSWORD = process.env.SEED_OWNER_PASSWORD || "Demo1234!";
 const ENABLED =
   process.env.SEED_DEMO === "1" ||
@@ -40,15 +40,25 @@ async function upsertDemoRestaurant() {
     },
   });
 
-  const restaurant = await prisma.restaurant.upsert({
-    where: { ownerId: owner.id },
-    update: { name: "Demo Restaurant" },
-    create: {
-      name: "Demo Restaurant",
-      primaryPhone: "+251900000000",
-      ownerId: owner.id,
-    },
-  });
+  // Prefer the restaurant the demo account is already attached to. The demo
+  // database may hold a copy of a real restaurant with orders, tables and
+  // analytics; re-pointing the account at a fresh empty restaurant would hide
+  // all of it.
+  let restaurant = owner.restaurantId
+    ? await prisma.restaurant.findUnique({ where: { id: owner.restaurantId } })
+    : null;
+
+  if (!restaurant) {
+    restaurant = await prisma.restaurant.upsert({
+      where: { ownerId: owner.id },
+      update: { name: "Demo Restaurant" },
+      create: {
+        name: "Demo Restaurant",
+        primaryPhone: "+251900000000",
+        ownerId: owner.id,
+      },
+    });
+  }
 
   await prisma.user.update({
     where: { id: owner.id },
@@ -67,7 +77,7 @@ async function upsertDemoRestaurant() {
 
   // Staff accounts let a prospective client sign straight into each workspace
   // instead of being limited to the owner view. They share the demo password.
-  const domain = DEMO_OWNER_EMAIL.split("@")[1] || "mevaplus.local";
+  const domain = DEMO_OWNER_EMAIL.split("@")[1] || "meva.work";
   const staffSeed = [
     { local: "manager", name: "Demo Manager", role: "manager" },
     { local: "waiter", name: "Demo Waiter", role: "waiter" },
@@ -229,14 +239,34 @@ async function main() {
   }
 
   const { owner, restaurant } = await upsertDemoRestaurant();
-  const { tables, dishes } = await upsertMenu(restaurant.id);
-  const orders = await seedOrders({ owner, restaurant, tables, dishes });
+
+  // A demo database that already holds a real restaurant copy (orders, tables,
+  // dishes) must not be polluted with generated seed orders. Only create the
+  // sample menu when the restaurant is genuinely empty.
+  const existingOrders = await prisma.order.count({
+    where: { restaurantId: restaurant.id },
+  });
+
+  let tables = [];
+  let dishes = [];
+  let orders = 0;
+
+  if (existingOrders === 0) {
+    const menu = await upsertMenu(restaurant.id);
+    tables = menu.tables;
+    dishes = menu.dishes;
+    orders = await seedOrders({ owner, restaurant, tables, dishes });
+  } else {
+    console.log(
+      `Restaurant #${restaurant.id} already has ${existingOrders} orders; keeping existing data and skipping sample menu/orders.`
+    );
+  }
 
   console.log(
     `Seed complete: restaurant #${restaurant.id}, ${dishes.length} dishes, ${tables.length} tables, ${orders} demo orders.`
   );
   console.log(`Demo login (owner): ${DEMO_OWNER_EMAIL} / ${DEMO_PASSWORD}`);
-  const domain = DEMO_OWNER_EMAIL.split("@")[1] || "mevaplus.local";
+  const domain = DEMO_OWNER_EMAIL.split("@")[1] || "meva.work";
   for (const role of ["manager", "waiter", "kitchen", "cashier"]) {
     console.log(`Demo login (${role}): ${role}@${domain} / ${DEMO_PASSWORD}`);
   }

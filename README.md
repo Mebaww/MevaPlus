@@ -63,10 +63,10 @@ marked *build* are inlined into the client bundle):
 | Variable | Example | Notes |
 | --- | --- | --- |
 | `NEXT_PUBLIC_DEMO_MODE` | `1` | *build* — enables the demo UI |
-| `NEXT_PUBLIC_DEMO_EMAIL` | `demo@mevaplus.local` | *build* — shown on the login page |
+| `NEXT_PUBLIC_DEMO_EMAIL` | `demo@meva.work` | *build* — shown on the login page |
 | `NEXT_PUBLIC_DEMO_PASSWORD` | `Demo1234!` | *build* — shown on the login page |
 | `SEED_DEMO` | `1` | lets the seed script run |
-| `SEED_OWNER_EMAIL` | `demo@mevaplus.local` | must match the email above |
+| `SEED_OWNER_EMAIL` | `demo@meva.work` | must match the email above |
 | `SEED_OWNER_PASSWORD` | `Demo1234!` | must match the password above |
 
 When `NEXT_PUBLIC_DEMO_MODE=1`:
@@ -92,19 +92,33 @@ The script is idempotent and creates/refreshes:
 
 | Role | Email | Password |
 | --- | --- | --- |
-| Owner | `demo@mevaplus.local` | `Demo1234!` |
-| Manager | `manager@mevaplus.local` | `Demo1234!` |
-| Waiter | `waiter@mevaplus.local` | `Demo1234!` |
-| Kitchen | `kitchen@mevaplus.local` | `Demo1234!` |
-| Cashier | `cashier@mevaplus.local` | `Demo1234!` |
+| Owner | `demo@meva.work` | `Demo1234!` |
+| Manager | `manager@meva.work` | `Demo1234!` |
+| Waiter | `waiter@meva.work` | `Demo1234!` |
+| Kitchen | `kitchen@meva.work` | `Demo1234!` |
+| Cashier | `cashier@meva.work` | `Demo1234!` |
 
-Staff emails follow the owner email's domain, so `SEED_OWNER_EMAIL=demo@meva.com`
-produces `waiter@meva.com`, and so on.
+Staff emails follow the owner email's domain, so `SEED_OWNER_EMAIL=demo@meva.work`
+produces `waiter@meva.work`, and so on.
 
 To reset the demo, re-run `SEED_DEMO=1 npm run db:seed:demo`. That restores the
-passwords and demo menu/tables, and skips order generation when demo orders
-already exist. Drop and recreate the demo database if you want a completely
-clean slate.
+demo passwords. If the demo account is already attached to a restaurant that
+has orders (for example a sanitised copy of a real restaurant), the seed keeps
+that data and skips the generated sample menu and orders. Drop and recreate the
+demo database if you want a completely clean slate.
+
+To show a realistic restaurant instead of generated sample data, restore a copy
+of production into the demo database and point the demo account at that
+restaurant:
+
+```sql
+UPDATE "User"
+SET "restaurantId" = 1
+WHERE lower(email) = 'demo@meva.work';
+```
+
+Re-seeding after that only refreshes the password and team accounts; it will
+not overwrite the existing orders, tables, dishes or analytics.
 
 ### Keeping the demo branch identical to main
 

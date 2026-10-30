@@ -16,7 +16,7 @@
 export const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "1";
 
 export const DEMO_EMAIL =
-  process.env.NEXT_PUBLIC_DEMO_EMAIL?.trim() || "demo@mevaplus.local";
+  process.env.NEXT_PUBLIC_DEMO_EMAIL?.trim() || "demo@meva.work";
 
 export const DEMO_PASSWORD =
   process.env.NEXT_PUBLIC_DEMO_PASSWORD || "Demo1234!";
