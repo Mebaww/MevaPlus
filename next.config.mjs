@@ -1,6 +1,13 @@
 import withSerwistInit from '@serwist/next';
 
 if (process.env.NODE_ENV === 'production') {
+  const dbUrl = process.env.DATABASE_URL || process.env.DATABASE_PREV;
+  if (dbUrl && !process.env.DATABASE_PREV) {
+    process.env.DATABASE_PREV = dbUrl;
+  }
+  if (dbUrl && !process.env.DATABASE_URL) {
+    process.env.DATABASE_URL = dbUrl;
+  }
   const requiredEnv = ['DATABASE_URL', 'NEXTAUTH_SECRET'];
   const missing = requiredEnv.filter((key) => !process.env[key]);
   if (missing.length > 0) {

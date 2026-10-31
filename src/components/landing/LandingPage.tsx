@@ -962,7 +962,7 @@ export default function LandingPage() {
                 Built for Ethiopian dining.
               </h2>
               <p className="text-base text-muted-foreground">
-                Fasting menus, shared platters, clay pot dishes, custom spice notes — it's all handled.
+                Fasting menus, shared platters, clay pot dishes, custom spice notes — it&apos;s all handled.
               </p>
             </div>
 
