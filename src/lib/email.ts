@@ -29,7 +29,7 @@ export async function sendEmail({
 }: SendEmailInput): Promise<void> {
   try {
     const resend = getResendClient();
-    const from = process.env.EMAIL_FROM || "no-reply@mevaplus.com";
+    const from = process.env.EMAIL_FROM || "MevaPlus <invites@erp.meva.work>";
 
     if (react) {
       await resend.emails.send({
