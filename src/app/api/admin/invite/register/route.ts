@@ -59,9 +59,16 @@ export async function POST(req: NextRequest) {
 
     const existingUser = await prisma.user.findUnique({
       where: { email: invite.email },
-      select: { id: true },
+      select: { id: true, isDeleted: true, restaurantId: true },
     });
-    if (existingUser) {
+
+    // A soft-deleted employee can be re-onboarded by accepting a fresh invite
+    // for the same restaurant. Their history (orders, shifts) is preserved.
+    const canReactivate =
+      existingUser?.isDeleted === true &&
+      existingUser.restaurantId === invite.restaurantId;
+
+    if (existingUser && !canReactivate) {
       return jsonError("An account with this email already exists", 409);
     }
 
@@ -81,18 +88,36 @@ export async function POST(req: NextRequest) {
         throw new Error("INVITE_ALREADY_USED");
       }
 
-      const user = await tx.user.create({
-        data: {
-          name,
-          email: invite.email,
-          personalPhone: phone,
-          password: hashedPassword,
-          role: invite.role,
-          restaurantId: invite.restaurantId,
-        },
-      });
+      const user = existingUser
+        ? await tx.user.update({
+            where: { id: existingUser.id },
+            data: {
+              name,
+              personalPhone: phone,
+              password: hashedPassword,
+              role: invite.role,
+              restaurantId: invite.restaurantId,
+              isDeleted: false,
+              deletedAt: null,
+              sessionVersion: { increment: 1 },
+            },
+          })
+        : await tx.user.create({
+            data: {
+              name,
+              email: invite.email,
+              personalPhone: phone,
+              password: hashedPassword,
+              role: invite.role,
+              restaurantId: invite.restaurantId,
+            },
+          });
 
-      await tx.userSettings.create({ data: { userId: user.id } });
+      await tx.userSettings.upsert({
+        where: { userId: user.id },
+        update: {},
+        create: { userId: user.id },
+      });
 
       return user;
     });
@@ -107,6 +132,16 @@ export async function POST(req: NextRequest) {
       return jsonError("Invalid or already accepted invitation", 409);
     }
     if (err?.code === "P2002") {
+      const target = (error as { meta?: { target?: unknown } }).meta?.target;
+      const targetText = Array.isArray(target)
+        ? target.join(",")
+        : String(target ?? "");
+      if (targetText.includes("name")) {
+        return jsonError(
+          "Another active team member already uses this name",
+          409
+        );
+      }
       return jsonError("An account with this email already exists", 409);
     }
     console.error("Invite registration error:", error);

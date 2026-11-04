@@ -2,7 +2,8 @@
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ClockIcon, MoreVertical } from "lucide-react";
+import { ClockIcon, Copy, MoreVertical } from "lucide-react";
+import toast from "react-hot-toast";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,13 +17,22 @@ interface InvitationCardProps {
   onCancel?: (id: number) => void;
 }
 
+type InviteStatus = "accepted" | "pending" | "expired";
+
 export default function InvitationCard({
   invite,
   onCancel,
 }: InvitationCardProps) {
-  const statusStyles: Record<"accepted" | "pending", string> = {
+  const statusStyles: Record<InviteStatus, string> = {
     accepted: "bg-green-100 text-green-800",
     pending: "bg-yellow-100 text-yellow-800",
+    expired: "bg-gray-100 text-gray-600",
+  };
+
+  const statusLabels: Record<InviteStatus, string> = {
+    accepted: "Accepted",
+    pending: "Pending",
+    expired: "Expired",
   };
 
   const expiresInDays = (date: string | Date) => {
@@ -32,8 +42,24 @@ export default function InvitationCard({
     return diff > 0 ? `${diff} day${diff > 1 ? "s" : ""}` : "Expired";
   };
 
-  // Determine status key for styles
-  const statusKey = invite.accepted ? "accepted" : "pending";
+  const isExpired = new Date(invite.expiresAt).getTime() <= Date.now();
+  const statusKey: InviteStatus = invite.accepted
+    ? "accepted"
+    : isExpired
+      ? "expired"
+      : "pending";
+
+  const handleCopyLink = async () => {
+    try {
+      const link = `${window.location.origin}/invite/register?token=${encodeURIComponent(
+        invite.token
+      )}`;
+      await navigator.clipboard.writeText(link);
+      toast.success("Invite link copied");
+    } catch {
+      toast.error("Could not copy the invite link");
+    }
+  };
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-4 items-center bg-card border rounded-md p-4 shadow-sm transition">
@@ -48,10 +74,10 @@ export default function InvitationCard({
         <span
           className={`px-2 py-0.5 text-xs rounded-full font-semibold ${statusStyles[statusKey]}`}
         >
-          {statusKey.charAt(0).toUpperCase() + statusKey.slice(1)}
+          {statusLabels[statusKey]}
         </span>
 
-        {invite.expiresAt && (
+        {invite.expiresAt && !invite.accepted && (
           <Badge variant="outline" className="text-xs flex items-center gap-1">
             <ClockIcon className="w-3 h-3" />{" "}
             {expiresInDays(invite.expiresAt) === "Expired"
@@ -67,6 +93,12 @@ export default function InvitationCard({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            {statusKey === "pending" && (
+              <DropdownMenuItem onClick={handleCopyLink}>
+                <Copy className="w-4 h-4 mr-2" />
+                Copy invite link
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               onClick={() => onCancel?.(invite.id)}
               className="text-red-500"

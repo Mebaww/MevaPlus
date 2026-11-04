@@ -383,6 +383,8 @@ export interface CreateInviteRequest {
 export interface CreateInviteResponse {
   invite: InviteRecord;
   inviteLink: string;
+  /** False when the invite was created but the email could not be delivered. */
+  emailSent: boolean;
 }
 
 export type DeleteInviteResponse = null;
