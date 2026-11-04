@@ -6,7 +6,7 @@ import { addFoodSchema } from "@/lib/schema/forms";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "react-hot-toast";
-import Image from "next/image";
+import { DishImage } from "@/components/shared/DishImage";
 import { api, getApiErrorMessage } from "@/lib/api-client";
 import { useRouter } from "next/navigation";
 import { ImagePickerModal } from "./ImagePicker";
@@ -231,15 +231,16 @@ export default function AddFoodForm({
 
       {/* Single Preview */}
       {formData.imageUrl && (
-        <div className="mt-2">
-          <Image
-            src={formData.imageUrl}
-            alt="Preview"
-            width={128}
-            height={128}
-            className="w-32 h-32 object-cover border rounded-md"
-            onError={(e) => (e.currentTarget.style.display = "none")}
-          />
+        <div className="mt-2 space-y-1">
+          <p className="text-xs text-muted-foreground">Preview:</p>
+          <div className="relative w-32 h-32 overflow-hidden rounded-md border">
+            <DishImage
+              src={formData.imageUrl}
+              alt="Preview"
+              fill
+              className="object-cover"
+            />
+          </div>
         </div>
       )}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { DishImage } from "@/components/shared/DishImage";
 import Link from "next/link";
 import { SearchX, UtensilsCrossed } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -91,12 +91,13 @@ export default function FoodsTable({
                 className="hover:bg-sidebar-accent hover:cursor-pointer"
               >
                 <TableCell>
-                  <div className="relative w-12 h-12 rounded-md overflow-hidden">
-                    <Image
+                  <div className="relative w-12 h-12 rounded-md overflow-hidden border">
+                    <DishImage
                       src={food.image}
                       alt={food.name}
                       fill
                       className="object-cover"
+                      fallbackIconClassName="size-4"
                     />
                   </div>
                 </TableCell>

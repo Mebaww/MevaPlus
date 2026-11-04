@@ -16,7 +16,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import Image from "next/image";
+import { Input } from "@/components/ui/input";
+import { DishImage } from "@/components/shared/DishImage";
 
 import { useState, useEffect } from "react";
 import { toast } from "react-hot-toast";
@@ -267,26 +268,36 @@ export function EditDishDialog({ dish, categories }: EditDishDialogProps) {
           </div>
 
           {/* Image Picker Section */}
-          <div className="flex flex-col space-y-1 md:col-span-2">
+          <div className="flex flex-col space-y-2 md:col-span-2">
             <label className="text-sm font-medium text-muted-foreground">
               Image
             </label>
-            <div className="flex items-center gap-4">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsImageModalOpen(true)}
-              >
-                Choose Image
-              </Button>
-              {imageUrl && (
-                <Image
-                  src={imageUrl}
-                  alt="Dish Preview"
-                  width={64}
-                  height={64}
-                  className="w-16 h-16 object-cover border rounded-md"
+            <div className="flex flex-col sm:flex-row gap-4 items-start">
+              <div className="flex-1 w-full space-y-2">
+                <Input
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                  placeholder="https://... or choose from gallery"
+                  className="bg-card"
                 />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsImageModalOpen(true)}
+                >
+                  Choose From Gallery
+                </Button>
+              </div>
+              {imageUrl && (
+                <div className="relative w-20 h-20 shrink-0 overflow-hidden rounded-md border">
+                  <DishImage
+                    src={imageUrl}
+                    alt="Dish Preview"
+                    fill
+                    className="object-cover"
+                  />
+                </div>
               )}
             </div>
           </div>
