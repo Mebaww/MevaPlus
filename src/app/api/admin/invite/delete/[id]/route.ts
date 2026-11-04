@@ -1,6 +1,8 @@
+import { revalidateTag } from "next/cache";
 import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
+import { SETUP_STATUS_TAG } from "@/lib/setup-status";
 import type { DeleteInviteResponse } from "@/types/api-contracts";
 
 export async function DELETE(
@@ -23,6 +25,7 @@ export async function DELETE(
       return jsonError("Invite not found", 404);
     }
 
+    revalidateTag(SETUP_STATUS_TAG);
     return jsonSuccess<DeleteInviteResponse>(null, {
       message: "Invite deleted successfully",
     });

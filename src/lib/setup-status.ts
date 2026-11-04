@@ -11,6 +11,7 @@ export interface RestaurantSetupStatus {
     categories: number;
     dishes: number;
     tables: number;
+    team: number;
   };
 }
 
@@ -30,6 +31,8 @@ export const getRestaurantSetupStatus = unstable_cache(
             categories: { where: { isDeleted: false } },
             dishes: { where: { isDeleted: false } },
             tables: { where: { isDeleted: false } },
+            users: { where: { isDeleted: false } },
+            invites: { where: { accepted: false } },
           },
         },
       },
@@ -44,6 +47,7 @@ export const getRestaurantSetupStatus = unstable_cache(
         categories: restaurant._count.categories,
         dishes: restaurant._count.dishes,
         tables: restaurant._count.tables,
+        team: restaurant._count.users + restaurant._count.invites,
       },
     };
   },

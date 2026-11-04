@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Images } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -267,30 +268,37 @@ export function EditDishDialog({ dish, categories }: EditDishDialogProps) {
             />
           </div>
 
-          {/* Image Picker Section */}
+          {/* Dish Image Section */}
           <div className="flex flex-col space-y-2 md:col-span-2">
-            <label className="text-sm font-medium text-muted-foreground">
-              Image
-            </label>
-            <div className="flex flex-col sm:flex-row gap-4 items-start">
-              <div className="flex-1 w-full space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-sm font-medium text-muted-foreground">
+                Dish Image
+              </label>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsImageModalOpen(true)}
+                className="h-8 gap-1.5 text-xs"
+              >
+                <Images className="h-3.5 w-3.5" />
+                Pick from stock
+              </Button>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-3 items-start">
+              <div className="flex-1 w-full space-y-1">
                 <Input
                   value={imageUrl}
                   onChange={(e) => setImageUrl(e.target.value)}
-                  placeholder="https://... or choose from gallery"
+                  placeholder="Paste any web image URL (https://...) or choose from stock"
                   className="bg-card"
                 />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsImageModalOpen(true)}
-                >
-                  Choose From Gallery
-                </Button>
+                <p className="text-[11px] text-muted-foreground">
+                  Choose from MevaPlus stock photos or paste an image address from any website.
+                </p>
               </div>
               {imageUrl && (
-                <div className="relative w-20 h-20 shrink-0 overflow-hidden rounded-md border">
+                <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md border bg-muted/30">
                   <DishImage
                     src={imageUrl}
                     alt="Dish Preview"

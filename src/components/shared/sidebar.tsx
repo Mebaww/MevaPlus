@@ -8,6 +8,7 @@ import {
   UserCircle2,
 } from "lucide-react";
 import { MdDeliveryDining } from "react-icons/md";
+import { WorkspaceNavigator } from "./WorkspaceNavigator";
 
 interface NavItem {
   label: string;
@@ -72,6 +73,10 @@ export default function Sidebar({ visible = true }: { visible?: boolean }) {
           );
         })}
       </nav>
+
+      <div className="mt-auto w-full pt-4 border-t border-border/40">
+        <WorkspaceNavigator variant="sidebar" />
+      </div>
     </div>
   );
 }

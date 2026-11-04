@@ -15,6 +15,7 @@ import Link from "next/link";
 import { HandPlatter, Settings, Wallet } from "lucide-react";
 import PaymentVerifier from "@/components/cashier/PaymentVerify";
 import { SetupEmptyState } from "@/components/shared/SetupEmptyState";
+import { WorkspaceNavigator } from "@/components/shared/WorkspaceNavigator";
 import { useSetupStatus } from "@/hooks/use-setup-status";
 import type {
   ApproveVisitPaymentResponse,
@@ -392,6 +393,7 @@ export default function CashierClient() {
           </span>
         </div>
         <div className="flex items-center gap-3 flex-wrap">
+          <WorkspaceNavigator />
           <PaymentVerifier />
           <ModeToggle />
           <Link href="/waiter">
