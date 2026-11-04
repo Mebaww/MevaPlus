@@ -2,13 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import {
-  ArrowRight,
-  Check,
-  Circle,
-  ListChecks,
-  X,
-} from "lucide-react";
+import { ArrowRight, Check, Circle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -54,13 +48,14 @@ export function SetupBanner({
   return (
     <aside
       aria-label="Finish setting up your restaurant"
-      className="border-b-2 border-secondary/50 bg-gradient-to-r from-secondary/20 via-secondary/10 to-background backdrop-blur supports-[backdrop-filter]:bg-card/80"
+      className="border-b border-primary/15 bg-gradient-to-r from-primary/[0.08] via-background to-secondary/[0.12]"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
-            <ListChecks className="h-4 w-4" aria-hidden="true" />
-          </span>
+          <span
+            className="h-8 w-1 shrink-0 rounded-full bg-primary"
+            aria-hidden="true"
+          />
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <p className="truncate text-sm font-medium text-foreground">

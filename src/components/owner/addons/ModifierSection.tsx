@@ -2,9 +2,11 @@
 
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { PlusIcon, InfoIcon } from "lucide-react";
+import { PlusIcon, InfoIcon, SlidersHorizontal, SearchX } from "lucide-react";
+import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { SetupEmptyState } from "@/components/shared/SetupEmptyState";
 import { AddModifierGroupDialog } from "./Dialog/AddModifierDialog";
 import { ModifierGroupCard } from "./card/ModifierGroupCard";
 import { useRouter } from "next/navigation";
@@ -58,10 +60,37 @@ export function ModifierSection({ modifierGroups, dishes = [] }: ModifierSection
       <hr className="my-4" />
 
       {/* Modifier Groups */}
-      {filteredModifierGroups.length === 0 ? (
-        <p className="text-sm text-muted-foreground text-center mt-10">
-          No modifier groups found.
-        </p>
+      {modifierGroups.length === 0 ? (
+        <SetupEmptyState
+          icon={SlidersHorizontal}
+          title="No modifier groups yet"
+          description="Modifier groups let guests customise a dish — for example size, spice level, or how it is cooked. They keep choices organised and priced correctly."
+          hint={
+            dishes.length === 0
+              ? "You need at least one dish before a modifier group can be attached to it."
+              : "Create a group, then choose which dishes it applies to."
+          }
+          action={
+            dishes.length === 0 ? (
+              <Button asChild variant="outline">
+                <Link href="/owner/setup">Add a dish first</Link>
+              </Button>
+            ) : (
+              <AddModifierGroupDialog dishes={dishes}>
+                <Button className="bg-primary text-white hover:bg-primary/90">
+                  <PlusIcon className="w-4 h-4 mr-1" />
+                  Add Modifier Group
+                </Button>
+              </AddModifierGroupDialog>
+            )
+          }
+        />
+      ) : filteredModifierGroups.length === 0 ? (
+        <SetupEmptyState
+          icon={SearchX}
+          title="No modifier groups match"
+          description="Try a different search term or clear the search to see all groups."
+        />
       ) : (
         <Accordion type="multiple" className="space-y-3">
           {filteredModifierGroups.map((group) => (
