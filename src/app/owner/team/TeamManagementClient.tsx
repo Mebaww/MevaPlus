@@ -73,7 +73,13 @@ export default function TeamManagementClient({
 
   return (
     <>
-      <InviteMembersForm userRole={userRole} />
+      <InviteMembersForm
+        userRole={userRole}
+        onInviteCreated={() => {
+          setExpanded("invitations");
+          router.refresh();
+        }}
+      />
       <Accordion
         type="single"
         collapsible
