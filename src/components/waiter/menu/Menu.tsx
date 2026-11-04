@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { SearchX, UtensilsCrossed } from "lucide-react";
 import { MenuCard } from "./MenuCard";
 import CategorySelector from "@/components/shared/categories/CategorySelector";
+import { SetupEmptyState } from "@/components/shared/SetupEmptyState";
 import { Category, Dish } from "@/types/pos";
 
 export interface MenuProps {
@@ -37,30 +39,49 @@ export default function Menu({ categories, allDishes }: MenuProps) {
 
   return (
     <div className="px-3 pb-[80px]">
-      <CategorySelector
-        categories={categories}
-        active={activeCategory}
-        onChange={setActiveCategory}
-        searchValue={search}
-        onSearchChange={setSearch}
-      />
+      {allDishes.length > 0 && (
+        <CategorySelector
+          categories={categories}
+          active={activeCategory}
+          onChange={setActiveCategory}
+          searchValue={search}
+          onSearchChange={setSearch}
+        />
+      )}
       <div className="max-w-7xl">
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4 mt-4">
-          {filteredDishes.map((item) => (
-            <MenuCard
-              key={item.id}
-              dishId={item.id}
-              name={item.name}
-              isFasting={item.isFasting}
-              description={item.description}
-              image={item.image}
-              price={item.price}
-              modifierGroups={item.modifierGroups}
-              AddOns={item.addOns}
-              category={item.category?.name ?? "Uncategorized"}
-            />
-          ))}
-        </div>
+        {allDishes.length === 0 ? (
+          <SetupEmptyState
+            className="mt-4"
+            icon={UtensilsCrossed}
+            title="No dishes configured yet"
+            description="Your menu is empty right now, so there is nothing for guests to order. Ask your admin or manager to add dishes from the dashboard."
+            hint="Once dishes are added, refresh this page and they will appear here."
+          />
+        ) : filteredDishes.length === 0 ? (
+          <SetupEmptyState
+            className="mt-4"
+            icon={SearchX}
+            title="No dishes match"
+            description="Try another category or clear your search to see the full menu."
+          />
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4 mt-4">
+            {filteredDishes.map((item) => (
+              <MenuCard
+                key={item.id}
+                dishId={item.id}
+                name={item.name}
+                isFasting={item.isFasting}
+                description={item.description}
+                image={item.image}
+                price={item.price}
+                modifierGroups={item.modifierGroups}
+                AddOns={item.addOns}
+                category={item.category?.name ?? "Uncategorized"}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

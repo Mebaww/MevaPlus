@@ -24,7 +24,10 @@ const CategoriesClient = ({ getCategories }: CategoriesClientProps) => {
           + Create Category
         </Button>
       </div>
-      <CategoriesTable categories={getCategories} />
+      <CategoriesTable
+        categories={getCategories}
+        onCreateCategory={() => setCreateCategoryOpen(true)}
+      />
       <CreateCategoryDialog
         open={createCategoryOpen}
         onOpenChange={setCreateCategoryOpen}

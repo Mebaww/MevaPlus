@@ -7,7 +7,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { deliveryCache } from "@/lib/cache/client-cache";
 import { api, getApiErrorMessage } from "@/lib/api-client";
 import type { MenuResponse } from "@/types/api-contracts";
-import { Frown } from "lucide-react";
+import { UtensilsCrossed } from "lucide-react";
+import { SetupEmptyState } from "@/components/shared/SetupEmptyState";
 import { useSession } from "next-auth/react";
 import { Category, Dish } from "@/types/pos";
 
@@ -129,12 +130,13 @@ export default function DeliveryPage() {
   if (categories.length === 0 && !loading) {
     return (
       <ResponsiveLayout>
-        <div className="flex flex-col items-center justify-center h-[calc(100vh-200px)] text-center text-muted-foreground">
-          <Frown className="h-16 w-16 mb-4" />
-          <h2 className="text-xl font-semibold">No Menu Items Found</h2>
-          <p className="mt-2 text-sm max-w-sm">
-            There are no dishes available for delivery at the moment. Please check back later or add menu items from the dashboard.
-          </p>
+        <div className="px-4 py-6">
+          <SetupEmptyState
+            icon={UtensilsCrossed}
+            title="No dishes available for delivery"
+            description="Nothing is available for delivery right now. Ask your admin or manager to add dishes from the dashboard."
+            hint="Once dishes are added, refresh this page and they will appear here for delivery orders."
+          />
           {error && (
             <div className="mt-4 p-2 text-xs bg-amber-100 border border-amber-300 rounded-lg text-amber-800">
               {error}

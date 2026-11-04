@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { MoreVertical, Grid3X3, List, Plus } from "lucide-react";
+import { MoreVertical, Grid3X3, LayoutGrid, List, Plus } from "lucide-react";
 import {
   Accordion,
   AccordionContent,
@@ -29,6 +29,7 @@ import {
   DialogContent,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { SetupEmptyState } from "@/components/shared/SetupEmptyState";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import AdminTableCard from "./AdminTableCard";
@@ -173,6 +174,11 @@ export default function AdminTableGrid({ tables }: AdminTableGridProps) {
     [editSection, router]
   );
 
+  const collectionClassName =
+    viewMode === "grid"
+      ? "grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 md:gap-4"
+      : "space-y-2";
+
   return (
     <div className="space-y-4 p-4 md:px-12">
       <div className="flex flex-col gap-4">
@@ -233,11 +239,22 @@ export default function AdminTableGrid({ tables }: AdminTableGridProps) {
         </div>
       </div>
 
-      <Accordion
-        type="multiple"
-        defaultValue={sections.map((section) => String(section.id))}
-        className="space-y-3 md:space-y-4"
-      >
+      {tables.length > 0 && !hasSections ? (
+        <div className={collectionClassName}>
+          {tables.map((table) => (
+            <AdminTableCard
+              key={table.id}
+              table={table}
+              viewMode={viewMode}
+            />
+          ))}
+        </div>
+      ) : (
+        <Accordion
+          type="multiple"
+          defaultValue={sections.map((section) => String(section.id))}
+          className="space-y-3 md:space-y-4"
+        >
         {sections.map((section) => {
           const sectionTables = section.tables;
           const availableCount = sectionTables.filter(
@@ -325,11 +342,7 @@ export default function AdminTableGrid({ tables }: AdminTableGridProps) {
 
               <AccordionContent className="pb-3 md:pb-4">
                 <div
-                  className={`${
-                    viewMode === "grid"
-                      ? "grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 md:gap-4"
-                      : "space-y-2"
-                  }`}
+                  className={collectionClassName}
                 >
                   {sectionTables.map((table) => (
                     <AdminTableCard
@@ -352,6 +365,7 @@ export default function AdminTableGrid({ tables }: AdminTableGridProps) {
           );
         })}
       </Accordion>
+      )}
 
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent className="sm:max-w-md max-h-[90vh] flex flex-col">
@@ -397,13 +411,21 @@ export default function AdminTableGrid({ tables }: AdminTableGridProps) {
       </AlertDialog>
 
       {tables.length === 0 && (
-        <div className="text-center py-8 md:py-12 border-2 border-dashed rounded-xl">
-          <div className="text-muted-foreground">
-            <h3 className="text-lg font-medium mb-2">No tables yet</h3>
-            <p className="mb-4 text-sm md:text-base">
-              Get started by creating your first table or section
-            </p>
-            <div className="flex flex-wrap gap-2 justify-center">
+        <SetupEmptyState
+          icon={LayoutGrid}
+          title="No tables yet"
+          description={
+            <>
+              A <span className="font-medium text-foreground">section</span>{" "}
+              groups tables by area, like Indoor, Terrace, or VIP. A{" "}
+              <span className="font-medium text-foreground">table</span> is the
+              actual spot guests sit at, where waiters open orders and send
+              tickets to the kitchen.
+            </>
+          }
+          hint="Sections are optional — you can create a table and leave it Unassigned. Only doing delivery? You can skip tables for now."
+          action={
+            <>
               <CreateTableDialog />
               <Button
                 variant="outline"
@@ -412,9 +434,9 @@ export default function AdminTableGrid({ tables }: AdminTableGridProps) {
               >
                 <Plus className="h-4 w-4 mr-1" /> Add Section
               </Button>
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        />
       )}
     </div>
   );

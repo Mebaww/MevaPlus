@@ -1,6 +1,9 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
+import { SearchX, UtensilsCrossed } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -9,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { SetupEmptyState } from "@/components/shared/SetupEmptyState";
 import { EditDishDialog } from "./crud/EditDishDialog";
 import { DeleteDishDialog } from "./crud/DeleteDishDialog";
 import type { Category, Dish } from "@/types/pos";
@@ -16,9 +20,56 @@ import type { Category, Dish } from "@/types/pos";
 interface FoodsTableProps {
   foods: Dish[];
   categories: Category[];
+  hasAnyDishes: boolean;
+  onAddFood: () => void;
 }
 
-export default function FoodsTable({ foods, categories }: FoodsTableProps) {
+export default function FoodsTable({
+  foods,
+  categories,
+  hasAnyDishes,
+  onAddFood,
+}: FoodsTableProps) {
+  if (!hasAnyDishes) {
+    return (
+      <div className="pb-6">
+        <SetupEmptyState
+          icon={UtensilsCrossed}
+          title="No dishes yet"
+          description="Dishes are the items guests can actually order. Add your first dish so it appears on the POS, reaches the kitchen, and starts bringing in revenue."
+          hint={
+            categories.length === 0
+              ? "Create a category first, then come back to add your first dish."
+              : "Choose a category, set a price, and add a photo so staff can find it quickly."
+          }
+          action={
+            categories.length === 0 ? (
+              <Button asChild variant="outline">
+                <Link href="/owner/setup/categories">
+                  Create a category first
+                </Link>
+              </Button>
+            ) : (
+              <Button onClick={onAddFood}>Add Dish</Button>
+            )
+          }
+        />
+      </div>
+    );
+  }
+
+  if (foods.length === 0) {
+    return (
+      <div className="pb-6">
+        <SetupEmptyState
+          icon={SearchX}
+          title="No dishes match"
+          description="Try clearing the search or choosing a different category."
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 pb-6">
       <div className="rounded-md border overflow-auto bg-card shadow-md">
