@@ -54,11 +54,11 @@ export function SetupBanner({
   return (
     <aside
       aria-label="Finish setting up your restaurant"
-      className="border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80"
+      className="border-b-2 border-secondary/50 bg-gradient-to-r from-secondary/20 via-secondary/10 to-background backdrop-blur supports-[backdrop-filter]:bg-card/80"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
             <ListChecks className="h-4 w-4" aria-hidden="true" />
           </span>
           <div className="min-w-0">
@@ -66,7 +66,7 @@ export function SetupBanner({
               <p className="truncate text-sm font-medium text-foreground">
                 Finish setting up {restaurantName}
               </p>
-              <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground">
+              <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-primary">
                 {completed}/{steps.length}
               </span>
             </div>
@@ -90,8 +90,8 @@ export function SetupBanner({
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] transition-colors",
                   isComplete
-                    ? "border-border bg-muted/40 text-muted-foreground"
-                    : "border-border bg-background text-foreground hover:bg-muted/60"
+                    ? "border-border/70 bg-background/50 text-muted-foreground"
+                    : "border-primary/20 bg-background/80 text-foreground hover:bg-background"
                 )}
               >
                 {isComplete ? (
