@@ -12,6 +12,7 @@ import {
   toBoundedString,
 } from "@/lib/api";
 import { rateLimit } from "@/lib/rate-limit";
+import { buildInviteLink, resolveInviteBaseUrl } from "@/lib/invite";
 import type { CreateInviteResponse } from "@/types/api-contracts";
 
 const ALLOWED_ROLES = ["owner", "manager"];
@@ -56,9 +57,16 @@ export async function POST(req: NextRequest) {
   try {
     const existingUser = await prisma.user.findUnique({
       where: { email },
-      select: { id: true },
+      select: { id: true, isDeleted: true, restaurantId: true },
     });
-    if (existingUser) {
+
+    // A deactivated employee may be invited back. Anyone else with this email
+    // (including staff of another restaurant) is still off limits.
+    const isReinvitableDeletedUser =
+      existingUser?.isDeleted === true &&
+      existingUser.restaurantId === restaurantId;
+
+    if (existingUser && !isReinvitableDeletedUser) {
       return jsonError("A user with this email already exists", 409);
     }
 
@@ -70,10 +78,10 @@ export async function POST(req: NextRequest) {
         return jsonError("An invitation already exists for this email", 409);
       }
       const isExpired = !latestInvite.expiresAt || now > latestInvite.expiresAt;
-      if (latestInvite.accepted) {
-        return jsonError("This invite has already been accepted", 409);
-      }
-      if (!isExpired) {
+      // An accepted invite can be issued again when its account was hard
+      // deleted or deactivated (handled above). Active accounts were rejected
+      // before we got here.
+      if (!isExpired && !latestInvite.accepted) {
         return jsonError("An active invite already exists for this email", 409);
       }
     }
@@ -85,6 +93,7 @@ export async function POST(req: NextRequest) {
       ? await prisma.invite.update({
           where: { id: latestInvite.id },
           data: {
+            name: null,
             role: role as Role,
             restaurantId,
             expiresAt,
@@ -103,15 +112,15 @@ export async function POST(req: NextRequest) {
         });
 
     const configuredAppUrl =
-      process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL;
-    const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
-    const proto = req.headers.get("x-forwarded-proto") || "https";
-    const origin =
-      configuredAppUrl ||
-      (host ? `${proto}://${host}` : null) ||
-      "http://localhost:3000";
-    const baseUrl = origin.replace(/\/$/, "");
-    const inviteLink = `${baseUrl}/invite/register?token=${encodeURIComponent(invite.token)}`;
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.NEXTAUTH_URL ||
+      process.env.NEXT_PUBLIC_BASE_URL;
+    const baseUrl = resolveInviteBaseUrl(
+      req.url,
+      req.headers,
+      configuredAppUrl
+    );
+    const inviteLink = buildInviteLink(baseUrl, invite.token);
 
     const emailComponent = InviteEmployeeEmail({
       email,
@@ -120,6 +129,7 @@ export async function POST(req: NextRequest) {
       inviteLink,
     });
 
+    let emailSent = true;
     try {
       await sendEmail({
         to: email,
@@ -127,11 +137,12 @@ export async function POST(req: NextRequest) {
         react: emailComponent,
       });
     } catch (emailError) {
+      emailSent = false;
       console.warn("Invite email could not be sent:", emailError);
     }
 
     return jsonSuccess<CreateInviteResponse>(
-      { invite, inviteLink },
+      { invite, inviteLink, emailSent },
       { status: 201 }
     );
   } catch (error) {

@@ -17,9 +17,13 @@ import type { CreateInviteRequest, CreateInviteResponse } from "@/types/api-cont
 
 interface InviteMembersFormProps {
   userRole: string;
+  onInviteCreated?: (result: CreateInviteResponse) => void;
 }
 
-export default function InviteMembersForm({ userRole }: InviteMembersFormProps) {
+export default function InviteMembersForm({
+  userRole,
+  onInviteCreated,
+}: InviteMembersFormProps) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("");
   const [loading, setLoading] = useState(false);
@@ -38,13 +42,23 @@ export default function InviteMembersForm({ userRole }: InviteMembersFormProps) 
     setLoading(true);
 
     try {
-      await api.post<CreateInviteResponse, CreateInviteRequest>(
+      const result = await api.post<CreateInviteResponse, CreateInviteRequest>(
         "/api/admin/invite/create",
         { email, role: role as CreateInviteRequest["role"] }
       );
-      toast.success("Invitation sent successfully!");
+
+      if (result.emailSent) {
+        toast.success("Invitation sent successfully!");
+      } else {
+        toast.error(
+          "Invitation created, but the email could not be sent. Use “Copy invite link” on the invitation card to share it.",
+          { duration: 8000 }
+        );
+      }
+
       setEmail("");
       setRole("");
+      onInviteCreated?.(result);
     } catch (err) {
       toast.error(getApiErrorMessage(err, "Something went wrong"));
     } finally {
