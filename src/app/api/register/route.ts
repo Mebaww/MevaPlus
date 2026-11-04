@@ -100,8 +100,10 @@ export async function POST(req: NextRequest) {
       const restaurant = await tx.restaurant.create({
         data: {
           name: restaurantName,
-          primaryPhone,
-          secondaryPhone,
+          // New signups only collect one phone number. Reuse it as the
+          // restaurant's primary phone; owners can refine this in settings.
+          primaryPhone: primaryPhone || personalPhone,
+          secondaryPhone: secondaryPhone || null,
           logo: logoUrl,
           owner: { connect: { id: newUser.id } },
         },
