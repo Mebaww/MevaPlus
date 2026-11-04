@@ -18,13 +18,10 @@ const password = z
   .string()
   .min(8, "Password must be at least 8 characters.")
   .max(50, "Password cannot exceed 50 characters.")
-  .regex(/[a-z]/, "Password must contain at least one lowercase letter.")
-  .regex(/[A-Z]/, "Password must contain at least one uppercase letter.")
-  .regex(/[0-9]/, "Password must contain at least one number.")
   .regex(
-    /[^a-zA-Z0-9]/,
-    "Password must contain at least one special character."
-  ); // This is important!
+    /[A-Z0-9]/,
+    "Password must contain at least one uppercase letter or number."
+  );
 
 const phone = z
   .string()
@@ -58,8 +55,6 @@ export const registrationSchema = z
       .min(2, "Business name must be at least 2 characters.")
       .max(50, "Business name cannot exceed 50 characters.")
       .trim(),
-    primaryPhone: phone, // Reusing the 'phone' validator
-    secondaryPhone: phoneOptional,
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match.",
@@ -78,7 +73,9 @@ export const backendRegistrationSchema = z.object({
     .min(2, "Business name must be at least 2 characters.")
     .max(50, "Business name cannot exceed 50 characters.")
     .trim(),
-  primaryPhone: phone,
+  // Kept optional for backward compatibility with older clients. New signups
+  // reuse personalPhone as the restaurant phone unless one is provided.
+  primaryPhone: phoneOptional,
   secondaryPhone: phoneOptional,
 });
 
