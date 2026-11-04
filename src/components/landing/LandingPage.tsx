@@ -1,1065 +1,687 @@
-"use client";
-
 import Link from "next/link";
 import Image from "next/image";
-import {
-  ArrowRight,
-  Clock,
-  CheckCircle2,
-  Flame,
-  Receipt,
-  UtensilsCrossed,
-  TrendingUp,
-} from "lucide-react";
+import type { ReactNode } from "react";
+import { CheckCircle2, MoreVertical, ReceiptText } from "lucide-react";
 
 import { ModeToggle } from "@/components/mode-toggle";
 import { DEMO_MODE } from "@/lib/demo";
 
-/* Chart & UI */
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import {
-  ChartConfig,
-  ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/ui/chart";
-import { useMounted } from "@/hooks/use-mounted";
-import { formatMoney } from "@/lib/money";
-
-/* Actual MevaPlus Components */
-import DashBoardCards from "@/components/admin/shared/dashboard/dashboardCard";
-
-import type { TableStatus } from "@/types/pos";
-
 /* ------------------------------------------------------------------ */
-/* Chart Configuration & Mock Data Matching Actual App               */
+/* Data                                                                */
 /* ------------------------------------------------------------------ */
 
-const chartConfig: ChartConfig = {
-  dineIn: { label: "Dine In", color: "var(--color-chart-1)" },
-  delivery: { label: "Delivery", color: "var(--color-chart-2)" },
-  total: { label: "Total Revenue", color: "var(--color-chart-3)" },
+const menuStrip = [
+  { name: "Shekla Tibs", price: 1250, src: "/images/avif/sheklatibs.avif" },
+  { name: "Kitfo", price: 1000, src: "/images/avif/kitfo.avif" },
+  { name: "Shiro", price: 350, src: "/images/avif/shiro.avif" },
+  { name: "Ferfir", price: 280, src: "/images/avif/ferfir.avif" },
+  { name: "Buna", price: 60, src: "/images/avif/buna.avif" },
+];
+
+const roles = [
+  {
+    role: "Owner",
+    body: "Counted receipts at midnight. Now reads the week on one chart.",
+  },
+  {
+    role: "Manager",
+    body: "Keeps the menu, tables, and add-ons right between two service calls.",
+  },
+  {
+    role: "Waiter",
+    body: "Sends what the table actually said — notes, add-ons, and all.",
+  },
+  {
+    role: "Kitchen",
+    body: "Tracks what is on the pass, so nothing leaves the counter cold.",
+  },
+  {
+    role: "Cashier",
+    body: "Closes visits cleanly, so nobody counts a drawer twice.",
+  },
+];
+
+const serviceStory = [
+  {
+    time: "12:02",
+    body: "Doors open. Six tables sit down in four minutes, and the board shows who has T3 before anyone asks.",
+  },
+  {
+    time: "12:07",
+    body: "“Kitfo, no mitmita.” The note stays attached to the order, not to a waiter’s memory.",
+  },
+  {
+    time: "12:41",
+    body: "T5 asks for the bill from across the room. The board turns amber before the waiter reaches the table.",
+  },
+  {
+    time: "16:10",
+    body: "The last chair goes in. Receipts, totals, and dishes are already counted.",
+  },
+];
+
+/* ------------------------------------------------------------------ */
+/* Shared pieces                                                       */
+/* ------------------------------------------------------------------ */
+
+const FOCUS =
+  "outline-none focus-visible:ring-2 focus-visible:ring-[#b9801a] focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+
+/* The only filled control on the page. Gold means “primary action”. */
+const CTA_GOLD = `inline-flex items-center justify-center rounded-lg bg-[#F0B949] px-5 py-3 text-[15px] font-semibold text-[#0f2e24] transition-colors hover:bg-[#e8b23e] active:bg-[#dda82f] ${FOCUS}`;
+
+function Wordmark() {
+  return (
+    <span className="text-[15px] font-semibold tracking-[-0.02em]">
+      Meva<span className="text-[#8a5c00] dark:text-[#F0B949]">Plus</span>
+    </span>
+  );
+}
+
+function LiveDot({ label }: { label: string }) {
+  return (
+    <span className="flex items-center gap-2 text-[11px] text-foreground/60">
+      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+      {label}
+    </span>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Mockup — waiter table board                                         */
+/* ------------------------------------------------------------------ */
+
+type BoardStatus = "available" | "inuse" | "billing" | "paid";
+
+const boardPill: Record<BoardStatus, { label: string; cls: string }> = {
+  available: {
+    label: "Available",
+    cls: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+  },
+  inuse: {
+    label: "In use",
+    cls: "bg-sky-500/12 text-sky-700 dark:text-sky-300",
+  },
+  billing: {
+    label: "Billing",
+    cls: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
+  },
+  paid: {
+    label: "Paid",
+    cls: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+  },
 };
 
-const sampleChartData = [
-  { label: "Mon", dineIn: 8600, delivery: 2200, total: 10800 },
-  { label: "Tue", dineIn: 7900, delivery: 2000, total: 9900 },
-  { label: "Wed", dineIn: 9800, delivery: 2600, total: 12400 },
-  { label: "Thu", dineIn: 9300, delivery: 2500, total: 11800 },
-  { label: "Fri", dineIn: 12400, delivery: 3700, total: 16100 },
-  { label: "Sat", dineIn: 13600, delivery: 4000, total: 17600 },
-  { label: "Sun", dineIn: 11000, delivery: 3000, total: 14000 },
+const boardTables: Array<{
+  name: string;
+  seats: number;
+  status: BoardStatus;
+  orders?: number;
+  round?: boolean;
+}> = [
+  { name: "T1", seats: 4, status: "available" },
+  { name: "T2", seats: 4, status: "inuse", orders: 2 },
+  { name: "T3", seats: 6, status: "billing" },
+  { name: "T4", seats: 2, status: "available", round: true },
+  { name: "T5", seats: 4, status: "inuse", orders: 3 },
+  { name: "T6", seats: 6, status: "paid" },
 ];
+
+function TableMini({
+  name,
+  seats,
+  status,
+  orders,
+  round,
+}: (typeof boardTables)[number]) {
+  return (
+    <div className="relative rounded-lg border border-foreground/[0.08] bg-card p-2.5">
+      {orders ? (
+        <span className="absolute left-2 top-2 rounded-full bg-foreground px-1.5 py-px text-[9px] font-semibold tabular-nums text-background">
+          {orders}
+        </span>
+      ) : null}
+      {status !== "available" ? (
+        <MoreVertical
+          size={12}
+          aria-hidden
+          className="absolute right-2 top-2 text-foreground/30"
+        />
+      ) : null}
+
+      <div
+        className={`mx-auto mt-3 flex h-12 w-12 flex-col items-center justify-center bg-muted ${
+          round ? "rounded-full" : "rounded-lg"
+        }`}
+      >
+        <p className="text-[13px] font-semibold leading-none">{name}</p>
+        <p className="mt-1 text-[10px] leading-none text-foreground/60">
+          {seats} seats
+        </p>
+      </div>
+
+      <div className="mt-2.5 text-center">
+        <span
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${boardPill[status].cls}`}
+        >
+          {status === "paid" && <CheckCircle2 size={10} aria-hidden />}
+          {status === "billing" && <ReceiptText size={10} aria-hidden />}
+          {boardPill[status].label}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function WaiterBoardMock() {
+  return (
+    <div
+      role="img"
+      aria-label="Waiter table board for the main hall. Six tables: T1 and T4 available, T2 and T5 in use, T3 billing, T6 paid."
+      className="overflow-hidden rounded-xl border border-foreground/[0.08] bg-card shadow-[0_1px_2px_rgba(0,0,0,0.05),0_24px_48px_-24px_rgba(0,0,0,0.28)]"
+    >
+      <div className="flex items-center justify-between border-b border-foreground/[0.08] px-4 py-2.5">
+        <p className="text-[11px] font-medium text-foreground/60">
+          Waiter · Main hall
+        </p>
+        <LiveDot label="Realtime" />
+      </div>
+
+      <div className="p-4 sm:p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-foreground px-3 py-1 text-[11px] font-medium text-background">
+            All tables <span className="tabular-nums opacity-60">6</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-foreground/15 px-3 py-1 text-[11px] font-medium text-foreground/70">
+            Awaiting release <span className="tabular-nums opacity-60">1</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-foreground/15 px-3 py-1 text-[11px] font-medium text-foreground/70">
+            Billing <span className="tabular-nums opacity-60">1</span>
+          </span>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-foreground/60">
+          {[
+            ["bg-emerald-500", "Available"],
+            ["bg-sky-500", "In use"],
+            ["bg-amber-500", "Billing"],
+            ["bg-emerald-600", "Paid"],
+          ].map(([dot, label]) => (
+            <span key={label} className="inline-flex items-center gap-1.5">
+              <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+              {label}
+            </span>
+          ))}
+        </div>
+
+        <div className="mt-4 rounded-lg bg-muted/60 p-3">
+          <p className="mb-3 text-[12px] font-semibold text-foreground/70">
+            Main hall
+          </p>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {boardTables.map((t) => (
+              <TableMini key={t.name} {...t} />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /* ------------------------------------------------------------------ */
-/* Mock Data                                                           */
+/* Mockup — owner revenue chart                                        */
 /* ------------------------------------------------------------------ */
 
-const floorTables = [
-  {
-    id: 1,
-    name: "T1",
-    capacity: 4,
-    shape: "square",
-    status: "available" as TableStatus,
-    visits: [],
-  },
-  {
-    id: 2,
-    name: "T2",
-    capacity: 4,
-    shape: "square",
-    status: "on_dine" as TableStatus,
-    visits: [
-      {
-        id: 101,
-        status: "active" as const,
-        orders: [
-          {
-            id: 301,
-            createdAt: new Date().toISOString(),
-            status: "preparing" as const,
-            type: "dine_in" as const,
-            guests: 3,
-            userId: 1,
-            restaurantId: 1,
-            total: 2600,
-            items: [
-              { id: 1, name: "Shekla Tibs", quantity: 2, totalPrice: 2500 },
-              { id: 2, name: "Buna", quantity: 2, totalPrice: 120 },
-            ],
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: 3,
-    name: "T3",
-    capacity: 6,
-    shape: "square",
-    status: "on_dine" as TableStatus,
-    visits: [
-      {
-        id: 102,
-        status: "billing" as const,
-        orders: [
-          {
-            id: 302,
-            createdAt: new Date().toISOString(),
-            status: "served" as const,
-            type: "dine_in" as const,
-            guests: 4,
-            userId: 1,
-            restaurantId: 1,
-            total: 2700,
-            items: [
-              { id: 3, name: "Kitfo Special", quantity: 2, totalPrice: 2000 },
-              { id: 4, name: "Shiro Tegamino", quantity: 2, totalPrice: 700 },
-            ],
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: 4,
-    name: "T4",
-    capacity: 2,
-    shape: "circle",
-    status: "available" as TableStatus,
-    visits: [],
-  },
-  {
-    id: 5,
-    name: "T5",
-    capacity: 4,
-    shape: "square",
-    status: "on_dine" as TableStatus,
-    visits: [
-      {
-        id: 103,
-        status: "active" as const,
-        orders: [
-          {
-            id: 303,
-            createdAt: new Date().toISOString(),
-            status: "ordered" as const,
-            type: "dine_in" as const,
-            guests: 2,
-            userId: 1,
-            restaurantId: 1,
-            total: 1380,
-            items: [
-              { id: 5, name: "Doro Wot", quantity: 1, totalPrice: 1100 },
-              { id: 6, name: "Ferfir", quantity: 1, totalPrice: 280 },
-            ],
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: 6,
-    name: "T6",
-    capacity: 8,
-    shape: "square",
-    status: "on_dine" as TableStatus,
-    visits: [
-      {
-        id: 104,
-        status: "paid" as const,
-        orders: [
-          {
-            id: 304,
-            createdAt: new Date().toISOString(),
-            status: "completed" as const,
-            type: "dine_in" as const,
-            guests: 6,
-            userId: 1,
-            restaurantId: 1,
-            total: 3100,
-            items: [
-              { id: 7, name: "Beyaynet Fasting", quantity: 4, totalPrice: 1800 },
-            ],
-          },
-        ],
-      },
-    ],
-  },
-];
+/* Weekly points, ETB thousands: dine-in and delivery. */
+const chartDineIn = [6.2, 8.4, 7.1, 9.8, 14.5, 16.8, 13.2];
+const chartDelivery = [1.1, 1.6, 1.3, 2.2, 3.4, 4.1, 2.9];
 
-const featuredDishes = [
-  {
-    dishId: 1,
-    name: "Shekla Tibs",
-    category: "Specialty",
-    price: 1250,
-    image: "/images/avif/sheklatibs.avif",
-    isFasting: false,
-  },
-  {
-    dishId: 2,
-    name: "Kitfo Special",
-    category: "Signature",
-    price: 1000,
-    image: "/images/avif/kitfo.avif",
-    isFasting: false,
-  },
-  {
-    dishId: 3,
-    name: "Shiro Tegamino",
-    category: "Traditional",
-    price: 350,
-    image: "/images/avif/shiro.avif",
-    isFasting: true,
-  },
-  {
-    dishId: 4,
-    name: "Beyaynet Fasting",
-    category: "Platter",
-    price: 450,
-    image: "/images/avif/beyaynet.avif",
-    isFasting: true,
-  },
-];
+function pointList(values: number[]): string {
+  return values
+    .map((v, i) => `${20 + i * 88},${(200 - (v / 18) * 170).toFixed(1)}`)
+    .join(" ");
+}
+
+function areaPath(values: number[]): string {
+  return (
+    `M ${values
+      .map((v, i) => `${20 + i * 88},${(200 - (v / 18) * 170).toFixed(1)}`)
+      .join(" L ")}` + " L 548,200 L 20,200 Z"
+  );
+}
+
+function RevenueChartMock() {
+  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-foreground/[0.08] bg-card shadow-[0_1px_2px_rgba(0,0,0,0.05),0_24px_48px_-24px_rgba(0,0,0,0.28)]">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-foreground/[0.08] px-5 py-4">
+        <div>
+          <p className="text-[15px] font-semibold">Revenue</p>
+          <p className="mt-0.5 text-[12px] text-foreground/60">
+            Last 7 days, grouped by day
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-[18px] font-semibold tabular-nums">ETB 92,600</p>
+          <p className="text-[12px] font-medium text-emerald-700 dark:text-emerald-400">
+            +8.2% vs last week
+          </p>
+        </div>
+      </div>
+
+      <div className="px-2 pb-2 pt-5 sm:px-5">
+        <svg
+          viewBox="0 0 560 220"
+          className="h-auto w-full text-foreground/65"
+          aria-hidden
+        >
+          <defs>
+            <linearGradient id="meva-dine" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor="var(--color-chart-1)" stopOpacity={0.4} />
+              <stop offset="95%" stopColor="var(--color-chart-1)" stopOpacity={0.02} />
+            </linearGradient>
+            <linearGradient id="meva-del" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor="var(--color-chart-2)" stopOpacity={0.45} />
+              <stop offset="95%" stopColor="var(--color-chart-2)" stopOpacity={0.03} />
+            </linearGradient>
+          </defs>
+
+          {[30, 87, 143].map((y) => (
+            <line
+              key={y}
+              x1="20"
+              x2="548"
+              y1={y}
+              y2={y}
+              className="stroke-foreground/[0.08]"
+              strokeWidth="1"
+            />
+          ))}
+          <line
+            x1="20"
+            x2="548"
+            y1="200"
+            y2="200"
+            className="stroke-foreground/15"
+            strokeWidth="1"
+          />
+
+          <path className="lp-fade" d={areaPath(chartDelivery)} fill="url(#meva-del)" />
+          <polyline
+            className="lp-draw"
+            points={pointList(chartDelivery)}
+            fill="none"
+            stroke="var(--color-chart-2)"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          <path className="lp-fade" d={areaPath(chartDineIn)} fill="url(#meva-dine)" />
+          <polyline
+            className="lp-draw"
+            points={pointList(chartDineIn)}
+            fill="none"
+            stroke="var(--color-chart-1)"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+
+          {["18k", "12k", "6k", "0"].map((label, i) => (
+            <text
+              key={label}
+              x="548"
+              y={[30, 87, 143, 200][i]}
+              textAnchor="end"
+              className="fill-current"
+              fontSize="10"
+              dy="-4"
+            >
+              {label}
+            </text>
+          ))}
+
+          {days.map((d, i) => (
+            <text
+              key={d}
+              x={20 + i * 88}
+              y="216"
+              textAnchor={i === 0 ? "start" : "middle"}
+              className="fill-current"
+              fontSize="11"
+            >
+              {d}
+            </text>
+          ))}
+        </svg>
+      </div>
+
+      <div className="flex items-center gap-4 border-t border-foreground/[0.08] px-5 py-3 text-[12px] text-foreground/60">
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="h-1.5 w-1.5 rounded-full"
+            style={{ backgroundColor: "var(--color-chart-1)" }}
+          />
+          Dine in
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="h-1.5 w-1.5 rounded-full"
+            style={{ backgroundColor: "var(--color-chart-2)" }}
+          />
+          Delivery
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Page                                                                */
+/* ------------------------------------------------------------------ */
 
 export default function LandingPage() {
   const year = new Date().getFullYear();
-  const mounted = useMounted();
 
   return (
-    <div className="min-h-screen bg-background font-sans text-foreground antialiased">
-      {/* Nav */}
-      <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="text-lg font-bold tracking-tight text-foreground">
-            MevaPlus
+    <div className="min-h-screen bg-background text-foreground">
+      <a
+        href="#main"
+        className={`sr-only rounded-lg bg-foreground px-4 py-2 text-sm font-medium text-background focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 ${FOCUS}`}
+      >
+        Skip to content
+      </a>
+
+      {/* ------------------------------------------------ Header ------ */}
+      <header className="sticky top-0 z-40 border-b border-foreground/[0.08] bg-background/80 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
+          <Link
+            href="/"
+            aria-label="MevaPlus home"
+            className={`-my-3 rounded-md py-3 pr-2 ${FOCUS}`}
+          >
+            <Wordmark />
           </Link>
 
-          <nav className="hidden items-center gap-8 text-sm font-medium text-muted-foreground md:flex">
-            <a href="#floor" className="transition-colors hover:text-foreground">Floor</a>
-            <a href="#kitchen" className="transition-colors hover:text-foreground">Kitchen</a>
-            <a href="#till" className="transition-colors hover:text-foreground">Cashier</a>
-            <a href="#closeout" className="transition-colors hover:text-foreground">Analytics</a>
-            <a href="#menu" className="transition-colors hover:text-foreground">Menu</a>
+          <nav className="hidden items-center gap-7 text-[14px] md:flex">
+            {[
+              ["Product", "#product"],
+              ["Menu", "#menu"],
+              ["Roles", "#roles"],
+            ].map(([label, href]) => (
+              <a
+                key={href}
+                href={href}
+                className={`rounded-md py-3 text-foreground/70 transition-colors hover:text-foreground ${FOCUS}`}
+              >
+                {label}
+              </a>
+            ))}
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <ModeToggle />
-            <Link
-              href="/login?demo=1"
-              className="rounded-md bg-accent px-4 py-1.5 text-sm font-semibold text-accent-foreground transition hover:opacity-90"
-            >
-              Open Demo
+            <Link href="/login?demo=1" className={CTA_GOLD}>
+              Open the demo
             </Link>
           </div>
         </div>
       </header>
 
-      <main>
-        {/* Hero */}
-        <section className="border-b border-border">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="grid min-h-[calc(100vh-56px)] grid-cols-1 items-center gap-10 py-16 lg:grid-cols-2 lg:gap-16 lg:py-0">
+      <main id="main">
+        {/* ------------------------------------------------- Hero ------- */}
+        <section className="mx-auto flex max-w-6xl flex-col justify-center px-6 pb-16 pt-12 sm:pt-16 lg:min-h-[90vh] lg:pb-24">
+          <div className="grid w-full items-center gap-14 lg:grid-cols-2">
+            <div>
+              <p className="lp-fade text-[14px] text-foreground/60">
+                Restaurant software for the floor
+              </p>
 
-              {/* Left — copy */}
-              <div className="space-y-6 lg:py-24">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Restaurant Management & Analytics
-                </p>
+              <h1 className="lp-fade lp-d1 mt-5 max-w-[32rem] text-[2.5rem] font-semibold leading-[1.06] tracking-[-0.035em] sm:text-[3.25rem] lg:text-[3.75rem]">
+                At the busiest hour, everything runs on one person&apos;s
+                memory.
+              </h1>
 
-                <h1 className="text-4xl font-bold tracking-tight sm:text-5xl xl:text-[3.25rem] leading-[1.1]">
-                  The cheat code<br />
-                  <span className="text-primary">for your restaurant.</span>
-                </h1>
+              <p className="lp-fade lp-d2 mt-6 max-w-lg text-[15px] leading-7 text-foreground/70 sm:text-base sm:leading-[1.7]">
+                Six tables sit down in four minutes. The kitchen runs out of
+                shiro. Someone wants the bill. MevaPlus keeps the whole floor on
+                one screen, so the shift stops living in your head.
+              </p>
 
-                <p className="max-w-md text-base text-muted-foreground leading-relaxed">
-                  Know your peak hours, your best dish, your slowest item, and your daily revenue — all from one place. Run the floor, the kitchen, and the till without missing a thing.
-                </p>
-
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <Link
-                    href="/login?demo=1"
-                    className="inline-flex items-center gap-2 rounded-md bg-accent px-5 py-2.5 text-sm font-semibold text-accent-foreground transition hover:opacity-90"
-                  >
-                    Try the demo
-                    <ArrowRight size={15} />
-                  </Link>
-                  <a
-                    href="#floor"
-                    className="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline transition-colors"
-                  >
-                    See how it works
-                  </a>
-                </div>
-
-                {DEMO_MODE && (
-                  <p className="text-xs text-muted-foreground">
-                    No sign-up · Preloaded sample restaurant
-                  </p>
-                )}
-
-                {/* Feature list */}
-                <div className="flex flex-wrap gap-x-6 gap-y-3 border-t border-border pt-6">
-                  {[
-                    "Peak ordering hours",
-                    "Most & least ordered dish",
-                    "Revenue by day",
-                    "Floor management",
-                    "Real-time kitchen display",
-                    "Instant checkout",
-                  ].map((item) => (
-                    <span key={item} className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                      <CheckCircle2 size={13} className="text-primary shrink-0" />
-                      {item}
-                    </span>
-                  ))}
-                </div>
+              <div className="lp-fade lp-d3 mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <Link href="/login?demo=1" className={CTA_GOLD}>
+                  Open the demo
+                </Link>
+                <a
+                  href="#product"
+                  className={`rounded-md py-3 text-[15px] font-medium text-foreground/70 transition-colors hover:text-foreground ${FOCUS}`}
+                >
+                  See the owner&apos;s view
+                </a>
               </div>
 
-              {/* Right — dashboard preview */}
-              <div className="lg:py-12 xl:py-16">
-                <div className="rounded-xl border border-border bg-card overflow-hidden">
-                  {/* Header */}
-                  <div className="flex items-center justify-between border-b border-border px-4 py-3">
-                    <div>
-                      <p className="text-sm font-semibold text-card-foreground">Owner Dashboard</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Last 7 days</p>
-                    </div>
-                    <span className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      Live
-                    </span>
-                  </div>
+              {DEMO_MODE && (
+                <p className="lp-fade lp-d3 mt-5 text-[13px] text-foreground/60">
+                  No sign-up. Runs on a sample restaurant.
+                </p>
+              )}
+            </div>
 
-                  {/* Stat cards — 2x2 grid for proper fit */}
-                  <div className="grid grid-cols-2 gap-2.5 p-4">
-                    {/* Revenue */}
-                    <div className="rounded-lg border border-border bg-card p-3 flex flex-col justify-between">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-medium text-muted-foreground">Total Revenue (7d)</span>
-                        <TrendingUp size={13} className="text-emerald-600 shrink-0" />
-                      </div>
-                      <div className="mt-2">
-                        <p className="text-lg sm:text-xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
-                          92,600 ETB
-                        </p>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">Dine-in and delivery</p>
-                      </div>
-                    </div>
-
-                    {/* Growth */}
-                    <div className="rounded-lg border border-border bg-card p-3 flex flex-col justify-between">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-medium text-muted-foreground">Revenue Growth</span>
-                        <span className="text-[10px] font-bold text-emerald-600 bg-emerald-500/10 px-1.5 py-0.5 rounded">
-                          +8.2%
-                        </span>
-                      </div>
-                      <div className="mt-2">
-                        <p className="text-lg sm:text-xl font-bold tracking-tight text-foreground">+8.2%</p>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">vs previous period</p>
-                      </div>
-                    </div>
-
-                    {/* Peak Hour */}
-                    <div className="rounded-lg border border-border bg-card p-3 flex flex-col justify-between">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-medium text-muted-foreground">Peak Ordering Hour</span>
-                        <Clock size={13} className="text-muted-foreground shrink-0" />
-                      </div>
-                      <div className="mt-2">
-                        <p className="text-lg sm:text-xl font-bold tracking-tight text-foreground">12–2 PM</p>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">Most active window</p>
-                      </div>
-                    </div>
-
-                    {/* Most Ordered Dish */}
-                    <div className="rounded-lg border border-border bg-card p-3 flex flex-col justify-between">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-medium text-muted-foreground">Most Ordered Dish</span>
-                        <UtensilsCrossed size={13} className="text-muted-foreground shrink-0" />
-                      </div>
-                      <div className="mt-2">
-                        <p className="text-lg sm:text-xl font-bold tracking-tight text-foreground truncate">Shekla Tibs</p>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">142 items sold</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Chart — styled identically to the actual app chart */}
-                  <div className="border-t border-border p-4">
-                    <div className="flex items-center justify-between mb-3 text-xs">
-                      <div>
-                        <p className="font-semibold text-foreground">Revenue - Interactive</p>
-                        <p className="text-[11px] text-muted-foreground">Showing total revenue grouped by day</p>
-                      </div>
-                      <span className="text-[11px] font-medium border border-border px-2 py-0.5 rounded text-muted-foreground">
-                        Last 7 days
-                      </span>
-                    </div>
-
-                    {mounted ? (
-                      <ChartContainer config={chartConfig} className="h-[210px] w-full">
-                        <AreaChart data={sampleChartData}>
-                          <defs>
-                            <linearGradient id="heroFillDelivery" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="15%" stopColor="var(--color-chart-2)" stopOpacity={0.8} />
-                              <stop offset="95%" stopColor="var(--color-chart-2)" stopOpacity={0.1} />
-                            </linearGradient>
-                            <linearGradient id="heroFillDineIn" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="var(--color-chart-1)" stopOpacity={0.8} />
-                              <stop offset="95%" stopColor="var(--color-chart-1)" stopOpacity={0.1} />
-                            </linearGradient>
-                            <linearGradient id="heroFillTotal" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="var(--color-chart-3)" stopOpacity={0.8} />
-                              <stop offset="95%" stopColor="var(--color-chart-3)" stopOpacity={0.1} />
-                            </linearGradient>
-                          </defs>
-                          <CartesianGrid vertical={false} />
-                          <XAxis
-                            dataKey="label"
-                            tickLine={false}
-                            axisLine={false}
-                            tickMargin={8}
-                          />
-                          <YAxis
-                            tickLine={false}
-                            axisLine={false}
-                            tickFormatter={(v: number) => `${Math.round(v / 1000)}k`}
-                            domain={[0, "auto"]}
-                            width={32}
-                          />
-                          <ChartTooltip
-                            cursor={false}
-                            content={
-                              <ChartTooltipContent
-                                indicator="dot"
-                                nameKey={{
-                                  dineIn: "Dine In",
-                                  delivery: "Delivery",
-                                  total: "Total Revenue",
-                                }}
-                                valueFormatter={(value) => formatMoney(value as number | string)}
-                              />
-                            }
-                          />
-                          <Area
-                            dataKey="dineIn"
-                            type="monotone"
-                            fill="url(#heroFillDineIn)"
-                            stroke="var(--color-chart-1)"
-                            strokeWidth={2}
-                          />
-                          <Area
-                            dataKey="delivery"
-                            type="monotone"
-                            fill="url(#heroFillDelivery)"
-                            stroke="var(--color-chart-2)"
-                            strokeWidth={2}
-                          />
-                          <Area
-                            dataKey="total"
-                            type="monotone"
-                            fill="url(#heroFillTotal)"
-                            stroke="var(--color-chart-3)"
-                            strokeWidth={2}
-                          />
-                          <ChartLegend content={<ChartLegendContent />} />
-                        </AreaChart>
-                      </ChartContainer>
-                    ) : (
-                      <div className="h-[210px] w-full flex items-center justify-center text-xs text-muted-foreground">
-                        Loading revenue chart…
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
+            <div className="lp-fade lp-d2">
+              <WaiterBoardMock />
             </div>
           </div>
         </section>
 
-        {/* Floor */}
-        <section id="floor" className="border-t border-border py-20 sm:py-28">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="grid items-start gap-12 lg:grid-cols-12 lg:gap-16">
-
-              <div className="lg:col-span-5 space-y-4">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
-                  <Clock size={13} />
-                  <span>Floor View</span>
-                </div>
-
-                <h2 className="text-2xl font-bold tracking-tight sm:text-3xl leading-snug">
-                  See every table at a glance.
+        {/* ------------------------------------------- One lunch ------- */}
+        <section className="border-t border-foreground/[0.08]">
+          <div className="mx-auto max-w-6xl px-6 py-20 sm:py-24">
+            <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
+              <div className="lg:col-span-5">
+                <h2 className="max-w-sm text-[1.75rem] font-semibold leading-[1.15] tracking-[-0.025em] sm:text-4xl">
+                  One lunch service, four moments.
                 </h2>
-
-                <p className="text-base text-muted-foreground">
-                  Staff know which tables are active, waiting, or ready to pay — without asking anyone.
+                <p className="mt-4 max-w-xs text-[15px] leading-7 text-foreground/70">
+                  The same order moving through the same restaurant, from the
+                  first table to the last receipt.
                 </p>
+              </div>
 
-                <ul className="pt-1 space-y-2">
-                  {[
-                    "Color-coded table states, updated live",
-                    "Active order count on each table",
-                    "Billing request shows the moment a guest asks",
-                  ].map((item) => (
-                    <li key={item} className="flex items-start gap-2.5 text-sm text-foreground">
-                      <CheckCircle2 size={15} className="text-primary shrink-0 mt-0.5" />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
+              <ol className="grid gap-y-8 lg:col-span-7">
+                {serviceStory.map((moment) => (
+                  <li
+                    key={moment.time}
+                    className="grid gap-x-6 gap-y-1.5 sm:grid-cols-[4rem_1fr]"
+                  >
+                    <span className="pt-0.5 font-mono text-[12px] tabular-nums text-foreground/60">
+                      {moment.time}
+                    </span>
+                    <p className="max-w-xl text-[15px] leading-7 text-foreground/85">
+                      {moment.body}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        </section>
+
+        {/* ---------------------------------------------- Showcase ------ */}
+        <section
+          id="product"
+          className="scroll-mt-20 border-t border-foreground/[0.08] bg-muted/40"
+        >
+          <div className="mx-auto max-w-6xl px-6 py-20 sm:py-24">
+            <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-16">
+              <div className="lg:col-span-5">
+                <h2 className="text-[1.75rem] font-semibold leading-[1.15] tracking-[-0.025em] sm:text-4xl">
+                  By the time the chairs go up, the day is closed.
+                </h2>
+                <p className="mt-4 max-w-sm text-[15px] leading-7 text-foreground/70">
+                  Every order is written down as it happens — dine-in,
+                  delivery, takeaway, dish by dish. Nobody sits alone at
+                  midnight with a drawer of receipts and a calculator.
+                </p>
+                <p className="mt-3 max-w-sm text-[15px] leading-7 text-foreground/70">
+                  Switch from one day to a full year on the same chart, then
+                  drill into any dish.
+                </p>
+              </div>
+              <div className="lg:col-span-7">
+                <RevenueChartMock />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* --------------------------------------------------- Menu ---- */}
+        <section id="menu" className="scroll-mt-20 border-t border-foreground/[0.08]">
+          <div className="mx-auto max-w-6xl px-6 py-20 sm:py-24">
+            <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
+              <div className="lg:col-span-5">
+                <h2 className="max-w-sm text-[1.75rem] font-semibold leading-[1.15] tracking-[-0.025em] sm:text-4xl">
+                  The menu your guests actually read.
+                </h2>
+                <p className="mt-4 max-w-xs text-[15px] leading-7 text-foreground/70">
+                  Five dishes from the demo restaurant, with the photos and
+                  prices the floor sees. Add-ons and notes travel with every
+                  line a waiter sends.
+                </p>
               </div>
 
               <div className="lg:col-span-7">
-                <div className="rounded-xl border border-border bg-card p-5">
-                  <div className="flex items-center justify-between border-b border-border pb-3 mb-5">
-                    <div>
-                      <p className="text-sm font-semibold text-card-foreground">Floor Overview</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Main Hall · 6 Tables</p>
-                    </div>
-                    <span className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                      Live
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    {floorTables.map((table) => {
-                      const visit = table.visits?.[0];
-                      const status = visit?.status;
-                      const isAvailable = table.status === "available";
-                      const isBilling = status === "billing";
-                      const isPaid = status === "paid";
-
-                      const dotColor = isPaid
-                        ? "bg-emerald-500"
-                        : isBilling
-                          ? "bg-amber-500"
-                          : isAvailable
-                            ? "bg-green-500"
-                            : "bg-blue-500";
-
-                      const label = isPaid
-                        ? "Paid"
-                        : isBilling
-                          ? "Billing"
-                          : isAvailable
-                            ? "Available"
-                            : "In Use";
-
-                      const labelColor = isPaid
-                        ? "text-emerald-700 dark:text-emerald-400"
-                        : isBilling
-                          ? "text-amber-700 dark:text-amber-400"
-                          : isAvailable
-                            ? "text-green-700 dark:text-green-400"
-                            : "text-blue-700 dark:text-blue-400";
-
-                      const activeOrders = visit?.orders?.length ?? 0;
-
-                      return (
-                        <div key={table.id} className="rounded-xl border border-border bg-card p-3 select-none">
-                          <div
-                            className={`w-16 h-16 mx-auto flex flex-col items-center justify-center ${table.shape === "circle" ? "rounded-full" : "rounded-lg"} bg-muted`}
-                          >
-                            <p className="font-bold text-base text-foreground">{table.name}</p>
-                            {table.capacity && (
-                              <p className="text-[10px] text-muted-foreground">×{table.capacity}</p>
-                            )}
-                          </div>
-                          <div className="mt-2 flex items-center justify-center gap-1.5">
-                            <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
-                            <span className={`text-[11px] font-medium ${labelColor}`}>{label}</span>
-                          </div>
-                          {activeOrders > 0 && (
-                            <p className="mt-0.5 text-center text-[10px] text-muted-foreground">{activeOrders} order{activeOrders > 1 ? "s" : ""}</p>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-border pt-3 text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1">
-                      <span className="h-1.5 w-1.5 rounded-full bg-green-500" /> Available
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <span className="h-1.5 w-1.5 rounded-full bg-blue-500" /> In Use
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> Billing
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          </div>
-        </section>
-
-        {/* Kitchen */}
-        <section id="kitchen" className="border-t border-border bg-muted/30 py-20 sm:py-28">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="grid items-start gap-12 lg:grid-cols-12 lg:gap-16">
-
-              <div className="order-2 lg:order-1 lg:col-span-6">
-                <div className="rounded-xl border border-border bg-card overflow-hidden">
-                  <div className="flex items-center justify-between border-b border-border px-4 py-3">
-                    <div>
-                      <p className="text-sm font-semibold text-card-foreground">Kitchen Display</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Active orders</p>
-                    </div>
-                    <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
-                      Sizzler Grill
-                    </span>
-                  </div>
-
-                  <div className="p-4">
-                    <div className="rounded-lg border border-border p-4 space-y-3 bg-muted/20">
-                      {/* Ticket header */}
-                      <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold border border-border px-2 py-0.5 rounded text-foreground bg-card">
-                              Table T3
-                            </span>
-                            <span className="text-xs text-muted-foreground font-mono">
-                              #408
-                            </span>
-                          </div>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            4 guests · 2 items
-                          </p>
-                        </div>
-                        <span className="text-xs font-mono font-medium text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
-                          6 min ago
-                        </span>
-                      </div>
-
-                      {/* Ticket items */}
-                      <div className="space-y-2.5 text-sm">
-                        <div className="border-b border-border pb-2">
-                          <div className="flex items-start justify-between">
-                            <span className="font-semibold text-foreground">Kitfo Special</span>
-                            <span className="text-xs font-bold bg-muted px-1.5 py-0.5 rounded">×2</span>
-                          </div>
-                          <p className="mt-1 text-xs text-muted-foreground bg-muted/60 px-2 py-1 rounded">
-                            <span className="font-medium text-foreground">Note:</span> No mitmita, extra ayib on side
-                          </p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            Style: Leb-leb (Warm) · Add-on: Extra Enjera ×2
-                          </p>
-                        </div>
-
-                        <div>
-                          <div className="flex items-start justify-between">
-                            <span className="font-semibold text-foreground">Shiro Tegamino</span>
-                            <span className="text-xs font-bold bg-muted px-1.5 py-0.5 rounded">×2</span>
-                          </div>
-                          <p className="mt-1 text-xs text-muted-foreground bg-muted/60 px-2 py-1 rounded">
-                            <span className="font-medium text-foreground">Note:</span> Hot clay stove, serve fast
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Ready button mockup */}
-                      <div className="pt-2 border-t border-border">
-                        <div className="w-full py-2 rounded-md bg-primary text-primary-foreground text-center text-xs font-semibold select-none">
-                          Mark as Ready
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="order-1 lg:order-2 lg:col-span-6 space-y-4">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
-                  <Flame size={13} />
-                  <span>Kitchen</span>
-                </div>
-
-                <h2 className="text-2xl font-bold tracking-tight sm:text-3xl leading-snug">
-                  Modifications never get lost.
-                </h2>
-
-                <p className="text-base text-muted-foreground">
-                  Every special request and add-on is printed right on the order. Timers flag anything sitting too long.
-                </p>
-
-                <ul className="pt-1 space-y-2">
-                  {[
-                    "Notes and modifiers visible on every item",
-                    "Timer turns red after 10 minutes",
-                    "One tap to mark ready and alert the waiter",
-                  ].map((item) => (
-                    <li key={item} className="flex items-start gap-2.5 text-sm text-foreground">
-                      <CheckCircle2 size={15} className="text-primary shrink-0 mt-0.5" />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-            </div>
-          </div>
-        </section>
-
-        {/* Cashier */}
-        <section id="till" className="border-t border-border py-20 sm:py-28">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="grid items-start gap-12 lg:grid-cols-12 lg:gap-16">
-
-              <div className="lg:col-span-6 space-y-4">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
-                  <Receipt size={13} />
-                  <span>Cashier</span>
-                </div>
-
-                <h2 className="text-2xl font-bold tracking-tight sm:text-3xl leading-snug">
-                  Close a table in seconds.
-                </h2>
-
-                <p className="text-base text-muted-foreground">
-                  The full itemized bill is already there. No math, no running back and forth — just settle and release the table.
-                </p>
-
-                <ul className="pt-1 space-y-2">
-                  {[
-                    "Itemized bill ready the moment guests ask",
-                    "Cash, Telebirr, and CBE Birr supported",
-                    "Table frees up automatically after payment",
-                  ].map((item) => (
-                    <li key={item} className="flex items-start gap-2.5 text-sm text-foreground">
-                      <CheckCircle2 size={15} className="text-primary shrink-0 mt-0.5" />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="lg:col-span-6">
-                <div className="rounded-xl border border-border bg-card overflow-hidden">
-                  {/* Header */}
-                  <div className="flex items-center justify-between border-b border-border px-4 py-3">
-                    <div>
-                      <p className="text-sm font-semibold text-card-foreground">Cashier</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Pending settlements</p>
-                    </div>
-                    <span className="text-xs font-medium text-primary">Till #1</span>
-                  </div>
-
-                  {/* Bill card */}
-                  <div className="p-4">
-                    <div className="rounded-lg border border-border overflow-hidden">
-                      {/* Bill header */}
-                      <div className="flex items-center justify-between bg-muted/40 px-3 py-2.5">
-                        <span className="text-sm font-semibold text-foreground">Table T3</span>
-                        <span className="text-xs font-medium text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2 py-0.5 rounded">
-                          billing
-                        </span>
-                      </div>
-
-                      {/* Line items */}
-                      <div className="divide-y divide-border">
-                        {[
-                          { name: "Kitfo Special", qty: 2, price: "2,000.00", note: "Modifier: Leb-leb · Add-on: Extra Enjera ×2" },
-                          { name: "Shiro Tegamino", qty: 2, price: "700.00", note: null },
-                        ].map((item) => (
-                          <div key={item.name} className="px-3 py-2.5">
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm text-foreground">
-                                <span className="font-bold">{item.qty}x</span> {item.name}
-                              </span>
-                              <span className="text-sm text-foreground font-medium">{item.price} Birr</span>
-                            </div>
-                            {item.note && (
-                              <p className="mt-0.5 text-xs text-muted-foreground">{item.note}</p>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Total + action */}
-                      <div className="flex items-center justify-between border-t border-border bg-muted/20 px-3 py-3">
-                        <span className="text-sm font-bold text-foreground">Total: 2,700.00 Birr</span>
-                        <button
-                          type="button"
-                          className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-foreground transition hover:opacity-90"
-                        >
-                          Mark as Paid
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          </div>
-        </section>
-
-        {/* Analytics */}
-        <section id="closeout" className="border-t border-border bg-muted/30 py-20 sm:py-28">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-10">
-
-            {/* Copy */}
-            <div className="max-w-xl space-y-4">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
-                <TrendingUp size={13} />
-                <span>Analytics</span>
-              </div>
-
-              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl leading-snug">
-                Know how your day went.
-              </h2>
-
-              <p className="text-base text-muted-foreground">
-                Revenue, top dishes, and peak hours — all tracked automatically. No spreadsheets, no guesswork.
-              </p>
-
-              <ul className="pt-1 space-y-2">
-                {[
-                  "Cash drawer balances itself at close",
-                  "Peak hours and best-selling dishes tracked",
-                  "Revenue split by dine-in and delivery",
-                ].map((item) => (
-                  <li key={item} className="flex items-start gap-2.5 text-sm text-foreground">
-                    <CheckCircle2 size={15} className="text-primary shrink-0 mt-0.5" />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Full-width dashboard visual */}
-            <div className="rounded-xl border border-border bg-card overflow-hidden">
-              <div className="flex items-center justify-between border-b border-border px-5 py-3">
-                <div>
-                  <p className="text-sm font-semibold text-card-foreground">Owner Dashboard</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">7-day overview</p>
-                </div>
-                <span className="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">Balanced</span>
-              </div>
-
-              <div className="p-5 space-y-5">
-                <DashBoardCards
-                  timeRange="7d"
-                  totalRevenue={92600}
-                  growth={8.2}
-                  peakOrderingHour="12:00 PM - 2:00 PM"
-                  topDish={{ label: "Shekla Tibs", quantity: 142 }}
-                />
-
-                {/* Interactive Revenue Chart matching actual app ChartArea */}
-                <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-4 border-b border-border pb-3">
-                    <div>
-                      <h4 className="text-sm font-semibold text-foreground">Revenue - Interactive</h4>
-                      <p className="text-xs text-muted-foreground">Showing total revenue grouped by day</p>
-                    </div>
-                    <span className="text-xs font-medium border border-border px-2.5 py-1 rounded text-muted-foreground w-max">
-                      Last 7 days
-                    </span>
-                  </div>
-
-                  {mounted ? (
-                    <ChartContainer config={chartConfig} className="h-[280px] w-full">
-                      <AreaChart data={sampleChartData}>
-                        <defs>
-                          <linearGradient id="analyticsFillDelivery" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="15%" stopColor="var(--color-chart-2)" stopOpacity={0.8} />
-                            <stop offset="95%" stopColor="var(--color-chart-2)" stopOpacity={0.1} />
-                          </linearGradient>
-                          <linearGradient id="analyticsFillDineIn" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="var(--color-chart-1)" stopOpacity={0.8} />
-                            <stop offset="95%" stopColor="var(--color-chart-1)" stopOpacity={0.1} />
-                          </linearGradient>
-                          <linearGradient id="analyticsFillTotal" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="var(--color-chart-3)" stopOpacity={0.8} />
-                            <stop offset="95%" stopColor="var(--color-chart-3)" stopOpacity={0.1} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid vertical={false} />
-                        <XAxis
-                          dataKey="label"
-                          tickLine={false}
-                          axisLine={false}
-                          tickMargin={10}
-                        />
-                        <YAxis
-                          tickLine={false}
-                          axisLine={false}
-                          tickFormatter={(v: number) => `ETB ${Number(v || 0).toLocaleString()}`}
-                          domain={[0, "auto"]}
-                        />
-                        <ChartTooltip
-                          cursor={false}
-                          content={
-                            <ChartTooltipContent
-                              indicator="dot"
-                              nameKey={{
-                                dineIn: "Dine In",
-                                delivery: "Delivery",
-                                total: "Total Revenue",
-                              }}
-                              valueFormatter={(value) => formatMoney(value as number | string)}
-                            />
-                          }
-                        />
-                        <Area
-                          dataKey="dineIn"
-                          type="monotone"
-                          fill="url(#analyticsFillDineIn)"
-                          stroke="var(--color-chart-1)"
-                          strokeWidth={2}
-                        />
-                        <Area
-                          dataKey="delivery"
-                          type="monotone"
-                          fill="url(#analyticsFillDelivery)"
-                          stroke="var(--color-chart-2)"
-                          strokeWidth={2}
-                        />
-                        <Area
-                          dataKey="total"
-                          type="monotone"
-                          fill="url(#analyticsFillTotal)"
-                          stroke="var(--color-chart-3)"
-                          strokeWidth={2}
-                        />
-                        <ChartLegend content={<ChartLegendContent />} />
-                      </AreaChart>
-                    </ChartContainer>
-                  ) : (
-                    <div className="h-[280px] w-full flex items-center justify-center text-xs text-muted-foreground">
-                      Loading interactive revenue chart…
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </section>
-
-        {/* Menu */}
-        <section id="menu" className="border-t border-border py-20 sm:py-28">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="max-w-xl space-y-3 mb-10">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
-                <UtensilsCrossed size={13} />
-                <span>Menu</span>
-              </div>
-              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                Built for Ethiopian dining.
-              </h2>
-              <p className="text-base text-muted-foreground">
-                Fasting menus, shared platters, clay pot dishes, custom spice notes — it&apos;s all handled.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {featuredDishes.map((dish) => (
-                <div
-                  key={dish.dishId}
-                  className="rounded-xl border border-border bg-card overflow-hidden flex flex-col text-sm"
-                >
-                  <div className="relative w-full h-32 sm:h-36 bg-muted">
-                    <Image
-                      src={dish.image}
-                      alt={dish.name}
-                      fill
-                      className="object-cover"
-                    />
-                  </div>
-                  <div className="p-3 flex flex-col gap-1.5 flex-grow">
-                    <div className="flex items-start justify-between gap-1">
-                      <p className="font-semibold text-card-foreground text-sm leading-tight">
-                        {dish.name}
-                      </p>
-                    </div>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-muted-foreground">{dish.category}</span>
-                      <span
-                        className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
-                          dish.isFasting
-                            ? "bg-green-500/10 text-green-700 dark:text-green-400 border border-green-500/20"
-                            : "bg-muted text-muted-foreground border border-border"
-                        }`}
+                <div className="rounded-xl border border-foreground/[0.08] bg-card px-4 py-2 sm:px-5">
+                  <ul className="divide-y divide-foreground/[0.08]">
+                    {menuStrip.map((dish) => (
+                      <li
+                        key={dish.name}
+                        className="flex items-center gap-4 py-3"
                       >
-                        {dish.isFasting ? "Fasting" : "Regular"}
-                      </span>
-                    </div>
-                    <div className="mt-auto pt-2 border-t border-border">
-                      <span className="font-bold text-sm text-foreground">
-                        {dish.price.toLocaleString()} Birr
-                      </span>
-                    </div>
-                  </div>
+                        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-md border border-foreground/[0.08]">
+                          <Image
+                            src={dish.src}
+                            alt={`Photo of ${dish.name}`}
+                            width={80}
+                            height={80}
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                        <p className="text-[15px] font-medium">{dish.name}</p>
+                        <span
+                          aria-hidden
+                          className="mx-1 mb-1.5 hidden flex-1 border-b border-dotted border-foreground/25 sm:block"
+                        />
+                        <p className="ml-auto font-mono text-[13px] tabular-nums text-foreground/80">
+                          {dish.price.toLocaleString("en-US")}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="border-t border-foreground/[0.08] py-3 text-[13px] text-foreground/60">
+                    Prices update from the owner&apos;s menu.
+                  </p>
                 </div>
-              ))}
+              </div>
             </div>
           </div>
         </section>
 
-        {/* CTA */}
-        <section className="border-t border-border py-20 sm:py-28">
-          <div className="mx-auto max-w-2xl px-4 text-center sm:px-6">
-            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl leading-tight">
-              Try it right now.
+        {/* --------------------------------------------------- Roles ---- */}
+        <section
+          id="roles"
+          className="scroll-mt-20 border-t border-foreground/[0.08] bg-muted/40"
+        >
+          <div className="mx-auto max-w-6xl px-6 py-20 sm:py-24">
+            <div className="flex flex-wrap items-end justify-between gap-6">
+              <h2 className="text-[1.75rem] font-semibold leading-[1.15] tracking-[-0.025em] sm:text-4xl">
+                Built for five jobs.
+              </h2>
+              <p className="max-w-sm text-[15px] leading-7 text-foreground/70">
+                Each role signs into its own workspace. The demo opens all of
+                them with one account.
+              </p>
+            </div>
+
+            <ul className="mt-10 divide-y divide-foreground/[0.08] overflow-hidden rounded-xl border border-foreground/[0.08] bg-card">
+              {roles.map((r) => (
+                <li
+                  key={r.role}
+                  className="grid gap-1 px-5 py-5 sm:grid-cols-[10rem_1fr] sm:items-baseline sm:gap-6 sm:px-6"
+                >
+                  <span className="text-[15px] font-semibold">{r.role}</span>
+                  <span className="text-[15px] leading-7 text-foreground/70">
+                    {r.body}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* ----------------------------------------------------- CTA ---- */}
+        <section className="border-t border-foreground/[0.08]">
+          <div className="mx-auto max-w-2xl px-6 py-24 text-center">
+            <h2 className="mx-auto max-w-xl text-[1.75rem] font-semibold leading-[1.15] tracking-[-0.025em] sm:text-4xl">
+              Tomorrow&apos;s rush will feel the same. Today&apos;s can end
+              differently.
             </h2>
-
-            <p className="mx-auto mt-4 max-w-md text-base text-muted-foreground">
-              No sign-up needed. Take a table from order to payment and see how it works.
+            <p className="mx-auto mt-5 max-w-lg text-[15px] leading-7 text-foreground/70">
+              The demo is a working restaurant — six tables, staff accounts, and
+              a service that runs from order to till. Take one order the full
+              way and see where the chaos goes.
             </p>
-
             <div className="mt-8 flex justify-center">
-              <Link
-                href="/login?demo=1"
-                className="inline-flex items-center gap-2 rounded-md bg-accent px-8 py-3 text-base font-semibold text-accent-foreground transition hover:opacity-90"
-              >
-                Open Demo Restaurant
-                <ArrowRight size={16} />
+              <Link href="/login?demo=1" className={CTA_GOLD}>
+                Open the demo
               </Link>
             </div>
-
-            <p className="mt-3 text-xs text-muted-foreground">
-              Preloaded with a working sample restaurant · Works in any browser
+            <p className="mt-6 text-[13px] text-foreground/60">
+              No sign-up. Sample data. Works offline.
             </p>
           </div>
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-border py-10">
-        <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div>
-            <span className="text-base font-bold tracking-tight text-foreground">
-              MevaPlus
-            </span>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Restaurant POS · Addis Ababa
+      {/* --------------------------------------------------- Footer ---- */}
+      <footer className="border-t border-foreground/[0.08]">
+        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-1.5">
+            <Wordmark />
+            <p className="text-[13px] text-foreground/60">
+              Made for restaurants in Addis Ababa.
             </p>
           </div>
 
-          <nav className="flex flex-wrap items-center gap-5 text-xs font-medium text-muted-foreground">
-            <a href="#floor" className="hover:text-foreground">Floor</a>
-            <a href="#kitchen" className="hover:text-foreground">Kitchen</a>
-            <a href="#till" className="hover:text-foreground">Cashier</a>
-            <a href="#closeout" className="hover:text-foreground">Analytics</a>
-            <a href="#menu" className="hover:text-foreground">Menu</a>
-            <Link href="/login?demo=1" className="text-primary hover:underline">Demo</Link>
+          <nav className="flex items-center gap-6 text-[14px]">
+            <a
+              href="#product"
+              className={`rounded-md py-2 text-foreground/70 transition-colors hover:text-foreground ${FOCUS}`}
+            >
+              Product
+            </a>
+            <a
+              href="#menu"
+              className={`rounded-md py-2 text-foreground/70 transition-colors hover:text-foreground ${FOCUS}`}
+            >
+              Menu
+            </a>
+            <a
+              href="#roles"
+              className={`rounded-md py-2 text-foreground/70 transition-colors hover:text-foreground ${FOCUS}`}
+            >
+              Roles
+            </a>
+            <Link
+              href="/login?demo=1"
+              className={`rounded-md py-2 text-foreground/70 transition-colors hover:text-foreground ${FOCUS}`}
+            >
+              Demo
+            </Link>
           </nav>
 
-          <p className="text-xs text-muted-foreground">© {year} MevaPlus</p>
+          <p className="text-[13px] text-foreground/60">© {year} MevaPlus</p>
         </div>
       </footer>
     </div>
