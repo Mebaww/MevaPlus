@@ -149,7 +149,6 @@ export function AppSidebar({ user }: AppSidebarProps) {
   );
 
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
-  const [isTeamOpen, setIsTeamOpen] = React.useState(false);
   const [isWorkspacesOpen, setIsWorkspacesOpen] = React.useState(false);
 
   React.useEffect(() => {
@@ -161,10 +160,6 @@ export function AppSidebar({ user }: AppSidebarProps) {
         isPathActive(routes.menuTables) ||
         isPathActive(routes.addons)
     );
-
-    if (userRole === "owner") {
-      setIsTeamOpen(isPathActive(routes.teamMembers));
-    }
 
     const currentPath = normalize(pathname);
     const workspaceActive = WORKSPACES.some((workspace) => {
@@ -312,70 +307,24 @@ export function AppSidebar({ user }: AppSidebarProps) {
                 </SidebarMenuItem>
               </Collapsible>
 
-              {/* Team Management */}
-              {userRole === "owner" ? (
-                // Owner: Collapsible Team menu
-                <Collapsible open={isTeamOpen} onOpenChange={setIsTeamOpen}>
-                  <SidebarMenuItem>
-                    <CollapsibleTrigger asChild>
-                      <SidebarMenuButton
-                        className={cn(
-                          "group flex w-full items-center justify-between gap-1 rounded-md px-2 py-1.5 transition",
-                          HOVER_CLASS,
-                          mounted &&
-                            isParentActive(routes.teamMembers, [
-                              routes.teamMembers,
-                            ]) &&
-                            ACTIVE_CLASS
-                        )}
-                      >
-                        <div className="flex items-center gap-2">
-                          <Users className="h-4 w-4" />
-                          <span>Team</span>
-                        </div>
-                        <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
-                      </SidebarMenuButton>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent>
-                      <SidebarMenuSub>
-                        <SidebarMenuSubItem>
-                          <Link
-                            href={routes.teamMembers}
-                            className={cn(
-                              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
-                              HOVER_CLASS,
-                              mounted &&
-                                isPathActive(routes.teamMembers) &&
-                                ACTIVE_CLASS
-                            )}
-                          >
-                            Members
-                          </Link>
-                        </SidebarMenuSubItem>
-                      </SidebarMenuSub>
-                    </CollapsibleContent>
-                  </SidebarMenuItem>
-                </Collapsible>
-              ) : (
-                // Manager: Simple Team link
-                <SidebarMenuItem>
-                  <SidebarMenuButton asChild>
-                    <Link
-                      href={routes.teamMembers}
-                      className={cn(
-                        "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
-                        HOVER_CLASS,
-                        mounted &&
-                          isPathActive(routes.teamMembers) &&
-                          ACTIVE_CLASS
-                      )}
-                    >
-                      <Users className="h-4 w-4" />
-                      Team
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              )}
+              {/* Team */}
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <Link
+                    href={routes.teamMembers}
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                      HOVER_CLASS,
+                      mounted &&
+                        isPathActive(routes.teamMembers) &&
+                        ACTIVE_CLASS
+                    )}
+                  >
+                    <Users className="h-4 w-4" />
+                    <span>Team</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
 
               {/* Settings - Only for owner */}
               {userRole === "owner" && routes.settings && (

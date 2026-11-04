@@ -343,6 +343,7 @@ export interface SetupStatusResponse {
   categories: number;
   dishes: number;
   tables: number;
+  team: number;
 }
 
 // ---------------------------------------------------------------------------

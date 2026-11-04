@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Inbox, Monitor, Settings, UtensilsCrossed } from "lucide-react";
 import { ModeToggle } from "@/components/mode-toggle";
 import { SetupEmptyState } from "@/components/shared/SetupEmptyState";
+import { WorkspaceNavigator } from "@/components/shared/WorkspaceNavigator";
 import { useSetupStatus } from "@/hooks/use-setup-status";
 import Link from "next/link";
 import { api } from "@/lib/api-client";
@@ -215,6 +216,7 @@ export default function KitchenClientPage() {
           </span>
         </div>
         <div className="flex items-center gap-2">
+          <WorkspaceNavigator />
           <ModeToggle />
           <Link href="/kitchen/settings">
             <Button variant="ghost" size="icon" aria-label="Kitchen settings">
