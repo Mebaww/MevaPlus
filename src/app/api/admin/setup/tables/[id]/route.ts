@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import {
@@ -7,6 +8,7 @@ import {
   toBoundedString,
   toPositiveInt,
 } from "@/lib/api";
+import { SETUP_STATUS_TAG } from "@/lib/setup-status";
 import { validateSection } from "@/lib/tenant-validation";
 import type {
   DeleteTableResponse,
@@ -114,12 +116,14 @@ export async function DELETE(
         where: { id },
         data: { isDeleted: true, deletedAt: new Date() },
       });
+      revalidateTag(SETUP_STATUS_TAG);
       return jsonSuccess<DeleteTableResponse>(null, {
         message: "Table soft-deleted due to existing history",
       });
     }
 
     await prisma.table.delete({ where: { id } });
+    revalidateTag(SETUP_STATUS_TAG);
     return jsonSuccess<DeleteTableResponse>(null, {
       message: "Table deleted permanently",
     });

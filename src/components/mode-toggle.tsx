@@ -27,7 +27,7 @@ export function ModeToggle() {
         <Button
           variant="outline"
           size="icon"
-          className="relative bg-card border rounded-2xl"
+          className="relative size-9 rounded-full bg-card"
         >
           {mounted && (
             <>

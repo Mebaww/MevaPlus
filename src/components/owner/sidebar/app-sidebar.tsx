@@ -8,12 +8,16 @@ import {
   Box,
   ChefHat,
   ChevronDown,
+  Compass,
   LayoutDashboard,
   LogOut,
+  Monitor,
+  Moon,
   Settings,
+  Sun,
   Users,
 } from "lucide-react";
-import { MdPointOfSale } from "react-icons/md";
+import { useTheme } from "next-themes";
 
 import {
   Sidebar,
@@ -37,10 +41,15 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ModeToggle } from "@/components/mode-toggle";
 import { AvatarInitials } from "@/components/shared/avatar-initials";
 import { useMounted } from "@/hooks/use-mounted";
 import { logout } from "@/lib/logout";
@@ -92,6 +101,38 @@ const ACTIVE_CLASS =
   "bg-primary text-primary-foreground dark:bg-primary/80 dark:text-foreground";
 const HOVER_CLASS = "hover:bg-accent";
 
+const WORKSPACES: ReadonlyArray<{
+  label: string;
+  href: string;
+  description: string;
+}> = [
+  {
+    label: "POS (Waiter)",
+    href: "/waiter",
+    description: "Take dine-in and delivery orders",
+  },
+  {
+    label: "Tables",
+    href: "/waiter/tables",
+    description: "Floor plan and open visits",
+  },
+  {
+    label: "Delivery",
+    href: "/waiter/delivery",
+    description: "Delivery-only menu",
+  },
+  {
+    label: "Kitchen",
+    href: "/kitchen",
+    description: "Live kitchen ticket board",
+  },
+  {
+    label: "Cashier",
+    href: "/cashier",
+    description: "Billing and payments",
+  },
+];
+
 interface AppSidebarProps {
   user?: Session["user"] | null;
 }
@@ -100,6 +141,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
   const pathname = usePathname();
   const mounted = useMounted();
   const router = useRouter();
+  const { theme, setTheme } = useTheme();
 
   const userRole: SidebarRole = user?.role === "manager" ? "manager" : "owner";
   const routes = ROUTES[userRole];
@@ -120,6 +162,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
   const [isTeamOpen, setIsTeamOpen] = React.useState(false);
   const [isInventoryOpen, setIsInventoryOpen] = React.useState(false);
+  const [isWorkspacesOpen, setIsWorkspacesOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (!mounted) return;
@@ -152,7 +195,17 @@ export function AppSidebar({ user }: AppSidebarProps) {
           .some((route) => isPathActive(route))
       );
     }
-  }, [mounted, routes, userRole, isPathActive]);
+
+    const currentPath = normalize(pathname);
+    const workspaceActive = WORKSPACES.some((workspace) => {
+      const target = normalize(workspace.href);
+      return (
+        currentPath === target ||
+        (target !== "/waiter" && currentPath.startsWith(`${target}/`))
+      );
+    });
+    if (workspaceActive) setIsWorkspacesOpen(true);
+  }, [mounted, routes, userRole, isPathActive, normalize, pathname]);
 
   const isParentActive = (parentRoute: string, subRoutes: string[]) => {
     if (!mounted) return false;
@@ -163,13 +216,22 @@ export function AppSidebar({ user }: AppSidebarProps) {
     );
   };
 
+  const isWorkspaceActive = (href: string) => {
+    if (!mounted) return false;
+    const current = normalize(pathname);
+    const target = normalize(href);
+    return (
+      current === target ||
+      (target !== "/waiter" && current.startsWith(`${target}/`))
+    );
+  };
+
   const firstname = user?.name?.split(" ")[0] || "Loading ...";
 
   return (
     <Sidebar className="w-[10rem]">
-      <SidebarHeader className="mx-4 flex items-center justify-between text-xl font-bold">
-        <span>{user?.restaurantName}</span>
-        <ModeToggle />
+      <SidebarHeader className="mx-4 flex items-center text-xl font-bold">
+        <span className="truncate">{user?.restaurantName}</span>
       </SidebarHeader>
 
       <SidebarContent>
@@ -488,6 +550,56 @@ export function AppSidebar({ user }: AppSidebarProps) {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {/* Navigate - a quiet utility, not primary navigation */}
+        <SidebarGroup className="mt-auto border-t border-sidebar-border/60 pt-2">
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <Collapsible
+                open={isWorkspacesOpen}
+                onOpenChange={setIsWorkspacesOpen}
+              >
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton
+                      className={cn(
+                        "group flex w-full items-center justify-between gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition hover:text-foreground",
+                        HOVER_CLASS
+                      )}
+                    >
+                      <div className="flex items-center gap-2">
+                        <Compass className="h-3.5 w-3.5" />
+                        <span>Navigate</span>
+                      </div>
+                      <ChevronDown className="h-3.5 w-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      {WORKSPACES.map((workspace) => (
+                        <SidebarMenuSubItem key={workspace.href}>
+                          <Link
+                            href={workspace.href}
+                            title={workspace.description}
+                            className={cn(
+                              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition hover:text-foreground",
+                              HOVER_CLASS,
+                              mounted &&
+                                isWorkspaceActive(workspace.href) &&
+                                ACTIVE_CLASS
+                            )}
+                          >
+                            {workspace.label}
+                          </Link>
+                        </SidebarMenuSubItem>
+                      ))}
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
 
       <SidebarFooter className="border-t p-2.5">
@@ -524,14 +636,33 @@ export function AppSidebar({ user }: AppSidebarProps) {
             align="end"
             sideOffset={8}
           >
-            <DropdownMenuItem asChild>
-              <a href="/waiter">
-                <div className="flex gap-2">
-                  <MdPointOfSale className="text-foreground" />
-                  POS
-                </div>
-              </a>
-            </DropdownMenuItem>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                <Sun className="mr-2 h-4 w-4 dark:hidden" />
+                <Moon className="mr-2 hidden h-4 w-4 dark:block" />
+                <span>Theme</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-40">
+                <DropdownMenuRadioGroup
+                  value={mounted ? theme : undefined}
+                  onValueChange={setTheme}
+                >
+                  <DropdownMenuRadioItem value="light">
+                    <Sun className="mr-2 h-4 w-4" />
+                    Light
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="dark">
+                    <Moon className="mr-2 h-4 w-4" />
+                    Dark
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="system">
+                    <Monitor className="mr-2 h-4 w-4" />
+                    System
+                  </DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => void logout(router)}>
               <div className="flex gap-2">
                 <LogOut className="text-foreground" />

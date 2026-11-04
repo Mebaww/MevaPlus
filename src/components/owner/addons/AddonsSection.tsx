@@ -4,7 +4,9 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { PlusIcon, InfoIcon } from "lucide-react";
+import { PlusIcon, InfoIcon, Puzzle, SearchX } from "lucide-react";
+import Link from "next/link";
+import { SetupEmptyState } from "@/components/shared/SetupEmptyState";
 import { AddonDialog } from "./Dialog/AddonDialog";
 import { useRouter } from "next/navigation";
 import { AddonCard } from "./card/AddOnCard";
@@ -66,10 +68,37 @@ export function AddonSection({
       <hr className="my-4" />
 
       {/* Addon Items */}
-      {filteredAddons.length === 0 ? (
-        <p className="text-sm text-muted-foreground text-center mt-10">
-          No add-ons found matching your search.
-        </p>
+      {addons.length === 0 ? (
+        <SetupEmptyState
+          icon={Puzzle}
+          title="No add-ons yet"
+          description="Add-ons are optional extras guests can pay for, like extra cheese, a drink, or a side. They increase order value without creating a whole new dish."
+          hint={
+            dishes.length === 0
+              ? "You need at least one dish before an add-on can be attached to it."
+              : "Create an add-on and choose which dishes it can be added to."
+          }
+          action={
+            dishes.length === 0 ? (
+              <Button asChild variant="outline">
+                <Link href="/owner/setup">Add a dish first</Link>
+              </Button>
+            ) : (
+              <AddonDialog dishes={dishes}>
+                <Button className="bg-primary text-white hover:bg-primary/90">
+                  <PlusIcon className="w-4 h-4 mr-1" />
+                  Add Add-on
+                </Button>
+              </AddonDialog>
+            )
+          }
+        />
+      ) : filteredAddons.length === 0 ? (
+        <SetupEmptyState
+          icon={SearchX}
+          title="No add-ons match"
+          description="Try a different search term or clear the search to see all add-ons."
+        />
       ) : (
         <Accordion type="multiple" className="space-y-3">
           {filteredAddons.map((addon) => (

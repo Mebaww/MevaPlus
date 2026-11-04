@@ -356,6 +356,13 @@ export interface UpdateRestaurantSettingsRequest {
   waiterCanMarkVisitAsPaid?: boolean;
 }
 
+/** Lightweight setup counts used by staff-facing empty states. */
+export interface SetupStatusResponse {
+  categories: number;
+  dishes: number;
+  tables: number;
+}
+
 // ---------------------------------------------------------------------------
 // Team management & invitations
 // ---------------------------------------------------------------------------

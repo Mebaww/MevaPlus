@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
-import { CheckCircle2, ReceiptText } from "lucide-react";
+import { Armchair, CheckCircle2, ReceiptText } from "lucide-react";
 import { useSocket } from "@/hooks/use-socket";
 import { useCartStore } from "@/lib/store/cart";
+import { SetupEmptyState } from "@/components/shared/SetupEmptyState";
 import TableCard from "./TableCard";
 import { useOfflineCartStore } from "@/lib/store/offlineCart";
 import {
@@ -441,11 +442,13 @@ export default function TableGridClient({
 
   if (localTables.length === 0) {
     return (
-      <div className="flex flex-col items-center h-full justify-center p-8 text-center text-muted-foreground">
-        <h2 className="text-xl font-semibold">No Tables Found</h2>
-        <p className="mt-2 text-sm">
-          Please create a new table from the management dashboard.
-        </p>
+      <div className="my-6 px-4">
+        <SetupEmptyState
+          icon={Armchair}
+          title="No tables configured yet"
+          description="There are no tables to open orders on. Ask your admin or manager to add your floor's tables from Setup → Tables."
+          hint="Tables and their sections will appear here automatically once they are set up."
+        />
       </div>
     );
   }
