@@ -1,9 +1,11 @@
+import { revalidateTag } from "next/cache";
 import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { addFoodSchema } from "@/lib/schema/forms";
 import { jsonError, jsonSuccess, requireTenant } from "@/lib/api";
 import { validateCategory } from "@/lib/tenant-validation";
 import { ADMIN_SETUP_ROLES } from "@/lib/menu-payloads";
+import { SETUP_STATUS_TAG } from "@/lib/setup-status";
 import type { DishWriteResponse } from "@/types/api-contracts";
 
 export async function POST(req: NextRequest) {
@@ -47,6 +49,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    revalidateTag(SETUP_STATUS_TAG);
     return jsonSuccess<DishWriteResponse>({ dish }, { status: 201 });
   } catch (error) {
     const err = error as { code?: string };

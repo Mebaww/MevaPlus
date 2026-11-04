@@ -2,13 +2,21 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Check, Sparkles, X } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Circle,
+  ListChecks,
+  X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export interface SetupBannerStep {
   label: string;
+  singular: string;
   href: string;
-  complete: boolean;
+  count: number;
 }
 
 interface SetupBannerProps {
@@ -26,10 +34,15 @@ export function SetupBanner({
 }: SetupBannerProps) {
   const [dismissed, setDismissed] = useState(false);
 
-  const completed = steps.filter((step) => step.complete).length;
-  const nextStep = steps.find((step) => !step.complete);
+  const completed = steps.filter((step) => step.count > 0).length;
+  const nextStep = steps.find((step) => step.count === 0);
 
   if (dismissed || !nextStep) return null;
+
+  const summary =
+    completed === 0
+      ? "Nothing configured yet — start with a category."
+      : `Next: add your first ${nextStep.singular}.`;
 
   const handleDismiss = () => {
     setDismissed(true);
@@ -41,71 +54,91 @@ export function SetupBanner({
   return (
     <aside
       aria-label="Finish setting up your restaurant"
-      className="border-b border-primary/20 bg-primary text-primary-foreground"
+      className="border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80"
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-xs sm:px-4 sm:text-sm">
-        <div className="flex min-w-0 items-center gap-2">
-          <Sparkles
-            className="h-4 w-4 shrink-0 text-secondary"
-            aria-hidden="true"
-          />
-          <span className="truncate font-medium">
-            Finish setting up {restaurantName}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <ListChecks className="h-4 w-4" aria-hidden="true" />
           </span>
-          <span className="shrink-0 rounded-full bg-primary-foreground/10 px-2 py-0.5 text-[11px] text-primary-foreground/80">
-            {completed}/{steps.length}
-          </span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <p className="truncate text-sm font-medium text-foreground">
+                Finish setting up {restaurantName}
+              </p>
+              <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground">
+                {completed}/{steps.length}
+              </span>
+            </div>
+            <p className="truncate text-[11px] text-muted-foreground">
+              {summary}
+            </p>
+          </div>
         </div>
 
         <nav
           aria-label="Setup steps"
           className="flex flex-wrap items-center gap-1.5"
         >
-          {steps.map((step) => (
-            <Link
-              key={step.href}
-              href={step.href}
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 transition-colors",
-                step.complete
-                  ? "border-primary-foreground/15 text-primary-foreground/70"
-                  : "border-primary-foreground/20 bg-primary-foreground/10 hover:bg-primary-foreground/20"
-              )}
-            >
-              <span
+          {steps.map((step) => {
+            const isComplete = step.count > 0;
+
+            return (
+              <Link
+                key={step.href}
+                href={step.href}
                 className={cn(
-                  "flex h-3.5 w-3.5 items-center justify-center rounded-full",
-                  step.complete
-                    ? "bg-secondary text-secondary-foreground"
-                    : "border border-primary-foreground/40"
+                  "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] transition-colors",
+                  isComplete
+                    ? "border-border bg-muted/40 text-muted-foreground"
+                    : "border-border bg-background text-foreground hover:bg-muted/60"
                 )}
               >
-                {step.complete && (
-                  <Check className="h-2.5 w-2.5" aria-hidden="true" />
+                {isComplete ? (
+                  <Check
+                    className="h-3 w-3 text-primary"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Circle
+                    className="h-3 w-3 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                 )}
-              </span>
-              {step.label}
-            </Link>
-          ))}
+                {step.label}
+                <span
+                  className={cn(
+                    "rounded-full px-1 text-[10px] tabular-nums",
+                    isComplete
+                      ? "bg-primary/10 text-primary"
+                      : "bg-muted text-muted-foreground"
+                  )}
+                >
+                  {step.count}
+                </span>
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="ml-auto flex items-center gap-1">
-          <Link
-            href={nextStep.href}
-            className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/90"
-          >
-            Continue setup
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-          <button
+          <Button asChild size="sm" className="h-7 rounded-full px-3 text-xs">
+            <Link href={nextStep.href}>
+              Add {nextStep.singular}
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={handleDismiss}
             aria-label="Dismiss setup guide"
             title="Dismiss setup guide"
-            className="rounded-full p-1 text-primary-foreground/70 transition-colors hover:bg-primary-foreground/10 hover:text-primary-foreground"
+            className="h-7 w-7 text-muted-foreground hover:text-foreground"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </div>
     </aside>
