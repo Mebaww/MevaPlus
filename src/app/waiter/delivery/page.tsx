@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Menu from "@/components/waiter/menu/Menu";
 import ResponsiveLayout from "@/components/layouts/ResponsiveLayout";
+import TopBar from "@/components/shared/topbar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { deliveryCache } from "@/lib/cache/client-cache";
 import { api, getApiErrorMessage } from "@/lib/api-client";
@@ -106,6 +107,7 @@ export default function DeliveryPage() {
   if (loading) {
     return (
       <ResponsiveLayout>
+        <TopBar />
         <div className="p-4 space-y-4">
           <div className="flex space-x-2 overflow-x-auto pb-2">
             {Array.from({ length: 4 }).map((_, i) => (
@@ -130,6 +132,7 @@ export default function DeliveryPage() {
   if (categories.length === 0 && !loading) {
     return (
       <ResponsiveLayout>
+        <TopBar />
         <div className="px-4 py-6">
           <SetupEmptyState
             icon={UtensilsCrossed}
@@ -149,6 +152,7 @@ export default function DeliveryPage() {
 
   return (
     <ResponsiveLayout>
+      <TopBar />
       {error && (
         <div className="mx-4 mb-4 p-3 bg-amber-100 border border-amber-300 rounded-lg text-amber-800 text-sm">
           {error}
