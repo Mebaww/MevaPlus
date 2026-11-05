@@ -2,14 +2,10 @@ import prisma from "@/lib/prisma";
 import {
   calculateGrowthPercent,
   formatBucketLabel,
-  formatDayLabel,
   formatHourRange,
-  formatMonthLabel,
   getAnalyticsRange,
-  getBucketKey,
+  getBucketKeyFromDayKey,
   getBucketKeys,
-  getDayKeys,
-  getMonthKey,
   type TimeRange,
 } from "@/lib/analytics-range";
 import { fromCents, toCents } from "@/lib/money";
@@ -36,7 +32,7 @@ function parseCents(value: unknown): number {
 }
 
 type RevenueBucketRow = {
-  bucket: Date | string;
+  bucket: string;
   type: string;
   total: string;
 };
@@ -53,24 +49,32 @@ type PeakRow = {
 
 export async function getRevenueAnalytics(
   restaurantId: number,
-  timeRange: TimeRange
+  timeRange: TimeRange,
+  now = new Date()
 ): Promise<RevenueAnalyticsData> {
-  const range = getAnalyticsRange(timeRange);
+  const range = getAnalyticsRange(timeRange, now);
   const bucketUnit =
     range.granularity === "day"
       ? "day"
       : range.granularity === "week"
         ? "week"
         : "month";
+  // Prisma stores DateTime as a timezone-naive UTC wall clock, so the double
+  // conversion is required: UTC -> instant -> Addis Ababa wall clock. Return a
+  // deterministic text key instead of parsing the timestamp back in JS.
+  const bucketFormat = range.granularity === "month" ? "YYYY-MM" : "YYYY-MM-DD";
 
   const [rows, totals, peakRows] = await Promise.all([
     prisma.$queryRaw<RevenueBucketRow[]>`
-      SELECT date_trunc(
-               ${bucketUnit},
-               (t."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Africa/Addis_Ababa'
+      SELECT to_char(
+               date_trunc(
+                 ${bucketUnit}::text,
+                 (t."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Africa/Addis_Ababa'
+               ),
+               ${bucketFormat}::text
              ) AS bucket,
              v.type::text AS type,
-             ROUND(SUM(t.amount::numeric), 2)::text AS total
+             ROUND(SUM(ROUND(t.amount::numeric, 2)), 2)::text AS total
       FROM "Transaction" t
       JOIN "Visit" v ON v.id = t."visitId"
       WHERE t."restaurantId" = ${restaurantId}
@@ -82,14 +86,14 @@ export async function getRevenueAnalytics(
     prisma.$queryRaw<TotalsRow[]>`
       SELECT
         COALESCE(
-          ROUND(SUM(t.amount::numeric) FILTER (
+          ROUND(SUM(ROUND(t.amount::numeric, 2)) FILTER (
             WHERE t."createdAt" >= ${range.currentStart}
               AND t."createdAt" <= ${range.currentEnd}
           ), 2),
           0
         )::text AS current_total,
         COALESCE(
-          ROUND(SUM(t.amount::numeric) FILTER (
+          ROUND(SUM(ROUND(t.amount::numeric, 2)) FILTER (
             WHERE t."createdAt" >= ${range.previousStart}
               AND t."createdAt" <= ${range.previousEnd}
           ), 2),
@@ -119,6 +123,8 @@ export async function getRevenueAnalytics(
           FROM "Transaction" t
           WHERE t."visitId" = o."visitId"
             AND t."restaurantId" = ${restaurantId}
+            AND t."createdAt" >= ${range.currentStart}
+            AND t."createdAt" <= ${range.currentEnd}
         )
       GROUP BY hour
       ORDER BY count DESC, hour ASC
@@ -131,7 +137,7 @@ export async function getRevenueAnalytics(
     { dineInCents: number; deliveryCents: number }
   >();
   for (const row of rows) {
-    const key = getBucketKey(new Date(row.bucket), range.granularity);
+    const key = row.bucket;
     const entry = bucketTotals.get(key) || { dineInCents: 0, deliveryCents: 0 };
     const amountCents = parseCents(row.total);
 
@@ -170,10 +176,15 @@ export async function getRevenueAnalytics(
 export async function getTopDishes(
   restaurantId: number,
   timeRange: TimeRange,
-  take = 6
+  take = 6,
+  now = new Date()
 ): Promise<TopDishItem[]> {
-  const range = getAnalyticsRange(timeRange);
+  const range = getAnalyticsRange(timeRange, now);
 
+  // Revenue is recognised when a visit is paid, so dish sales for the period
+  // must use the same cash-basis boundary. Filtering by order creation date
+  // disagreed with the revenue chart whenever an order was placed in one
+  // period and paid in another.
   const grouped = await prisma.orderItem.groupBy({
     by: ["dishId"],
     where: {
@@ -181,18 +192,19 @@ export async function getTopDishes(
       order: {
         restaurantId,
         status: { not: "cancelled" },
-        createdAt: { gte: range.currentStart, lte: range.currentEnd },
         visit: {
+          restaurantId,
           transactions: {
             some: {
               restaurantId,
+              createdAt: { gte: range.currentStart, lte: range.currentEnd },
             },
           },
         },
       },
     },
     _sum: { quantity: true },
-    orderBy: { _sum: { quantity: "desc" } },
+    orderBy: [{ _sum: { quantity: "desc" } }, { dishId: "asc" }],
     take,
   });
 
@@ -221,9 +233,10 @@ type OrdersByTypeRow = {
 
 export async function getOrdersByType(
   restaurantId: number,
-  timeRange: TimeRange
+  timeRange: TimeRange,
+  now = new Date()
 ): Promise<OrdersByTypeItem[]> {
-  const range = getAnalyticsRange(timeRange);
+  const range = getAnalyticsRange(timeRange, now);
 
   const rows = await prisma.$queryRaw<OrdersByTypeRow[]>`
     WITH paid_visits AS (
@@ -251,84 +264,31 @@ export async function getOrdersByType(
     ORDER BY day
   `;
 
-  const dataByKey = new Map<string, { dineIn: number; delivery: number }>();
-  for (const row of rows) {
-    if (!dataByKey.has(row.day)) {
-      dataByKey.set(row.day, { dineIn: 0, delivery: 0 });
-    }
-    const entry = dataByKey.get(row.day)!;
-    const quantity = Number(row.quantity) || 0;
+  const bucketKeys = getBucketKeys(range);
+  const bucketTotals = new Map<string, { dineIn: number; delivery: number }>();
+  for (const key of bucketKeys) {
+    bucketTotals.set(key, { dineIn: 0, delivery: 0 });
+  }
 
+  for (const row of rows) {
+    // Use exactly the same bucket boundaries as the revenue chart (calendar
+    // weeks starting Monday, not arbitrary 7-day chunks).
+    const key = getBucketKeyFromDayKey(row.day, range.granularity);
+    const entry = bucketTotals.get(key);
+    if (!entry) continue;
+
+    const quantity = Number(row.quantity) || 0;
     if (row.type === "dine_in") entry.dineIn += quantity;
     else if (row.type === "delivery") entry.delivery += quantity;
   }
 
-  const dailyData = getDayKeys(range).map((key) => {
-    const entry = dataByKey.get(key) || { dineIn: 0, delivery: 0 };
+  return bucketKeys.map((key) => {
+    const entry = bucketTotals.get(key) || { dineIn: 0, delivery: 0 };
     return {
-      key,
-      period: formatDayLabel(key),
+      period: formatBucketLabel(key, range.granularity),
       dineIn: entry.dineIn,
       delivery: entry.delivery,
       total: entry.dineIn + entry.delivery,
     };
   });
-
-  if (timeRange === "7d" || timeRange === "lastMonth") {
-    return dailyData.map(({ period, dineIn, delivery, total }) => ({
-      period,
-      dineIn,
-      delivery,
-      total,
-    }));
-  }
-
-  if (timeRange === "30d") {
-    const weeklyData: OrdersByTypeItem[] = [];
-    let chunkStartIndex = 0;
-
-    for (let index = 0; index < dailyData.length; index++) {
-      const isWeekEnd = (index + 1) % 7 === 0 || index === dailyData.length - 1;
-      if (!isWeekEnd) continue;
-
-      const weekChunk = dailyData.slice(chunkStartIndex, index + 1);
-      const weekTotal = weekChunk.reduce(
-        (sum, day) => ({
-          dineIn: sum.dineIn + day.dineIn,
-          delivery: sum.delivery + day.delivery,
-          total: sum.total + day.total,
-        }),
-        { dineIn: 0, delivery: 0, total: 0 }
-      );
-
-      const startDate = weekChunk[0];
-      const endDate = weekChunk[weekChunk.length - 1];
-      weeklyData.push({
-        period: `${startDate.period}-${endDate.period}`,
-        ...weekTotal,
-      });
-      chunkStartIndex = index + 1;
-    }
-
-    return weeklyData;
-  }
-
-  const monthlyMap = new Map<string, OrdersByTypeItem>();
-  for (const day of dailyData) {
-    const monthKey = getMonthKey(day.key);
-    const entry = monthlyMap.get(monthKey) || {
-      period: formatMonthLabel(monthKey),
-      dineIn: 0,
-      delivery: 0,
-      total: 0,
-    };
-    entry.dineIn += day.dineIn;
-    entry.delivery += day.delivery;
-    entry.total += day.total;
-    monthlyMap.set(monthKey, entry);
-  }
-
-  return [...monthlyMap.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([, value]) => value);
 }

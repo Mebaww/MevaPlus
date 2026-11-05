@@ -4,39 +4,32 @@ import {
   getTopDishes,
 } from "@/lib/analytics-queries";
 import type { TimeRange } from "@/lib/analytics-range";
-import type {
-  OrdersByTypeItem,
-  RevenueAnalyticsData,
-  TopDishItem,
-} from "@/types/analytics";
+import {
+  combineDashboardAnalytics,
+  type DashboardAnalytics,
+} from "@/lib/dashboard-analytics";
 
-export type DashboardAnalytics = {
-  revenue: RevenueAnalyticsData;
-  topDishes: TopDishItem[];
-  ordersByType: OrdersByTypeItem[];
-};
-
-const EMPTY_REVENUE: RevenueAnalyticsData = {
-  data: [],
-  growth: null,
-  totalRevenue: 0,
-  peakOrderingHour: "N/A",
-};
+export type { DashboardAnalytics } from "@/lib/dashboard-analytics";
 
 /**
  * Loads every dashboard panel for a restaurant.
  *
- * Panels are independent, so one failing query must not blank the whole
- * dashboard: each failure falls back to an empty panel and is logged.
+ * A single `now` is used for all three queries so every panel describes the
+ * exact same time window even when the request lands on a day/month boundary.
+ *
+ * Failed panels return `null` (plus an error flag) instead of an empty/zero
+ * value. Financial figures must never silently render as "ETB 0.00" when the
+ * underlying query failed.
  */
 export async function loadDashboardAnalytics(
   restaurantId: number,
-  timeRange: TimeRange
+  timeRange: TimeRange,
+  now = new Date()
 ): Promise<DashboardAnalytics> {
   const [revenue, topDishes, ordersByType] = await Promise.allSettled([
-    getRevenueAnalytics(restaurantId, timeRange),
-    getTopDishes(restaurantId, timeRange),
-    getOrdersByType(restaurantId, timeRange),
+    getRevenueAnalytics(restaurantId, timeRange, now),
+    getTopDishes(restaurantId, timeRange, 6, now),
+    getOrdersByType(restaurantId, timeRange, now),
   ]);
 
   if (revenue.status === "rejected") {
@@ -49,9 +42,5 @@ export async function loadDashboardAnalytics(
     console.error("Dashboard order type query failed:", ordersByType.reason);
   }
 
-  return {
-    revenue: revenue.status === "fulfilled" ? revenue.value : EMPTY_REVENUE,
-    topDishes: topDishes.status === "fulfilled" ? topDishes.value : [],
-    ordersByType: ordersByType.status === "fulfilled" ? ordersByType.value : [],
-  };
+  return combineDashboardAnalytics(revenue, topDishes, ordersByType);
 }

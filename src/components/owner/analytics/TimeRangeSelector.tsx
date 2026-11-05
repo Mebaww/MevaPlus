@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { normalizeTimeRange } from "@/lib/analytics-range";
 import type { TimeRange } from "@/types/analytics";
 
 type TimeRangeOption = {
@@ -21,7 +22,7 @@ export default function TimeRangeSelector() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const current = (searchParams.get("timeRange") as TimeRange) || "7d";
+  const current = normalizeTimeRange(searchParams.get("timeRange"));
 
   const handleChange = (value: TimeRange) => {
     const params = new URLSearchParams(searchParams.toString());

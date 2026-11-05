@@ -13,6 +13,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:validate": "prisma validate",
     "test": "tsx --test tests/*.test.mjs",
+    "test:analytics": "tsx --test tests/analytics-db.test.mjs",
     "assets:convert": "node scripts/convert-to-avif.js",
     "typecheck": "tsc --noEmit"
   },

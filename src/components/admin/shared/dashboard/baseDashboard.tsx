@@ -11,6 +11,7 @@ import type { BaseDashboardProps } from "@/types/analytics";
 export default function BaseDashboard({
   title,
   timeRange,
+  rangeLabel = timeRange,
   totalRevenue = 0,
   growth = null,
   peakOrderingHour = "N/A",
@@ -19,6 +20,7 @@ export default function BaseDashboard({
   orderByType = [],
   topDishes = [],
   role,
+  panelErrors = {},
 }: BaseDashboardProps) {
   return (
     <div className="bg-background">
@@ -30,24 +32,37 @@ export default function BaseDashboard({
 
         <DashBoardCards
           timeRange={timeRange}
+          rangeLabel={rangeLabel}
           totalRevenue={totalRevenue}
           growth={growth}
           role={role}
           peakOrderingHour={peakOrderingHour}
           topDish={topDish}
+          revenueUnavailable={panelErrors.revenue}
+          topDishUnavailable={panelErrors.topDishes}
         />
 
-        <ChartAreaInteractive chartData={chartData} />
+        <ChartAreaInteractive
+          chartData={chartData}
+          unavailable={panelErrors.revenue}
+        />
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 mt-4 pb-10">
           <ChartTooltipAdvanced
             timeRange={timeRange}
+            rangeLabel={rangeLabel}
+            unavailable={panelErrors.ordersByType}
             chartData={orderByType.map((item) => ({
               label: item.period,
               dineIn: item.dineIn || 0,
               delivery: item.delivery || 0,
             }))}
           />
-          <ChartBarMixed chartData={topDishes} timeRange={timeRange} />
+          <ChartBarMixed
+            chartData={topDishes}
+            timeRange={timeRange}
+            rangeLabel={rangeLabel}
+            unavailable={panelErrors.topDishes}
+          />
         </div>
       </main>
     </div>
