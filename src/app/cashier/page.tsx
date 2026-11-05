@@ -12,7 +12,7 @@ import toast from "react-hot-toast";
 import CashierSkeleton from "@/components/cashier/cashierSkeleton";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { HandPlatter, Settings, Wallet } from "lucide-react";
+import { Settings, Wallet } from "lucide-react";
 import PaymentVerifier from "@/components/cashier/PaymentVerify";
 import { SetupEmptyState } from "@/components/shared/SetupEmptyState";
 import { WorkspaceNavigator } from "@/components/shared/WorkspaceNavigator";
@@ -396,11 +396,6 @@ export default function CashierClient() {
           <WorkspaceNavigator />
           <PaymentVerifier />
           <ModeToggle />
-          <Link href="/waiter">
-            <Button variant="outline" className="flex items-center gap-2">
-              <HandPlatter className="h-4 w-4" /> Waiter Panel
-            </Button>
-          </Link>
           <Link href="/cashier/settings">
             <Button variant="outline" className="flex items-center gap-2">
               <Settings className="h-4 w-4" /> Settings

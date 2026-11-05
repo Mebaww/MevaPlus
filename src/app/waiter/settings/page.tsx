@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { Settings, Loader2 } from "lucide-react";
 import { ModeToggle } from "@/components/mode-toggle";
 import ResponsiveLayout from "@/components/layouts/ResponsiveLayout";
+import TopBar from "@/components/shared/topbar";
 import { AvatarInitials } from "@/components/shared/avatar-initials";
 import { toast } from "react-hot-toast";
 import { Label } from "@/components/ui/label";
@@ -141,6 +142,7 @@ export default function ProfilePage() {
   if (loading) {
     return (
       <ResponsiveLayout>
+        <TopBar />
         <div className="flex justify-center items-center min-h-screen bg-background flex-col">
           <Loader2 className="animate-spin text-primary mb-2" />
           <p className="text-lg">Loading settings...</p>
@@ -151,6 +153,7 @@ export default function ProfilePage() {
 
   return (
     <ResponsiveLayout>
+      <TopBar />
       <div className="flex justify-center w-full px-4 lg:px-12 lg:pb-8 bg-background">
         <div className="w-full space-y-6">
           {/* Profile Card */}

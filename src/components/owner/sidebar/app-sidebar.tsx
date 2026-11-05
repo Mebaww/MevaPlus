@@ -54,6 +54,7 @@ import { AvatarInitials } from "@/components/shared/avatar-initials";
 import { useMounted } from "@/hooks/use-mounted";
 import { logout } from "@/lib/logout";
 import { cn } from "@/lib/utils";
+import { getOperationWorkspaces, isWorkspaceActive } from "@/lib/workspaces";
 
 type SidebarRole = "owner" | "manager";
 
@@ -101,38 +102,6 @@ const ACTIVE_CLASS =
   "bg-primary text-primary-foreground dark:bg-primary/80 dark:text-foreground";
 const HOVER_CLASS = "hover:bg-accent";
 
-const WORKSPACES: ReadonlyArray<{
-  label: string;
-  href: string;
-  description: string;
-}> = [
-  {
-    label: "POS (Waiter)",
-    href: "/waiter",
-    description: "Take dine-in and delivery orders",
-  },
-  {
-    label: "Tables",
-    href: "/waiter/tables",
-    description: "Floor plan and open visits",
-  },
-  {
-    label: "Delivery",
-    href: "/waiter/delivery",
-    description: "Delivery-only menu",
-  },
-  {
-    label: "Kitchen",
-    href: "/kitchen",
-    description: "Live kitchen ticket board",
-  },
-  {
-    label: "Cashier",
-    href: "/cashier",
-    description: "Billing and payments",
-  },
-];
-
 interface AppSidebarProps {
   user?: Session["user"] | null;
 }
@@ -145,6 +114,10 @@ export function AppSidebar({ user }: AppSidebarProps) {
 
   const userRole: SidebarRole = user?.role === "manager" ? "manager" : "owner";
   const routes = ROUTES[userRole];
+  const operationWorkspaces = React.useMemo(
+    () => getOperationWorkspaces(userRole),
+    [userRole]
+  );
 
   const normalize = React.useCallback(
     (path: string) => path.replace(/\/+$/, ""),
@@ -191,16 +164,11 @@ export function AppSidebar({ user }: AppSidebarProps) {
       );
     }
 
-    const currentPath = normalize(pathname);
-    const workspaceActive = WORKSPACES.some((workspace) => {
-      const target = normalize(workspace.href);
-      return (
-        currentPath === target ||
-        (target !== "/waiter" && currentPath.startsWith(`${target}/`))
-      );
-    });
+    const workspaceActive = operationWorkspaces.some((workspace) =>
+      isWorkspaceActive(pathname, workspace.href)
+    );
     if (workspaceActive) setIsWorkspacesOpen(true);
-  }, [mounted, routes, userRole, isPathActive, normalize, pathname]);
+  }, [mounted, routes, isPathActive, normalize, pathname, operationWorkspaces]);
 
   const isParentActive = (parentRoute: string, subRoutes: string[]) => {
     if (!mounted) return false;
@@ -208,16 +176,6 @@ export function AppSidebar({ user }: AppSidebarProps) {
     return (
       normalizedPathname.startsWith(normalize(parentRoute)) ||
       subRoutes.some((route) => normalizedPathname.startsWith(normalize(route)))
-    );
-  };
-
-  const isWorkspaceActive = (href: string) => {
-    if (!mounted) return false;
-    const current = normalize(pathname);
-    const target = normalize(href);
-    return (
-      current === target ||
-      (target !== "/waiter" && current.startsWith(`${target}/`))
     );
   };
 
@@ -527,23 +485,28 @@ export function AppSidebar({ user }: AppSidebarProps) {
                   </CollapsibleTrigger>
                   <CollapsibleContent>
                     <SidebarMenuSub>
-                      {WORKSPACES.map((workspace) => (
-                        <SidebarMenuSubItem key={workspace.href}>
-                          <Link
-                            href={workspace.href}
-                            title={workspace.description}
-                            className={cn(
-                              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition hover:text-foreground",
-                              HOVER_CLASS,
-                              mounted &&
-                                isWorkspaceActive(workspace.href) &&
-                                ACTIVE_CLASS
-                            )}
-                          >
-                            {workspace.label}
-                          </Link>
-                        </SidebarMenuSubItem>
-                      ))}
+                      {operationWorkspaces.map((workspace) => {
+                        const Icon = workspace.icon;
+
+                        return (
+                          <SidebarMenuSubItem key={workspace.id}>
+                            <Link
+                              href={workspace.href}
+                              title={workspace.description}
+                              className={cn(
+                                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition hover:text-foreground",
+                                HOVER_CLASS,
+                                mounted &&
+                                  isWorkspaceActive(pathname, workspace.href) &&
+                                  ACTIVE_CLASS
+                              )}
+                            >
+                              <Icon className="h-3.5 w-3.5" />
+                              {workspace.label}
+                            </Link>
+                          </SidebarMenuSubItem>
+                        );
+                      })}
                     </SidebarMenuSub>
                   </CollapsibleContent>
                 </SidebarMenuItem>

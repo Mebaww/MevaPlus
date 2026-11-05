@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { Settings, Loader2, ArrowLeft } from "lucide-react";
 import { ModeToggle } from "@/components/mode-toggle";
 import { AvatarInitials } from "@/components/shared/avatar-initials";
+import { WorkspaceNavigator } from "@/components/shared/WorkspaceNavigator";
 import { toast } from "react-hot-toast";
 import { Label } from "@/components/ui/label";
 import {
@@ -138,7 +139,7 @@ export default function CashierSettings() {
   return (
     <div className="flex flex-col w-full min-h-screen bg-background px-4 lg:px-12 py-6 space-y-6">
       {/* Back Button */}
-      <div className="flex items-center">
+      <div className="flex items-center justify-between gap-2">
         <Button
           variant="ghost"
           size="sm"
@@ -148,6 +149,7 @@ export default function CashierSettings() {
           <ArrowLeft className="h-4 w-4" />
           Back
         </Button>
+        <WorkspaceNavigator />
       </div>
 
       <div className="w-full max-w-2xl mx-auto space-y-6">
