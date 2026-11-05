@@ -26,7 +26,11 @@ import {
 } from "@/components/ui/select";
 import { useRouter, useSearchParams } from "next/navigation";
 import { formatMoney } from "@/lib/money";
-import type { RevenueChartPoint, TimeRange } from "@/types/analytics";
+import {
+  getTimeRangeGranularity,
+  normalizeTimeRange,
+} from "@/lib/analytics-range";
+import type { RevenueChartPoint } from "@/types/analytics";
 
 const chartConfig: ChartConfig = {
   dineIn: { label: "Dine In", color: "var(--color-chart-1)" },
@@ -36,27 +40,30 @@ const chartConfig: ChartConfig = {
 
 export interface ChartAreaInteractiveProps {
   chartData?: RevenueChartPoint[];
+  unavailable?: boolean;
 }
 
-export function ChartAreaInteractive({ chartData = [] }: ChartAreaInteractiveProps) {
+export function ChartAreaInteractive({
+  chartData = [],
+  unavailable = false,
+}: ChartAreaInteractiveProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const currentTimeRange = (searchParams.get("timeRange") as TimeRange) || "7d";
+  const currentTimeRange = normalizeTimeRange(searchParams.get("timeRange"));
 
-  const granularity =
-    currentTimeRange === "7d" || currentTimeRange === "lastMonth"
-      ? "day"
-      : currentTimeRange === "30d"
-        ? "week"
-        : "month";
+  const granularity = getTimeRangeGranularity(currentTimeRange);
 
   const handleTimeRangeChange = (newRange: string) => {
     const params = new URLSearchParams(searchParams.toString());
-    params.set("timeRange", newRange);
+    params.set("timeRange", normalizeTimeRange(newRange));
     router.replace(`?${params.toString()}`, { scroll: false });
   };
 
-  const hasData = Array.isArray(chartData) && chartData.length > 0;
+  const hasData =
+    Array.isArray(chartData) &&
+    chartData.some(
+      (point) => (point.dineIn ?? 0) !== 0 || (point.delivery ?? 0) !== 0
+    );
 
   return (
     <Card className="pt-0 bg-card border text-card-foreground">
@@ -86,7 +93,11 @@ export function ChartAreaInteractive({ chartData = [] }: ChartAreaInteractivePro
       </CardHeader>
 
       <CardContent className="px-2 pt-4 sm:px-6">
-        {hasData ? (
+        {unavailable ? (
+          <div className="h-[250px] w-full flex items-center justify-center text-muted-foreground text-sm">
+            Revenue data could not be loaded. Please refresh or try again.
+          </div>
+        ) : hasData ? (
           <ChartContainer config={chartConfig} className="h-[250px] w-full">
             <AreaChart data={chartData}>
               <defs>

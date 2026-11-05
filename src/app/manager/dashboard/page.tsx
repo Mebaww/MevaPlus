@@ -3,7 +3,7 @@ import { authOptions } from "@/lib/authOptions";
 import BaseDashboard from "@/components/admin/shared/dashboard/baseDashboard";
 import type { AuthOptions } from "next-auth";
 import type { BaseDashboardProps } from "@/types/analytics";
-import { normalizeTimeRange } from "@/lib/analytics-range";
+import { formatTimeRangeLabel, normalizeTimeRange } from "@/lib/analytics-range";
 import { loadDashboardAnalytics } from "@/lib/dashboard-data";
 
 type PageProps = {
@@ -28,20 +28,23 @@ export default async function ManagerOverviewDashboard({
   }
 
   try {
-    const { revenue, topDishes, ordersByType } =
-      await loadDashboardAnalytics(restaurantId, timeRange);
+    const analyticsNow = new Date();
+    const { revenue, topDishes, ordersByType, errors } =
+      await loadDashboardAnalytics(restaurantId, timeRange, analyticsNow);
 
     const propsForDashboard: BaseDashboardProps = {
       title: "Manager Overview Dashboard",
       timeRange,
-      totalRevenue: revenue.totalRevenue,
-      growth: revenue.growth,
-      peakOrderingHour: revenue.peakOrderingHour,
-      topDish: topDishes[0] ?? null,
-      chartData: revenue.data,
-      topDishes,
-      orderByType: ordersByType,
+      rangeLabel: formatTimeRangeLabel(timeRange, analyticsNow),
+      totalRevenue: revenue?.totalRevenue,
+      growth: revenue?.growth,
+      peakOrderingHour: revenue?.peakOrderingHour,
+      topDish: topDishes?.[0] ?? null,
+      chartData: revenue?.data ?? [],
+      topDishes: topDishes ?? [],
+      orderByType: ordersByType ?? [],
       role,
+      panelErrors: errors,
     };
 
     return <BaseDashboard {...propsForDashboard} />;

@@ -33,9 +33,16 @@ export type OrdersByTypeItem = {
   total: number;
 };
 
+export type AnalyticsPanelErrors = {
+  revenue: boolean;
+  topDishes: boolean;
+  ordersByType: boolean;
+};
+
 export type BaseDashboardProps = {
   title: string;
   timeRange: string;
+  rangeLabel?: string;
   totalRevenue?: number;
   growth?: number | null;
   peakOrderingHour?: string;
@@ -44,13 +51,17 @@ export type BaseDashboardProps = {
   orderByType?: OrdersByTypeItem[];
   topDishes?: TopDishItem[];
   role?: string;
+  panelErrors?: Partial<AnalyticsPanelErrors>;
 };
 
 export type DashboardCardProps = {
   timeRange: string;
+  rangeLabel: string;
   totalRevenue: number;
   growth: number | null;
   role?: string;
   peakOrderingHour?: string;
   topDish?: TopDishItem | null;
+  revenueUnavailable?: boolean;
+  topDishUnavailable?: boolean;
 };

@@ -36,22 +36,34 @@ export interface OrderByTypeChartItem {
 export interface ChartTooltipAdvancedProps {
   chartData?: OrderByTypeChartItem[];
   timeRange: string;
+  rangeLabel?: string;
+  unavailable?: boolean;
 }
 
 export function ChartTooltipAdvanced({
   chartData = [],
   timeRange,
+  rangeLabel = timeRange,
+  unavailable = false,
 }: ChartTooltipAdvancedProps) {
-  const hasData = Array.isArray(chartData) && chartData.length > 0;
+  const hasData =
+    Array.isArray(chartData) &&
+    chartData.some(
+      (item) => (item.dineIn ?? 0) !== 0 || (item.delivery ?? 0) !== 0
+    );
 
   return (
     <Card className="bg-card">
       <CardHeader>
-        <CardTitle>Items Ordered by Type ({timeRange})</CardTitle>
+        <CardTitle>Items Ordered by Type ({rangeLabel})</CardTitle>
         <CardDescription>Stacked chart of dine-in and delivery items.</CardDescription>
       </CardHeader>
       <CardContent className="px-0">
-        {hasData ? (
+        {unavailable ? (
+          <div className="h-[200px] w-full flex items-center justify-center text-muted-foreground text-sm">
+            Order distribution could not be loaded. Please refresh or try again.
+          </div>
+        ) : hasData ? (
           <ChartContainer config={chartConfig}>
             <BarChart accessibilityLayer data={chartData}>
               <XAxis
