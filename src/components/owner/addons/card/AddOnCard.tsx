@@ -28,16 +28,27 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { SetupAddon } from "@/types/addons";
 import type { DeleteAddOnResponse } from "@/types/api-contracts";
+import type { InventoryIngredient, InventoryUnit } from "@/types/inventory";
 
 interface AddonCardProps {
   addon: SetupAddon;
   dishName?: string;
   dishes?: Array<{ id: number; name: string }>;
+  ingredients?: InventoryIngredient[];
+  units?: InventoryUnit[];
   onUpdate?: () => void;
   onDelete?: () => void;
 }
 
-export function AddonCard({ addon, dishName, dishes, onUpdate, onDelete }: AddonCardProps) {
+export function AddonCard({
+  addon,
+  dishName,
+  dishes,
+  ingredients = [],
+  units = [],
+  onUpdate,
+  onDelete,
+}: AddonCardProps) {
   const [loading, setLoading] = useState(false);
 
   const handleDelete = async () => {
@@ -70,7 +81,14 @@ export function AddonCard({ addon, dishName, dishes, onUpdate, onDelete }: Addon
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem asChild>
-              <AddonDialog asChild addon={addon} dishes={dishes} onUpdate={onUpdate}>
+              <AddonDialog
+                ingredients={ingredients}
+                units={units}
+                asChild
+                addon={addon}
+                dishes={dishes}
+                onUpdate={onUpdate}
+              >
                 <div className="flex items-center cursor-pointer w-full">
                   <Edit2 className="w-4 h-4 mr-2" />
                   Edit Group

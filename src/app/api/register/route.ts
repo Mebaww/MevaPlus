@@ -7,6 +7,7 @@ import { getClientIp, jsonError, jsonSuccess } from "@/lib/api";
 import { rateLimit } from "@/lib/rate-limit";
 import { generateUploadName, validateImageFile } from "@/lib/uploads";
 import { DEMO_MODE } from "@/lib/demo";
+import { seedDefaultUnits } from "@/lib/default-units";
 import type { RegisterResponse } from "@/types/api-contracts";
 
 export async function POST(req: NextRequest) {
@@ -106,8 +107,10 @@ export async function POST(req: NextRequest) {
       const restaurant = await tx.restaurant.create({
         data: {
           name: restaurantName,
-          primaryPhone,
-          secondaryPhone,
+          // New signups only collect one phone number. Reuse it as the
+          // restaurant's primary phone; owners can refine this in settings.
+          primaryPhone: primaryPhone || personalPhone,
+          secondaryPhone: secondaryPhone || null,
           logo: logoUrl,
           owner: { connect: { id: newUser.id } },
         },
@@ -120,6 +123,10 @@ export async function POST(req: NextRequest) {
       await tx.restaurantSettings.create({
         data: { restaurant: { connect: { id: restaurant.id } } },
       });
+
+      // Inventory starts with the standard measurement units so the owner can
+      // create ingredients immediately after signing up.
+      await seedDefaultUnits(tx, restaurant.id);
 
       await tx.user.update({
         where: { id: newUser.id },

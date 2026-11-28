@@ -20,9 +20,16 @@ import type { TopDishItem } from "@/types/analytics";
 export interface ChartBarMixedProps {
   chartData?: TopDishItem[];
   timeRange: string;
+  rangeLabel?: string;
+  unavailable?: boolean;
 }
 
-export function ChartBarMixed({ chartData = [], timeRange }: ChartBarMixedProps) {
+export function ChartBarMixed({
+  chartData = [],
+  timeRange,
+  rangeLabel = timeRange,
+  unavailable = false,
+}: ChartBarMixedProps) {
   const data = Array.isArray(chartData) ? chartData : [];
   const hasData = data.length > 0;
 
@@ -33,7 +40,11 @@ export function ChartBarMixed({ chartData = [], timeRange }: ChartBarMixedProps)
         <CardDescription>Top-selling dishes</CardDescription>
       </CardHeader>
       <CardContent className="px-3">
-        {hasData ? (
+        {unavailable ? (
+          <div className="h-[250px] w-full flex items-center justify-center text-muted-foreground text-sm">
+            Dish sales could not be loaded. Please refresh or try again.
+          </div>
+        ) : hasData ? (
           <ChartContainer config={{}} className="h-[250px] w-full">
             <BarChart
               data={data}
@@ -73,7 +84,7 @@ export function ChartBarMixed({ chartData = [], timeRange }: ChartBarMixedProps)
 
       <CardFooter className="flex-col items-center text-sm">
         <div className="flex gap-2 leading-none font-medium">
-          <p className="text-muted-foreground">Popular dishes ({timeRange})</p>
+          <p className="text-muted-foreground">Popular dishes ({rangeLabel})</p>
         </div>
       </CardFooter>
     </Card>

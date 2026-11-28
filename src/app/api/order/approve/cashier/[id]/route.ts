@@ -7,6 +7,7 @@ import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api"
 import { fromCents, moneyEquals, toCents } from "@/lib/money";
 import { lockVisit } from "@/lib/visit-lock";
 import { lockTable, releaseTableIfIdle } from "@/lib/visit-service";
+import { consumeStockForOrder } from "@/lib/stock-consumption";
 import { broadcastToTenant } from "@/lib/realtime";
 import { toRealtimeVisit } from "@/lib/realtime-payloads";
 import { Prisma } from "@prisma/client";
@@ -191,6 +192,15 @@ export async function PATCH(
       });
 
       if (isDelivery) {
+        const orders = await tx.order.findMany({
+          where: {
+            visitId,
+            restaurantId: context.restaurantId,
+            status: { not: "cancelled" },
+          },
+          select: { id: true },
+        });
+
         await tx.order.updateMany({
           where: {
             visitId,
@@ -199,6 +209,17 @@ export async function PATCH(
           },
           data: { status: "completed" },
         });
+
+        // Delivery visits close at payment, so this is their last chance to
+        // consume ingredients. Orders already consumed by the kitchen are
+        // skipped by the helper.
+        for (const order of orders) {
+          await consumeStockForOrder(tx, {
+            restaurantId: context.restaurantId,
+            orderId: order.id,
+            userId: Number(context.user.id),
+          });
+        }
 
         if (lockedVisit.tableId) {
           await releaseTableIfIdle(tx, lockedVisit.tableId, context.restaurantId);

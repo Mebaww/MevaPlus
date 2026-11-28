@@ -49,8 +49,6 @@ const RegisterForm = () => {
       confirmPassword: "",
       personalPhone: "",
       restaurantName: "",
-      primaryPhone: "",
-      secondaryPhone: "",
     },
   });
 
@@ -66,8 +64,6 @@ const RegisterForm = () => {
       fields: [
         "personalPhone",
         "restaurantName",
-        "primaryPhone",
-        "secondaryPhone",
       ],
     },
     {
@@ -85,10 +81,8 @@ const RegisterForm = () => {
     email: { label: "Email Address", type: "email", placeholder: "john@example.com" },
     password: { label: "Password", type: "password", placeholder: "••••••••" },
     confirmPassword: { label: "Confirm Password", type: "password", placeholder: "••••••••" },
-    personalPhone: { label: "Personal Phone", type: "tel", placeholder: "+251912345678" },
+    personalPhone: { label: "Phone Number", type: "tel", placeholder: "+251912345678" },
     restaurantName: { label: "Restaurant Name", type: "text", placeholder: "Your restaurant name" },
-    primaryPhone: { label: "Primary Phone", type: "tel", placeholder: "0912345678" },
-    secondaryPhone: { label: "Secondary Phone (Optional)", type: "tel", placeholder: "0912345679" },
   };
 
   const progressPercentage = (currentStep / steps.length) * 100;

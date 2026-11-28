@@ -20,12 +20,14 @@ export interface AddOnPayloadInput {
   name?: string;
   price?: number | string;
   dishIds?: Array<number | string>;
+  recipeItems?: unknown;
 }
 
 interface ModifierOptionInput {
   id?: number | string | null;
   name?: string;
   price?: number | string;
+  recipeItems?: unknown;
 }
 
 export interface ModifierGroupPayloadInput {
@@ -41,6 +43,7 @@ interface ParsedModifierOption {
   id: number | null;
   name: string;
   price: number;
+  recipeItems?: unknown;
 }
 
 /** Reads and validates `{ name }` from a category create/update request. */
@@ -167,6 +170,9 @@ export function parseModifierGroupPayload(
           : toPositiveInt(option.id),
       name: optionName,
       price: fromCents(priceCents),
+      ...(option?.recipeItems !== undefined
+        ? { recipeItems: option.recipeItems }
+        : {}),
     });
   }
 

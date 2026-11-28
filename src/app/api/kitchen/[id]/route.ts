@@ -8,6 +8,7 @@ import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api"
 import { broadcastToTenant } from "@/lib/realtime";
 import { toRealtimeOrder } from "@/lib/realtime-payloads";
 import { lockOrder, lockTable, lockVisit, syncVisitStatusFromOrders } from "@/lib/visit-service";
+import { consumeStockForOrder } from "@/lib/stock-consumption";
 import { Prisma } from "@prisma/client";
 import type {
   KitchenOrdersResponse,
@@ -127,6 +128,16 @@ export async function PATCH(
         where: { id: orderId },
         data: { status },
       });
+
+      // Ingredients leave stock when the kitchen finishes the ticket. The
+      // helper is idempotent, so a retry cannot deduct the same order twice.
+      if (status === "ready") {
+        await consumeStockForOrder(tx, {
+          restaurantId,
+          orderId,
+          userId: Number(context.user.id),
+        });
+      }
 
       // preparing/ready never completes a visit, but keeping the visit derived
       // in one place prevents the status from drifting if this ever changes.

@@ -1,2 +1,2 @@
 -- AlterTable
-ALTER TABLE "RestaurantSettings" ADD COLUMN     "waiterCanMarkVisitAsPaid" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "RestaurantSettings" ADD COLUMN IF NOT EXISTS "waiterCanMarkVisitAsPaid" BOOLEAN NOT NULL DEFAULT false;

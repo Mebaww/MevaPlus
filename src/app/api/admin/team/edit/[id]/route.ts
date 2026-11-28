@@ -1,6 +1,8 @@
 import { Prisma } from "@prisma/client";
+import { revalidateTag } from "next/cache";
 import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
+import { SETUP_STATUS_TAG } from "@/lib/setup-status";
 import {
   jsonError,
   jsonSuccess,
@@ -191,6 +193,7 @@ export async function DELETE(
       await tx.user.delete({ where: { id } });
     });
 
+    revalidateTag(SETUP_STATUS_TAG);
     return jsonSuccess<DeleteTeamMemberResponse>(null, {
       message: "Employee deleted successfully",
     });
@@ -210,6 +213,7 @@ export async function DELETE(
             sessionVersion: { increment: 1 },
           },
         });
+        revalidateTag(SETUP_STATUS_TAG);
         return jsonSuccess<DeleteTeamMemberResponse>(null, {
           message: "Employee soft-deleted due to existing data",
         });

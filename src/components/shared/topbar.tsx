@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { ModeToggle } from "../mode-toggle";
 import { AvatarInitials } from "./avatar-initials";
+import { WorkspaceNavigator } from "./WorkspaceNavigator";
 
 type WebkitDocument = Document & {
   webkitFullscreenElement?: Element | null;
@@ -120,8 +121,8 @@ const TopBar = () => {
           </div>
         </div>
       </div>
-      <div className="flex items-center gap-4">
-        <div className="flex items-center gap-1"></div>
+      <div className="flex items-center gap-2 sm:gap-3">
+        <WorkspaceNavigator />
         <ModeToggle />
         {/* Profile Dropdown */}
         <div className="relative" ref={profileRef}>

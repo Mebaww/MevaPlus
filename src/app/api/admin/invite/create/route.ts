@@ -1,7 +1,9 @@
 import { randomBytes } from "crypto";
 import type { Role } from "@prisma/client";
+import { revalidateTag } from "next/cache";
 import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
+import { SETUP_STATUS_TAG } from "@/lib/setup-status";
 import { sendEmail } from "@/lib/email";
 import InviteEmployeeEmail from "@/components/email/InviteEmployeeEmail";
 import {
@@ -141,6 +143,7 @@ export async function POST(req: NextRequest) {
       console.warn("Invite email could not be sent:", emailError);
     }
 
+    revalidateTag(SETUP_STATUS_TAG);
     return jsonSuccess<CreateInviteResponse>(
       { invite, inviteLink, emailSent },
       { status: 201 }

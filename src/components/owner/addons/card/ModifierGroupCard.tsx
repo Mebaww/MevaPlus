@@ -29,15 +29,25 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useRouter } from "next/navigation";
 import { SetupModifierGroup } from "@/types/addons";
 import type { DeleteModifierGroupResponse } from "@/types/api-contracts";
+import type { InventoryIngredient, InventoryUnit } from "@/types/inventory";
 
 interface ModifierGroupCardProps {
   group: SetupModifierGroup;
   dishes?: Array<{ id: number; name: string }>;
+  ingredients?: InventoryIngredient[];
+  units?: InventoryUnit[];
   onDeleted?: (id: number) => void;
   onUpdated?: () => void;
 }
 
-export function ModifierGroupCard({ group, onDeleted, onUpdated, dishes }: ModifierGroupCardProps) {
+export function ModifierGroupCard({
+  group,
+  onDeleted,
+  onUpdated,
+  dishes,
+  ingredients = [],
+  units = [],
+}: ModifierGroupCardProps) {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
@@ -73,6 +83,8 @@ export function ModifierGroupCard({ group, onDeleted, onUpdated, dishes }: Modif
               <AddModifierGroupDialog
                 asChild
                 existingGroup={group}
+                ingredients={ingredients}
+                units={units}
                 onUpdated={onUpdated}
                 dishes={dishes}
                 onsubmit={() => router.refresh()}

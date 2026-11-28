@@ -1,5 +1,10 @@
 import withSerwistInit from '@serwist/next';
 
+// Fallback to local connection strings when DATABASE_URL is unset in development/builds
+if (!process.env.DATABASE_URL) {
+  process.env.DATABASE_URL = process.env.DATABASE_DEV || process.env.DIRECT_URL;
+}
+
 if (process.env.NODE_ENV === 'production') {
   const dbUrl = process.env.DATABASE_URL || process.env.DATABASE_PREV;
   if (dbUrl && !process.env.DATABASE_PREV) {
@@ -8,6 +13,9 @@ if (process.env.NODE_ENV === 'production') {
   if (dbUrl && !process.env.DATABASE_URL) {
     process.env.DATABASE_URL = dbUrl;
   }
+}
+
+if (process.env.NODE_ENV === 'production' && process.env.VERCEL) {
   const requiredEnv = ['DATABASE_URL', 'NEXTAUTH_SECRET'];
   const missing = requiredEnv.filter((key) => !process.env[key]);
   if (missing.length > 0) {
@@ -28,7 +36,7 @@ const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
+  "img-src 'self' data: blob: https: http:",
   "font-src 'self' data:",
   "connect-src 'self' https: wss: ws:",
   "worker-src 'self' blob:",
@@ -54,11 +62,11 @@ const nextConfig = {
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: '**.vercel-storage.com',
+        hostname: '**',
       },
       {
-        protocol: 'https',
-        hostname: 'kxrla3d0lx5akr7h.public.blob.vercel-storage.com',
+        protocol: 'http',
+        hostname: '**',
       },
     ],
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],

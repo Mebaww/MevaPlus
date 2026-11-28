@@ -12,8 +12,11 @@ import toast from "react-hot-toast";
 import CashierSkeleton from "@/components/cashier/cashierSkeleton";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { HandPlatter, Settings } from "lucide-react";
+import { Settings, Wallet } from "lucide-react";
 import PaymentVerifier from "@/components/cashier/PaymentVerify";
+import { SetupEmptyState } from "@/components/shared/SetupEmptyState";
+import { WorkspaceNavigator } from "@/components/shared/WorkspaceNavigator";
+import { useSetupStatus } from "@/hooks/use-setup-status";
 import type {
   ApproveVisitPaymentResponse,
   CancelOrderRequest,
@@ -36,6 +39,9 @@ export default function CashierClient() {
   const { data: session, status } = useSession();
   const restaurantId = session?.user?.restaurantId;
   const { socket, isConnected, connectionEpoch } = useSocket(restaurantId);
+  const { counts: setupCounts, loading: setupLoading } = useSetupStatus(
+    status === "authenticated" && Boolean(restaurantId)
+  );
 
   // --- Local State ---
   const [allVisits, setAllVisits] = useState<VisitSummary[]>([]);
@@ -357,9 +363,13 @@ export default function CashierClient() {
   }, [connectionEpoch, fetchAllOrders]);
 
   // --- Loading state ---
-  if (loading || status === "loading") {
+  if (loading || status === "loading" || setupLoading) {
     return <CashierSkeleton />;
   }
+
+  const showSetupPlaceholder = Boolean(
+    setupCounts && setupCounts.dishes === 0
+  );
 
   return (
     <div className="p-6">
@@ -383,13 +393,9 @@ export default function CashierClient() {
           </span>
         </div>
         <div className="flex items-center gap-3 flex-wrap">
+          <WorkspaceNavigator />
           <PaymentVerifier />
           <ModeToggle />
-          <Link href="/waiter">
-            <Button variant="outline" className="flex items-center gap-2">
-              <HandPlatter className="h-4 w-4" /> Waiter Panel
-            </Button>
-          </Link>
           <Link href="/cashier/settings">
             <Button variant="outline" className="flex items-center gap-2">
               <Settings className="h-4 w-4" /> Settings
@@ -398,45 +404,55 @@ export default function CashierClient() {
         </div>
       </div>
 
-      <Tabs defaultValue="billing">
-        <TabsList className="mb-4 rounded-full bg-sidebar-border p-1.5 max-w-md">
-          <TabsTrigger className="rounded-full" value="billing">
-            Billing ({billingVisits.length})
-          </TabsTrigger>
-          <TabsTrigger className="rounded-full" value="management">
-            Management ({allVisits.length})
-          </TabsTrigger>
-        </TabsList>
+      {showSetupPlaceholder ? (
+        <SetupEmptyState
+          icon={Wallet}
+          title="Nothing to bill yet"
+          description="Billing starts once orders exist. Ask your admin or manager to add dishes from the dashboard."
+          hint="Delivery orders will appear here too — tables are only needed for dine-in service."
+          className="mx-auto max-w-2xl"
+        />
+      ) : (
+        <Tabs defaultValue="billing">
+          <TabsList className="mb-4 rounded-full bg-sidebar-border p-1.5 max-w-md">
+            <TabsTrigger className="rounded-full" value="billing">
+              Billing ({billingVisits.length})
+            </TabsTrigger>
+            <TabsTrigger className="rounded-full" value="management">
+              Management ({allVisits.length})
+            </TabsTrigger>
+          </TabsList>
 
-        <TabsContent value="billing">
-          {billingVisits.length === 0 ? (
-            <p className="text-muted-foreground">No billing orders.</p>
-          ) : (
-            <CashierCard
-              visits={billingVisits}
-              onApproveVisit={onMarkAsPaid}
-              onCancelOrder={(orderId, statusVal, visitId) =>
-                onUpdateStatus(orderId, statusVal as OrderStatus, visitId)
-              }
-            />
-          )}
-        </TabsContent>
+          <TabsContent value="billing">
+            {billingVisits.length === 0 ? (
+              <p className="text-muted-foreground">No billing orders.</p>
+            ) : (
+              <CashierCard
+                visits={billingVisits}
+                onApproveVisit={onMarkAsPaid}
+                onCancelOrder={(orderId, statusVal, visitId) =>
+                  onUpdateStatus(orderId, statusVal as OrderStatus, visitId)
+                }
+              />
+            )}
+          </TabsContent>
 
-        <TabsContent value="management">
-          {allVisits.length === 0 ? (
-            <p className="text-muted-foreground">No ongoing orders.</p>
-          ) : (
-            <CashierManagementCard
-              visits={allVisits}
-              onReleaseTable={handleReleaseTable}
-              onUpdateStatus={(orderId: number, statusVal: string, visitId: number) =>
-                onUpdateStatus(orderId, statusVal as OrderStatus, visitId)
-              }
-              onMarkAsPaid={onMarkAsPaid}
-            />
-          )}
-        </TabsContent>
-      </Tabs>
+          <TabsContent value="management">
+            {allVisits.length === 0 ? (
+              <p className="text-muted-foreground">No ongoing orders.</p>
+            ) : (
+              <CashierManagementCard
+                visits={allVisits}
+                onReleaseTable={handleReleaseTable}
+                onUpdateStatus={(orderId: number, statusVal: string, visitId: number) =>
+                  onUpdateStatus(orderId, statusVal as OrderStatus, visitId)
+                }
+                onMarkAsPaid={onMarkAsPaid}
+              />
+            )}
+          </TabsContent>
+        </Tabs>
+      )}
     </div>
   );
 }

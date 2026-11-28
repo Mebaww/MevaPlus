@@ -8,35 +8,42 @@ import {
   DollarSign,
   Utensils,
 } from "lucide-react";
-import { format, subMonths } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatMoney } from "@/lib/money";
 import type { DashboardCardProps } from "@/types/analytics";
 
 const DashBoardCards: React.FC<DashboardCardProps> = ({
   timeRange,
+  rangeLabel,
   totalRevenue,
   growth,
   peakOrderingHour,
   topDish,
+  revenueUnavailable = false,
+  topDishUnavailable = false,
 }) => {
-  const isGrowthAvailable = growth !== null && growth !== undefined;
+  const isGrowthAvailable =
+    !revenueUnavailable && growth !== null && growth !== undefined;
   const isPositive = isGrowthAvailable && isFinite(growth) && growth > 0;
   const isNegative = isGrowthAvailable && isFinite(growth) && growth < 0;
 
-  const growthText = !isGrowthAvailable
-    ? "N/A"
-    : !isFinite(growth)
-      ? "∞"
-      : `${growth > 0 ? "+" : ""}${growth.toFixed(1)}%`;
+  const growthText = revenueUnavailable
+    ? "Unavailable"
+    : !isGrowthAvailable
+      ? "N/A"
+      : !isFinite(growth)
+        ? "∞"
+        : `${growth > 0 ? "+" : ""}${growth.toFixed(1)}%`;
 
-  const growthColorClass = !isGrowthAvailable
-    ? "text-foreground"
-    : isPositive
-      ? "text-emerald-600 dark:text-emerald-600"
-      : isNegative
-        ? "text-rose-600 dark:text-rose-400"
-        : "text-muted-foreground";
+  const growthColorClass = revenueUnavailable
+    ? "text-muted-foreground"
+    : !isGrowthAvailable
+      ? "text-foreground"
+      : isPositive
+        ? "text-emerald-600 dark:text-emerald-600"
+        : isNegative
+          ? "text-rose-600 dark:text-rose-400"
+          : "text-muted-foreground";
 
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 md:gap-2 gap-2 mb-3">
@@ -44,20 +51,24 @@ const DashBoardCards: React.FC<DashboardCardProps> = ({
       <Card className="bg-card shadow-sm">
         <CardHeader className="flex items-center justify-between pb-2">
           <CardTitle className="text-sm font-semibold text-card-foreground">
-            Total Revenue (
-            {timeRange === "lastMonth"
-              ? format(subMonths(new Date(), 1), "MMMM")
-              : timeRange}
-            )
+            Total Revenue ({rangeLabel})
           </CardTitle>
           <DollarSign className="h-5 w-5 text-emerald-600" />
         </CardHeader>
         <CardContent className="flex flex-col items-start">
-          <div className="text-2xl font-bold text-emerald-600">
-            {formatMoney(totalRevenue ?? 0)}
+          <div
+            className={`text-2xl font-bold ${
+              revenueUnavailable ? "text-muted-foreground" : "text-emerald-600"
+            }`}
+          >
+            {revenueUnavailable
+              ? "Unavailable"
+              : formatMoney(totalRevenue ?? 0)}
           </div>
           <p className="text-xs text-muted-foreground">
-            Includes dine-in and delivery
+            {revenueUnavailable
+              ? "Revenue data could not be loaded"
+              : "Includes dine-in and delivery"}
           </p>
         </CardContent>
       </Card>
@@ -76,11 +87,13 @@ const DashBoardCards: React.FC<DashboardCardProps> = ({
             {growthText}
           </div>
           <p className="text-xs text-muted-foreground">
-            {!isGrowthAvailable
-              ? "Not enough data"
-              : timeRange === "lastMonth"
-                ? "Compared to previous month"
-                : "Compared to previous period"}
+            {revenueUnavailable
+              ? "Revenue data could not be loaded"
+              : !isGrowthAvailable
+                ? "Not enough data"
+                : timeRange === "lastMonth"
+                  ? "Compared to previous month"
+                  : "Compared to previous period"}
           </p>
         </CardContent>
       </Card>
@@ -94,11 +107,17 @@ const DashBoardCards: React.FC<DashboardCardProps> = ({
           <Clock className="h-5 w-5 text-card-foreground" />
         </CardHeader>
         <CardContent className="flex flex-col items-start">
-          <div className="text-2xl font-bold text-emerald-600">
-            {peakOrderingHour ?? "N/A"}
+          <div
+            className={`text-2xl font-bold ${
+              revenueUnavailable ? "text-muted-foreground" : "text-emerald-600"
+            }`}
+          >
+            {revenueUnavailable ? "Unavailable" : (peakOrderingHour ?? "N/A")}
           </div>
           <p className="text-xs text-muted-foreground">
-            Most active customer window
+            {revenueUnavailable
+              ? "Order activity could not be loaded"
+              : "Most active customer window"}
           </p>
         </CardContent>
       </Card>
@@ -112,11 +131,17 @@ const DashBoardCards: React.FC<DashboardCardProps> = ({
           <Utensils className="h-5 w-5 text-card-foreground" />
         </CardHeader>
         <CardContent className="flex flex-col items-start">
-          <div className="text-2xl font-bold text-emerald-600">
-            {topDish?.label ?? "N/A"}
+          <div
+            className={`text-2xl font-bold ${
+              topDishUnavailable ? "text-muted-foreground" : "text-emerald-600"
+            }`}
+          >
+            {topDishUnavailable ? "Unavailable" : (topDish?.label ?? "N/A")}
           </div>
           <p className="text-xs text-muted-foreground">
-            {topDish?.quantity ?? 0} items sold
+            {topDishUnavailable
+              ? "Dish sales could not be loaded"
+              : `${topDish?.quantity ?? 0} items sold`}
           </p>
         </CardContent>
       </Card>

@@ -17,6 +17,14 @@ export interface SetupAddon {
   restaurantId?: number;
   isDeleted?: boolean;
   dishes: AddonDishRelation[];
+  AddOnRecipe?: Array<{
+    ingredientId: number;
+    quantity: number;
+    unitId: number;
+    isOptional?: boolean;
+    notes?: string | null;
+    wasteFactor?: number;
+  }>;
 }
 
 export interface SetupModifierOption {
@@ -25,6 +33,14 @@ export interface SetupModifierOption {
   price: number;
   isDeleted?: boolean;
   groupId?: number;
+  ModifierOptionRecipe?: Array<{
+    ingredientId: number;
+    quantity: number;
+    unitId: number;
+    isOptional?: boolean;
+    notes?: string | null;
+    wasteFactor?: number;
+  }>;
 }
 
 export interface ModifierGroupDishRelation {

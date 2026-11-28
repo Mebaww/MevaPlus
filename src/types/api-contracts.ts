@@ -263,6 +263,14 @@ export interface CreateAddOnRequest {
   price: number;
   restaurantId?: number | null;
   dishIds: number[];
+  recipeItems?: Array<{
+    ingredientId: number;
+    quantity: number;
+    unitId: number;
+    isOptional?: boolean;
+    notes?: string | null;
+    wasteFactor?: number;
+  }>;
 }
 
 export interface AddOnWriteResponse {
@@ -285,6 +293,14 @@ export interface ModifierGroupWriteRequest {
     id?: number;
     name: string;
     price: number;
+    recipeItems?: Array<{
+      ingredientId: number;
+      quantity: number;
+      unitId: number;
+      isOptional?: boolean;
+      notes?: string | null;
+      wasteFactor?: number;
+    }>;
   }>;
 }
 
@@ -325,6 +341,7 @@ export interface RestaurantSettingsRecord {
   taxRate: number;
   currencyCode: string;
   lowStockNotificationsEnabled: boolean;
+  trackIngredients: boolean;
   waiterCanMarkVisitAsPaid: boolean;
 }
 
@@ -335,7 +352,16 @@ export interface UpdateRestaurantSettingsRequest {
   taxRate?: number;
   currencyCode?: string;
   lowStockNotificationsEnabled?: boolean;
+  trackIngredients?: boolean;
   waiterCanMarkVisitAsPaid?: boolean;
+}
+
+/** Lightweight setup counts used by staff-facing empty states. */
+export interface SetupStatusResponse {
+  categories: number;
+  dishes: number;
+  tables: number;
+  team: number;
 }
 
 // ---------------------------------------------------------------------------

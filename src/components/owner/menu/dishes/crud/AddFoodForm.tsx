@@ -6,7 +6,8 @@ import { addFoodSchema } from "@/lib/schema/forms";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "react-hot-toast";
-import Image from "next/image";
+import { Images } from "lucide-react";
+import { DishImage } from "@/components/shared/DishImage";
 import { api, getApiErrorMessage } from "@/lib/api-client";
 import { useRouter } from "next/navigation";
 import { ImagePickerModal } from "./ImagePicker";
@@ -114,7 +115,7 @@ export default function AddFoodForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4 pr-2">
       {/* Name + Price */}
-      <div className="flex flex-col sm:flex-row gap-4">
+      <div className="flex flex-col sm:flex-row items-center gap-4">
         <div className="flex-1 mt-1">
           <label className="block text-sm font-medium my-1">Food Name</label>
           <Input
@@ -202,46 +203,50 @@ export default function AddFoodForm({
         </div>
       </div>
 
-      {/* Choose Image Button */}
-      <div className="">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setIsModalOpen(true)}
-        >
-          Choose Image
-        </Button>
-      </div>
+      {/* Dish Image Section */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <label className="text-sm font-medium">Dish Image</label>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setIsModalOpen(true)}
+            className="h-8 gap-1.5 text-xs"
+          >
+            <Images className="h-3.5 w-3.5" />
+            Pick from stock
+          </Button>
+        </div>
 
-      {/* Image URL Input */}
-      <div className="flex flex-col sm:flex-row gap-4 items-start">
-        <div className="flex-1">
-          <label className="block text-sm font-medium">Image URL</label>
-          <Input
-            name="imageUrl"
-            value={formData.imageUrl}
-            onChange={handleChange}
-            placeholder="https://..."
-          />
-          {formErrors.imageUrl && (
-            <p className="text-sm text-red-500">{formErrors.imageUrl[0]}</p>
+        <div className="flex flex-col sm:flex-row gap-3 items-start">
+          <div className="flex-1 w-full space-y-1">
+            <Input
+              name="imageUrl"
+              value={formData.imageUrl}
+              onChange={handleChange}
+              placeholder="Paste any web image URL (https://...) or choose from stock"
+            />
+            <p className="text-[11px] text-muted-foreground">
+              Choose from MevaPlus stock photos or paste an image address from any website.
+            </p>
+            {formErrors.imageUrl && (
+              <p className="text-sm text-red-500">{formErrors.imageUrl[0]}</p>
+            )}
+          </div>
+
+          {formData.imageUrl && (
+            <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md border bg-muted/30">
+              <DishImage
+                src={formData.imageUrl}
+                alt="Preview"
+                fill
+                className="object-cover"
+              />
+            </div>
           )}
         </div>
       </div>
-
-      {/* Single Preview */}
-      {formData.imageUrl && (
-        <div className="mt-2">
-          <Image
-            src={formData.imageUrl}
-            alt="Preview"
-            width={128}
-            height={128}
-            className="w-32 h-32 object-cover border rounded-md"
-            onError={(e) => (e.currentTarget.style.display = "none")}
-          />
-        </div>
-      )}
 
       {/* Image Picker Modal */}
       <ImagePickerModal

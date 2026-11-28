@@ -5,6 +5,7 @@ import prisma, {
 } from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
 import { lockTable, lockVisit, releaseTableIfIdle } from "@/lib/visit-service";
+import { consumeStockForOrder } from "@/lib/stock-consumption";
 import { broadcastToTenant } from "@/lib/realtime";
 import { toRealtimeVisit } from "@/lib/realtime-payloads";
 import type { Prisma } from "@prisma/client";
@@ -102,6 +103,15 @@ export async function POST(req: NextRequest) {
         data: { status: "closed", endedAt: new Date() },
       });
 
+      const orders = await tx.order.findMany({
+        where: {
+          visitId,
+          restaurantId,
+          status: { not: "cancelled" },
+        },
+        select: { id: true },
+      });
+
       await tx.order.updateMany({
         where: {
           visitId,
@@ -110,6 +120,17 @@ export async function POST(req: NextRequest) {
         },
         data: { status: "completed" },
       });
+
+      // Covers orders that never passed through the kitchen board (for
+      // example a cashier completing a counter order). Already-consumed orders
+      // are skipped by the helper.
+      for (const order of orders) {
+        await consumeStockForOrder(tx, {
+          restaurantId,
+          orderId: order.id,
+          userId: Number(context.user.id),
+        });
+      }
 
       if (visit.tableId) {
         await releaseTableIfIdle(tx, visit.tableId, restaurantId);

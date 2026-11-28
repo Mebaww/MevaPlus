@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AddonSection } from "@/components/owner/addons/AddonsSection";
 import { ModifierSection } from "@/components/owner/addons/ModifierSection";
 import { SetupAddon, SetupModifierGroup } from "@/types/addons";
+import type { InventoryIngredient, InventoryUnit } from "@/types/inventory";
 
 const AddonPage = async () => {
   const session = await getServerSession(authOptions as AuthOptions);
@@ -14,7 +15,7 @@ const AddonPage = async () => {
     return <div className="p-4 text-muted-foreground">Please log in to view add-ons.</div>;
   }
 
-  const [addons, modifierGroups, dishes] = await Promise.all([
+  const [addons, modifierGroups, dishes, ingredients, units] = await Promise.all([
     prisma.addOn.findMany({
       where: { restaurantId: user.restaurantId, isDeleted: false },
       include: {
@@ -36,6 +37,13 @@ const AddonPage = async () => {
             },
           },
         },
+        AddOnRecipe: {
+          where: { isDeleted: false },
+          include: {
+            ingredient: { include: { unit: true } },
+            unit: true,
+          },
+        },
       },
       orderBy: { id: "asc" },
     }),
@@ -45,6 +53,15 @@ const AddonPage = async () => {
         options: {
           where: {
             isDeleted: false,
+          },
+          include: {
+            ModifierOptionRecipe: {
+              where: { isDeleted: false },
+              include: {
+                ingredient: { include: { unit: true } },
+                unit: true,
+              },
+            },
           },
         },
         dishes: {
@@ -67,6 +84,15 @@ const AddonPage = async () => {
       select: { id: true, name: true },
       orderBy: { id: "asc" },
     }),
+    prisma.ingredient.findMany({
+      where: { restaurantId: user.restaurantId, isDeleted: false },
+      include: { unit: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.unit.findMany({
+      where: { restaurantId: user.restaurantId, isDeleted: false },
+      orderBy: { name: "asc" },
+    }),
   ]);
 
   return (
@@ -83,11 +109,21 @@ const AddonPage = async () => {
         </TabsList>
 
         <TabsContent value="addons">
-          <AddonSection addons={addons as unknown as SetupAddon[]} dishes={dishes} />
+          <AddonSection
+            addons={addons as unknown as SetupAddon[]}
+            dishes={dishes}
+            ingredients={ingredients as unknown as InventoryIngredient[]}
+            units={units as unknown as InventoryUnit[]}
+          />
         </TabsContent>
 
         <TabsContent value="modifiers">
-          <ModifierSection modifierGroups={modifierGroups as unknown as SetupModifierGroup[]} dishes={dishes} />
+          <ModifierSection
+            modifierGroups={modifierGroups as unknown as SetupModifierGroup[]}
+            dishes={dishes}
+            ingredients={ingredients as unknown as InventoryIngredient[]}
+            units={units as unknown as InventoryUnit[]}
+          />
         </TabsContent>
       </Tabs>
     </main>

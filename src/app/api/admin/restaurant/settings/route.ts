@@ -65,6 +65,7 @@ export async function PATCH(req: NextRequest) {
 
   for (const field of [
     "lowStockNotificationsEnabled",
+    "trackIngredients",
     "waiterCanMarkVisitAsPaid",
   ] as const) {
     if (body[field] !== undefined) {

@@ -6,8 +6,11 @@ import { KitchenOrderCard } from "@/components/kitchen/KitchenOrderCard";
 import { useSocket } from "@/hooks/use-socket";
 import KitchenSkeleton from "@/components/kitchen/kitchenSkeleton";
 import { Button } from "@/components/ui/button";
-import { Inbox, Monitor, Settings } from "lucide-react";
+import { Inbox, Monitor, Settings, UtensilsCrossed } from "lucide-react";
 import { ModeToggle } from "@/components/mode-toggle";
+import { SetupEmptyState } from "@/components/shared/SetupEmptyState";
+import { WorkspaceNavigator } from "@/components/shared/WorkspaceNavigator";
+import { useSetupStatus } from "@/hooks/use-setup-status";
 import Link from "next/link";
 import { api } from "@/lib/api-client";
 import type { KitchenOrdersResponse } from "@/types/api-contracts";
@@ -51,6 +54,9 @@ export default function KitchenClientPage() {
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const { socket, isConnected, connectionEpoch } = useSocket(restaurantId);
+  const { counts: setupCounts, loading: setupLoading } = useSetupStatus(
+    status === "authenticated" && Boolean(restaurantId)
+  );
 
   // Fetch orders (API should already exclude cancelled/served)
   const fetchOrders = useCallback(
@@ -182,9 +188,11 @@ export default function KitchenClientPage() {
     }
   };
 
-  if (loading || status === "loading") {
+  if (loading || status === "loading" || setupLoading) {
     return <KitchenSkeleton />;
   }
+
+  const hasDishes = !setupCounts || setupCounts.dishes > 0;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -208,6 +216,7 @@ export default function KitchenClientPage() {
           </span>
         </div>
         <div className="flex items-center gap-2">
+          <WorkspaceNavigator />
           <ModeToggle />
           <Link href="/kitchen/settings">
             <Button variant="ghost" size="icon" aria-label="Kitchen settings">
@@ -237,54 +246,69 @@ export default function KitchenClientPage() {
       )}
 
       {/* Orders grid */}
-      <div className="grid flex-1 grid-cols-1 gap-4 p-4 md:grid-cols-3">
-        {COLUMNS.map((column) => {
-          const columnOrders = grouped[column.status];
-          const count = columnOrders.length;
+      {hasDishes ? (
+        <div className="grid flex-1 grid-cols-1 gap-4 p-4 md:grid-cols-3">
+          {COLUMNS.map((column) => {
+            const columnOrders = grouped[column.status];
+            const count = columnOrders.length;
 
-          return (
-            <section
-              key={column.status}
-              aria-label={`${column.label} orders`}
-              className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
-            >
-              <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
-                <div className="leading-tight">
-                  <h2 className="text-sm font-semibold uppercase tracking-wide text-card-foreground">
-                    {column.label}
-                  </h2>
-                  <p className="text-[11px] text-muted-foreground">
-                    {column.hint}
-                  </p>
-                </div>
-                <span
-                  className="text-sm font-semibold tabular-nums text-muted-foreground"
-                  aria-label={`${count} ${count === 1 ? "ticket" : "tickets"}`}
-                >
-                  {count}
-                </span>
-              </div>
-
-              <div className="max-h-[calc(100vh-200px)] flex-1 space-y-3 overflow-y-auto bg-background/60 p-3 print:max-h-none">
-                {count > 0 ? (
-                  columnOrders.map((order) => (
-                    <KitchenOrderCard
-                      key={order.id}
-                      order={order}
-                      onOrderUpdated={handleCardUpdated}
-                    />
-                  ))
-                ) : (
-                  <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
-                    <Inbox className="h-6 w-6 opacity-40" aria-hidden="true" />
-                    {column.empty}
+            return (
+              <section
+                key={column.status}
+                aria-label={`${column.label} orders`}
+                className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
+              >
+                <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
+                  <div className="leading-tight">
+                    <h2 className="text-sm font-semibold uppercase tracking-wide text-card-foreground">
+                      {column.label}
+                    </h2>
+                    <p className="text-[11px] text-muted-foreground">
+                      {column.hint}
+                    </p>
                   </div>
-                )}
-              </div>
-            </section>
-          );
-        })}
-      </div>
+                  <span
+                    className="text-sm font-semibold tabular-nums text-muted-foreground"
+                    aria-label={`${count} ${count === 1 ? "ticket" : "tickets"}`}
+                  >
+                    {count}
+                  </span>
+                </div>
+
+                <div className="max-h-[calc(100vh-200px)] flex-1 space-y-3 overflow-y-auto bg-background/60 p-3 print:max-h-none">
+                  {count > 0 ? (
+                    columnOrders.map((order) => (
+                      <KitchenOrderCard
+                        key={order.id}
+                        order={order}
+                        onOrderUpdated={handleCardUpdated}
+                      />
+                    ))
+                  ) : (
+                    <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
+                      <Inbox
+                        className="h-6 w-6 opacity-40"
+                        aria-hidden="true"
+                      />
+                      {column.empty}
+                    </div>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="flex flex-1 items-center justify-center p-4 md:p-6">
+          <SetupEmptyState
+            icon={UtensilsCrossed}
+            title="No dishes configured yet"
+            description="Kitchen tickets only appear once dishes exist. Ask your admin or manager to add dishes from the dashboard."
+            hint="New orders will drop into the New column automatically as soon as the menu is ready."
+            className="w-full max-w-xl"
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -59,7 +59,12 @@ export default function MenuClient({ categories, foods }: MenuClientProps) {
         />
       </div>
 
-      <FoodsTable foods={filteredFoods} categories={categories} />
+      <FoodsTable
+        foods={filteredFoods}
+        categories={categories}
+        hasAnyDishes={foods.length > 0}
+        onAddFood={() => setAddDialogOpen(true)}
+      />
 
       <AddFoodDialog
         open={addDialogOpen}

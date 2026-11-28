@@ -9,16 +9,9 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
+import { Coins, Loader2 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import toast from "react-hot-toast";
 import Image from "next/image";
@@ -45,6 +38,8 @@ type ProfileFieldKey = "name" | "address" | "primaryPhone" | "secondaryPhone";
 
 type SettingsFormState = {
   currencyCode: string;
+  lowStockNotificationsEnabled: boolean;
+  trackIngredients: boolean;
   waiterCanMarkVisitAsPaid: boolean;
 };
 
@@ -67,6 +62,8 @@ export default function TenantSettingsPage() {
 
   const [settings, setSettings] = useState<SettingsFormState>({
     currencyCode: "ETB",
+    lowStockNotificationsEnabled: false,
+    trackIngredients: false,
     waiterCanMarkVisitAsPaid: false,
   });
 
@@ -91,6 +88,9 @@ export default function TenantSettingsPage() {
         setLogoPreview(profile.logo);
         setSettings({
           currencyCode: settingsRes.currencyCode,
+          lowStockNotificationsEnabled:
+            settingsRes.lowStockNotificationsEnabled,
+          trackIngredients: settingsRes.trackIngredients,
           waiterCanMarkVisitAsPaid: settingsRes.waiterCanMarkVisitAsPaid,
         });
       } catch (err) {
@@ -184,6 +184,9 @@ export default function TenantSettingsPage() {
       >("/api/admin/restaurant/settings", changedSettings);
       setSettings({
         currencyCode: updatedSettings.currencyCode,
+        lowStockNotificationsEnabled:
+          updatedSettings.lowStockNotificationsEnabled,
+        trackIngredients: updatedSettings.trackIngredients,
         waiterCanMarkVisitAsPaid: updatedSettings.waiterCanMarkVisitAsPaid,
       });
       setChangedSettings({});
@@ -214,8 +217,8 @@ export default function TenantSettingsPage() {
   }
 
   return (
-    <div className="bg-background p-4 lg:p-8 pb-24">
-      <div className="max-w-4xl mx-auto space-y-10">
+    <div className="bg-background p-4 pb-24">
+      <div className="mx-auto space-y-10">
         {/* Restaurant Profile */}
         <Card className="shadow-sm border border-border">
           <CardHeader className="pb-4">
@@ -409,25 +412,23 @@ export default function TenantSettingsPage() {
           <CardContent className="space-y-8">
             {/* Financial */}
             <div className="space-y-6">
-              <h3 className="text-lg font-semibold">💰 Financial Settings</h3>
-              <div className="space-y-2">
-                <Label htmlFor="currencyCode">Currency</Label>
-                <Select
-                  value={settings.currencyCode ?? "ETB"}
-                  onValueChange={(value) =>
-                    handleChangeSettings("currencyCode", value)
-                  }
-                >
-                  <SelectTrigger id="currencyCode">
-                    <SelectValue placeholder="Select currency" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ETB">ETB (Birr)</SelectItem>
-                    <SelectItem value="USD">USD ($)</SelectItem>
-                    <SelectItem value="EUR">EUR (€)</SelectItem>
-                    <SelectItem value="GBP">GBP (£)</SelectItem>
-                  </SelectContent>
-                </Select>
+              <h3 className="flex items-center gap-2 text-lg font-semibold">
+                <Coins className="h-5 w-5 text-primary" aria-hidden="true" />
+                Financial Settings
+              </h3>
+              <div className="flex items-start gap-3 rounded-lg border bg-muted/30 px-3 py-2.5">
+                <Coins
+                  className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="text-sm font-medium">
+                    Currency: {settings.currencyCode}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Menu prices, receipts, and reports all use this currency.
+                  </p>
+                </div>
               </div>
             </div>
 
@@ -435,7 +436,44 @@ export default function TenantSettingsPage() {
             <div className="space-y-6">
               <h3 className="text-lg font-semibold">🛠 Operational Settings</h3>
 
-              {/* Allow Waiters to Mark Visit as Paid */}
+              <div className="flex items-start justify-between">
+                <div>
+                  <Label htmlFor="lowStock">Low Stock Notifications</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Alerts when inventory reaches low levels.
+                  </p>
+                </div>
+                <Switch
+                  id="lowStock"
+                  checked={settings.lowStockNotificationsEnabled}
+                  onCheckedChange={(checked) =>
+                    handleChangeSettings(
+                      "lowStockNotificationsEnabled",
+                      checked
+                    )
+                  }
+                />
+              </div>
+
+              <div className="flex items-start justify-between">
+                <div>
+                  <Label htmlFor="trackIngredients">
+                    Track Ingredient Stock
+                  </Label>
+                  <p className="text-sm text-muted-foreground">
+                    Real-time stock tracking when dishes are ordered for dine-in
+                    and delivery.
+                  </p>
+                </div>
+                <Switch
+                  id="trackIngredients"
+                  checked={settings.trackIngredients}
+                  onCheckedChange={(checked) =>
+                    handleChangeSettings("trackIngredients", checked)
+                  }
+                />
+              </div>
+
               <div className="flex items-start justify-between">
                 <div>
                   <Label htmlFor="waiterCanMarkVisitAsPaid">
@@ -448,7 +486,7 @@ export default function TenantSettingsPage() {
                 </div>
                 <Switch
                   id="waiterCanMarkVisitAsPaid"
-                  checked={settings.waiterCanMarkVisitAsPaid ?? false}
+                  checked={settings.waiterCanMarkVisitAsPaid}
                   onCheckedChange={(checked) =>
                     handleChangeSettings("waiterCanMarkVisitAsPaid", checked)
                   }

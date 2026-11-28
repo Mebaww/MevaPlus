@@ -1,7 +1,9 @@
+import { revalidateTag } from "next/cache";
 import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
 import { ADMIN_SETUP_ROLES, readCategoryName } from "@/lib/menu-payloads";
+import { SETUP_STATUS_TAG } from "@/lib/setup-status";
 import type {
   DeleteCategoryResponse,
   UpdateCategoryResponse,
@@ -67,6 +69,7 @@ export async function DELETE(
 
   try {
     await prisma.category.delete({ where: { id } });
+    revalidateTag(SETUP_STATUS_TAG);
     return jsonSuccess<DeleteCategoryResponse>(null, {
       message: "Category deleted permanently",
     });
@@ -82,6 +85,7 @@ export async function DELETE(
           },
         });
 
+        revalidateTag(SETUP_STATUS_TAG);
         return jsonSuccess<DeleteCategoryResponse>(null, {
           message: "Category soft-deleted due to existing items",
         });

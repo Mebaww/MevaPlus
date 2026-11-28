@@ -1,9 +1,11 @@
+import { revalidateTag } from "next/cache";
 import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { updateFoodSchema } from "@/lib/schema/forms";
 import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
 import { validateCategory } from "@/lib/tenant-validation";
 import { ADMIN_SETUP_ROLES } from "@/lib/menu-payloads";
+import { SETUP_STATUS_TAG } from "@/lib/setup-status";
 import type {
   DeleteDishResponse,
   UpdateDishResponse,
@@ -103,6 +105,7 @@ export async function DELETE(
         where: { id },
         data: { isDeleted: true, deletedAt: new Date(), available: false },
       });
+      revalidateTag(SETUP_STATUS_TAG);
       return jsonSuccess<DeleteDishResponse>(null, {
         message: "Dish soft-deleted due to existing orders",
       });
@@ -114,6 +117,7 @@ export async function DELETE(
       await tx.dish.delete({ where: { id } });
     });
 
+    revalidateTag(SETUP_STATUS_TAG);
     return jsonSuccess<DeleteDishResponse>(null, {
       message: "Dish deleted permanently",
     });

@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
-import { validateDishIds } from "@/lib/tenant-validation";
+import { validateDishIds, validateRecipeItems } from "@/lib/tenant-validation";
 import {
   ADMIN_SETUP_ROLES,
   parseAddOnPayload,
@@ -42,6 +42,18 @@ export async function PATCH(
     dishIds = dishResult.ids;
   }
 
+  let recipeItems:
+    | Awaited<ReturnType<typeof validateRecipeItems>>["items"]
+    | undefined;
+  if (body.recipeItems !== undefined) {
+    const recipeResult = await validateRecipeItems(
+      context.restaurantId,
+      body.recipeItems
+    );
+    if (recipeResult.error) return jsonError(recipeResult.error, 400);
+    recipeItems = recipeResult.items;
+  }
+
   try {
     const addon = await prisma.$transaction(async (tx) => {
       const updated = await tx.addOn.update({ where: { id }, data: parsed.data });
@@ -51,6 +63,23 @@ export async function PATCH(
         if (dishIds.length > 0) {
           await tx.dishAddOn.createMany({
             data: dishIds.map((dishId) => ({ dishId, addOnId: id })),
+          });
+        }
+      }
+
+      if (recipeItems !== undefined) {
+        await tx.addOnRecipe.deleteMany({ where: { addOnId: id } });
+        if (recipeItems.length > 0) {
+          await tx.addOnRecipe.createMany({
+            data: recipeItems.map((item) => ({
+              addOnId: id,
+              ingredientId: item.ingredientId,
+              quantity: item.quantity,
+              unitId: item.unitId,
+              isOptional: item.isOptional ?? false,
+              notes: item.notes ?? null,
+              wasteFactor: item.wasteFactor ?? 0,
+            })),
           });
         }
       }

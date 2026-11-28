@@ -5,16 +5,19 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { Session } from "next-auth";
 import {
+  Box,
   ChefHat,
   ChevronDown,
-  CreditCard,
-  HandPlatter,
+  Compass,
   LayoutDashboard,
   LogOut,
+  Monitor,
+  Moon,
   Settings,
+  Sun,
   Users,
 } from "lucide-react";
-import { MdPointOfSale } from "react-icons/md";
+import { useTheme } from "next-themes";
 
 import {
   Sidebar,
@@ -38,15 +41,20 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ModeToggle } from "@/components/mode-toggle";
 import { AvatarInitials } from "@/components/shared/avatar-initials";
 import { useMounted } from "@/hooks/use-mounted";
 import { logout } from "@/lib/logout";
 import { cn } from "@/lib/utils";
-import { DEMO_MODE } from "@/lib/demo";
+import { getOperationWorkspaces, isWorkspaceActive } from "@/lib/workspaces";
 
 type SidebarRole = "owner" | "manager";
 
@@ -56,7 +64,12 @@ interface RoleRoutes {
   menuCategories: string;
   menuTables: string;
   addons: string;
+  recipes?: string;
   teamMembers: string;
+  inventory?: string;
+  inventoryUnits?: string;
+  inventoryStocks?: string;
+  inventoryPurchases?: string;
   settings?: string;
 }
 
@@ -67,7 +80,12 @@ const ROUTES: Record<SidebarRole, RoleRoutes> = {
     menuCategories: "/owner/setup/categories",
     menuTables: "/owner/setup/tables",
     addons: "/owner/setup/addons",
+    recipes: "/owner/setup/recipes",
     teamMembers: "/owner/team",
+    inventory: "/owner/inventory",
+    inventoryUnits: "/owner/inventory/units",
+    inventoryStocks: "/owner/inventory/stocks",
+    inventoryPurchases: "/owner/inventory/purchases",
     settings: "/owner/settings",
   },
   manager: {
@@ -92,9 +110,14 @@ export function AppSidebar({ user }: AppSidebarProps) {
   const pathname = usePathname();
   const mounted = useMounted();
   const router = useRouter();
+  const { theme, setTheme } = useTheme();
 
   const userRole: SidebarRole = user?.role === "manager" ? "manager" : "owner";
   const routes = ROUTES[userRole];
+  const operationWorkspaces = React.useMemo(
+    () => getOperationWorkspaces(userRole),
+    [userRole]
+  );
 
   const normalize = React.useCallback(
     (path: string) => path.replace(/\/+$/, ""),
@@ -110,22 +133,42 @@ export function AppSidebar({ user }: AppSidebarProps) {
   );
 
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
-  const [isTeamOpen, setIsTeamOpen] = React.useState(false);
+  const [isInventoryOpen, setIsInventoryOpen] = React.useState(false);
+  const [isWorkspacesOpen, setIsWorkspacesOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (!mounted) return;
 
     setIsMenuOpen(
-      isPathActive(routes.menu) ||
-        isPathActive(routes.menuCategories) ||
-        isPathActive(routes.menuTables) ||
-        isPathActive(routes.addons)
+      [
+        routes.menu,
+        routes.menuCategories,
+        routes.menuTables,
+        routes.addons,
+        routes.recipes,
+      ]
+        .filter((route): route is string => Boolean(route))
+        .some((route) => isPathActive(route))
     );
 
-    if (userRole === "owner") {
-      setIsTeamOpen(isPathActive(routes.teamMembers));
+    if (routes.inventory) {
+      setIsInventoryOpen(
+        [
+          routes.inventory,
+          routes.inventoryUnits,
+          routes.inventoryStocks,
+          routes.inventoryPurchases,
+        ]
+          .filter((route): route is string => Boolean(route))
+          .some((route) => isPathActive(route))
+      );
     }
-  }, [mounted, routes, userRole, isPathActive]);
+
+    const workspaceActive = operationWorkspaces.some((workspace) =>
+      isWorkspaceActive(pathname, workspace.href)
+    );
+    if (workspaceActive) setIsWorkspacesOpen(true);
+  }, [mounted, routes, isPathActive, normalize, pathname, operationWorkspaces]);
 
   const isParentActive = (parentRoute: string, subRoutes: string[]) => {
     if (!mounted) return false;
@@ -140,9 +183,8 @@ export function AppSidebar({ user }: AppSidebarProps) {
 
   return (
     <Sidebar className="w-[10rem]">
-      <SidebarHeader className="mx-4 flex items-center justify-between text-xl font-bold">
-        <span>{user?.restaurantName}</span>
-        <ModeToggle />
+      <SidebarHeader className="mx-4 flex items-center text-xl font-bold">
+        <span className="truncate">{user?.restaurantName}</span>
       </SidebarHeader>
 
       <SidebarContent>
@@ -175,12 +217,16 @@ export function AppSidebar({ user }: AppSidebarProps) {
                         "group flex w-full items-center justify-between gap-1 rounded-md px-2 py-1.5 transition",
                         HOVER_CLASS,
                         mounted &&
-                          isParentActive(routes.menu, [
+                          isParentActive(
                             routes.menu,
-                            routes.menuCategories,
-                            routes.menuTables,
-                            routes.addons,
-                          ]) &&
+                            [
+                              routes.menu,
+                              routes.menuCategories,
+                              routes.menuTables,
+                              routes.addons,
+                              routes.recipes,
+                            ].filter((route): route is string => Boolean(route))
+                          ) &&
                           ACTIVE_CLASS
                       )}
                     >
@@ -248,15 +294,53 @@ export function AppSidebar({ user }: AppSidebarProps) {
                           Addons
                         </Link>
                       </SidebarMenuSubItem>
+
+                      {routes.recipes && (
+                        <SidebarMenuSubItem>
+                          <Link
+                            href={routes.recipes}
+                            className={cn(
+                              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                              HOVER_CLASS,
+                              mounted &&
+                                isPathActive(routes.recipes) &&
+                                ACTIVE_CLASS
+                            )}
+                          >
+                            Recipes
+                          </Link>
+                        </SidebarMenuSubItem>
+                      )}
                     </SidebarMenuSub>
                   </CollapsibleContent>
                 </SidebarMenuItem>
               </Collapsible>
 
-              {/* Team Management */}
-              {userRole === "owner" ? (
-                // Owner: Collapsible Team menu
-                <Collapsible open={isTeamOpen} onOpenChange={setIsTeamOpen}>
+              {/* Team */}
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <Link
+                    href={routes.teamMembers}
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                      HOVER_CLASS,
+                      mounted &&
+                        isPathActive(routes.teamMembers) &&
+                        ACTIVE_CLASS
+                    )}
+                  >
+                    <Users className="h-4 w-4" />
+                    <span>Team</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+
+              {/* Inventory */}
+              {routes.inventory && (
+                <Collapsible
+                  open={isInventoryOpen}
+                  onOpenChange={setIsInventoryOpen}
+                >
                   <SidebarMenuItem>
                     <CollapsibleTrigger asChild>
                       <SidebarMenuButton
@@ -264,15 +348,22 @@ export function AppSidebar({ user }: AppSidebarProps) {
                           "group flex w-full items-center justify-between gap-1 rounded-md px-2 py-1.5 transition",
                           HOVER_CLASS,
                           mounted &&
-                            isParentActive(routes.teamMembers, [
-                              routes.teamMembers,
-                            ]) &&
+                            isParentActive(
+                              routes.inventory,
+                              [
+                                routes.inventoryUnits,
+                                routes.inventoryStocks,
+                                routes.inventoryPurchases,
+                              ].filter(
+                                (route): route is string => Boolean(route)
+                              )
+                            ) &&
                             ACTIVE_CLASS
                         )}
                       >
                         <div className="flex items-center gap-2">
-                          <Users className="h-4 w-4" />
-                          <span>Team</span>
+                          <Box className="h-4 w-4" />
+                          <span>Inventory</span>
                         </div>
                         <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
                       </SidebarMenuButton>
@@ -281,41 +372,70 @@ export function AppSidebar({ user }: AppSidebarProps) {
                       <SidebarMenuSub>
                         <SidebarMenuSubItem>
                           <Link
-                            href={routes.teamMembers}
+                            href={routes.inventory}
                             className={cn(
                               "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
                               HOVER_CLASS,
                               mounted &&
-                                isPathActive(routes.teamMembers) &&
+                                isPathActive(routes.inventory) &&
                                 ACTIVE_CLASS
                             )}
                           >
-                            Members
+                            Overview
                           </Link>
                         </SidebarMenuSubItem>
+                        {routes.inventoryUnits && (
+                          <SidebarMenuSubItem>
+                            <Link
+                              href={routes.inventoryUnits}
+                              className={cn(
+                                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                                HOVER_CLASS,
+                                mounted &&
+                                  isPathActive(routes.inventoryUnits) &&
+                                  ACTIVE_CLASS
+                              )}
+                            >
+                              Units
+                            </Link>
+                          </SidebarMenuSubItem>
+                        )}
+                        {routes.inventoryStocks && (
+                          <SidebarMenuSubItem>
+                            <Link
+                              href={routes.inventoryStocks}
+                              className={cn(
+                                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                                HOVER_CLASS,
+                                mounted &&
+                                  isPathActive(routes.inventoryStocks) &&
+                                  ACTIVE_CLASS
+                              )}
+                            >
+                              Stocks
+                            </Link>
+                          </SidebarMenuSubItem>
+                        )}
+                        {routes.inventoryPurchases && (
+                          <SidebarMenuSubItem>
+                            <Link
+                              href={routes.inventoryPurchases}
+                              className={cn(
+                                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
+                                HOVER_CLASS,
+                                mounted &&
+                                  isPathActive(routes.inventoryPurchases) &&
+                                  ACTIVE_CLASS
+                              )}
+                            >
+                              Purchases
+                            </Link>
+                          </SidebarMenuSubItem>
+                        )}
                       </SidebarMenuSub>
                     </CollapsibleContent>
                   </SidebarMenuItem>
                 </Collapsible>
-              ) : (
-                // Manager: Simple Team link
-                <SidebarMenuItem>
-                  <SidebarMenuButton asChild>
-                    <Link
-                      href={routes.teamMembers}
-                      className={cn(
-                        "flex w-full items-center gap-2 rounded-md px-2 py-1.5 transition",
-                        HOVER_CLASS,
-                        mounted &&
-                          isPathActive(routes.teamMembers) &&
-                          ACTIVE_CLASS
-                      )}
-                    >
-                      <Users className="h-4 w-4" />
-                      Team
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
               )}
 
               {/* Settings - Only for owner */}
@@ -340,52 +460,60 @@ export function AppSidebar({ user }: AppSidebarProps) {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {DEMO_MODE && (
-          <SidebarGroup className="mt-auto px-2 pb-2">
-            <div className="rounded-xl border bg-card p-2 shadow-sm">
-              <div className="px-1 pb-2">
-                <p className="text-xs font-semibold text-foreground">
-                  Explore roles
-                </p>
-                <p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">
-                  Open the demo workspaces
-                </p>
-              </div>
-              <div className="space-y-1">
-                <Link
-                  href="/waiter"
-                  className={cn(
-                    "flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition",
-                    HOVER_CLASS
-                  )}
-                >
-                  <HandPlatter className="size-3.5 shrink-0 text-primary" />
-                  <span className="font-medium leading-4">Waiter</span>
-                </Link>
-                <Link
-                  href="/kitchen"
-                  className={cn(
-                    "flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition",
-                    HOVER_CLASS
-                  )}
-                >
-                  <ChefHat className="size-3.5 shrink-0 text-primary" />
-                  <span className="font-medium leading-4">Kitchen</span>
-                </Link>
-                <Link
-                  href="/cashier"
-                  className={cn(
-                    "flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition",
-                    HOVER_CLASS
-                  )}
-                >
-                  <CreditCard className="size-3.5 shrink-0 text-primary" />
-                  <span className="font-medium leading-4">Cashier</span>
-                </Link>
-              </div>
-            </div>
-          </SidebarGroup>
-        )}
+        {/* Navigate - a quiet utility, not primary navigation */}
+        <SidebarGroup className="mt-auto border-t border-sidebar-border/60 pt-2">
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <Collapsible
+                open={isWorkspacesOpen}
+                onOpenChange={setIsWorkspacesOpen}
+              >
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton
+                      className={cn(
+                        "group flex w-full items-center justify-between gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition hover:text-foreground",
+                        HOVER_CLASS
+                      )}
+                    >
+                      <div className="flex items-center gap-2">
+                        <Compass className="h-3.5 w-3.5" />
+                        <span>Navigate</span>
+                      </div>
+                      <ChevronDown className="h-3.5 w-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      {operationWorkspaces.map((workspace) => {
+                        const Icon = workspace.icon;
+
+                        return (
+                          <SidebarMenuSubItem key={workspace.id}>
+                            <Link
+                              href={workspace.href}
+                              title={workspace.description}
+                              className={cn(
+                                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition hover:text-foreground",
+                                HOVER_CLASS,
+                                mounted &&
+                                  isWorkspaceActive(pathname, workspace.href) &&
+                                  ACTIVE_CLASS
+                              )}
+                            >
+                              <Icon className="h-3.5 w-3.5" />
+                              {workspace.label}
+                            </Link>
+                          </SidebarMenuSubItem>
+                        );
+                      })}
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
 
       <SidebarFooter className="border-t p-2.5">
@@ -422,14 +550,33 @@ export function AppSidebar({ user }: AppSidebarProps) {
             align="end"
             sideOffset={8}
           >
-            <DropdownMenuItem asChild>
-              <a href="/waiter">
-                <div className="flex gap-2">
-                  <MdPointOfSale className="text-foreground" />
-                  POS
-                </div>
-              </a>
-            </DropdownMenuItem>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                <Sun className="mr-2 h-4 w-4 dark:hidden" />
+                <Moon className="mr-2 hidden h-4 w-4 dark:block" />
+                <span>Theme</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-40">
+                <DropdownMenuRadioGroup
+                  value={mounted ? theme : undefined}
+                  onValueChange={setTheme}
+                >
+                  <DropdownMenuRadioItem value="light">
+                    <Sun className="mr-2 h-4 w-4" />
+                    Light
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="dark">
+                    <Moon className="mr-2 h-4 w-4" />
+                    Dark
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="system">
+                    <Monitor className="mr-2 h-4 w-4" />
+                    System
+                  </DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => void logout(router)}>
               <div className="flex gap-2">
                 <LogOut className="text-foreground" />

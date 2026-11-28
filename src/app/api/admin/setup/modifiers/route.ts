@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant } from "@/lib/api";
-import { validateDishIds } from "@/lib/tenant-validation";
+import { validateDishIds, validateRecipeItems } from "@/lib/tenant-validation";
 import {
   ADMIN_SETUP_ROLES,
   parseModifierGroupPayload,
@@ -10,7 +10,18 @@ import {
 import type { ModifierGroupWriteResponse } from "@/types/api-contracts";
 
 const MODIFIER_GROUP_INCLUDE = {
-  options: { where: { isDeleted: false } },
+  options: {
+    where: { isDeleted: false },
+    include: {
+      ModifierOptionRecipe: {
+        where: { isDeleted: false },
+        include: {
+          ingredient: { include: { unit: true } },
+          unit: true,
+        },
+      },
+    },
+  },
   dishes: { include: { dish: true } },
 } as const;
 
@@ -32,20 +43,47 @@ export async function POST(req: NextRequest) {
   if (dishResult.error) return jsonError(dishResult.error, 400);
   const validatedDishIds = dishResult.ids ?? [];
 
+  const optionRecipes: Array<
+    Awaited<ReturnType<typeof validateRecipeItems>>["items"]
+  > = [];
+  for (const option of parsed.options) {
+    const result = await validateRecipeItems(
+      context.restaurantId,
+      option.recipeItems
+    );
+    if (result.error) return jsonError(result.error, 400);
+    optionRecipes.push(result.items);
+  }
+
   try {
     const modifierGroup = await prisma.$transaction(async (tx) => {
       const group = await tx.modifierGroup.create({
         data: { ...parsed.group, restaurantId: context.restaurantId },
       });
 
-      if (parsed.options.length > 0) {
-        await tx.modifierOption.createMany({
-          data: parsed.options.map((option) => ({
+      for (const [index, option] of parsed.options.entries()) {
+        const createdOption = await tx.modifierOption.create({
+          data: {
             name: option.name,
             price: option.price,
             modifierGroupId: group.id,
-          })),
+          },
         });
+
+        const recipes = optionRecipes[index];
+        if (recipes && recipes.length > 0) {
+          await tx.modifierOptionRecipe.createMany({
+            data: recipes.map((item) => ({
+              modifierOptionId: createdOption.id,
+              ingredientId: item.ingredientId,
+              quantity: item.quantity,
+              unitId: item.unitId,
+              isOptional: item.isOptional ?? false,
+              notes: item.notes ?? null,
+              wasteFactor: item.wasteFactor ?? 0,
+            })),
+          });
+        }
       }
 
       if (validatedDishIds.length > 0) {

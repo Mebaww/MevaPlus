@@ -27,6 +27,15 @@ const MONTH_NAMES = [
   "Dec",
 ] as const;
 
+const TIME_RANGE_LABELS: Record<TimeRange, string> = {
+  "7d": "Last 7 days",
+  "30d": "Last 30 days",
+  lastMonth: "Last month",
+  "90d": "Last 3 months",
+  "180d": "Last 6 months",
+  "365d": "Last year",
+};
+
 export type AnalyticsRange = {
   timeRange: TimeRange;
   granularity: AnalyticsGranularity;
@@ -89,17 +98,31 @@ function getGranularity(days: number): AnalyticsGranularity {
   return "month";
 }
 
+/**
+ * Single source of truth for chart granularity. Both the server queries and
+ * the client chart labels use this so a range can never be bucketed one way
+ * on the server and described another way in the UI.
+ */
+export function getTimeRangeGranularity(
+  timeRange: TimeRange
+): AnalyticsGranularity {
+  const safe = normalizeTimeRange(timeRange);
+  if (safe === "lastMonth") return "day";
+  return getGranularity(Number.parseInt(safe.replace("d", ""), 10));
+}
+
 export function getAnalyticsRange(timeRange: TimeRange, now = new Date()): AnalyticsRange {
+  const safeRange = normalizeTimeRange(timeRange);
   const nowWall = toWallTime(now);
 
-  if (timeRange === "lastMonth") {
+  if (safeRange === "lastMonth") {
     const lastMonth = addUTCMonths(startOfUTCMonth(nowWall), -1);
     const previousMonth = addUTCMonths(lastMonth, -1);
     const startWall = startOfUTCMonth(lastMonth);
     const endWall = endOfUTCMonth(lastMonth);
 
     return {
-      timeRange,
+      timeRange: safeRange,
       granularity: "day",
       start: toUtcInstant(startWall),
       end: toUtcInstant(endWall),
@@ -112,7 +135,7 @@ export function getAnalyticsRange(timeRange: TimeRange, now = new Date()): Analy
     };
   }
 
-  const days = Number.parseInt(timeRange.replace("d", ""), 10);
+  const days = Number.parseInt(safeRange.replace("d", ""), 10);
   const startWall = addUTCDays(startOfUTCDay(nowWall), -(days - 1));
   const endWall = new Date(nowWall);
   const currentStart = toUtcInstant(startWall);
@@ -122,8 +145,8 @@ export function getAnalyticsRange(timeRange: TimeRange, now = new Date()): Analy
   const previousStart = new Date(previousEnd.getTime() - duration);
 
   return {
-    timeRange,
-    granularity: getGranularity(days),
+    timeRange: safeRange,
+    granularity: getTimeRangeGranularity(safeRange),
     start: currentStart,
     end: currentEnd,
     currentStart,
@@ -227,6 +250,41 @@ export function formatMonthLabel(key: string): string {
 export function getMonthKey(key: string): string {
   const date = parseKey(key);
   return date ? `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}` : key;
+}
+
+/**
+ * Maps a deterministic `YYYY-MM-DD` day key (as produced by SQL in Addis
+ * Ababa wall time) into the bucket key used by the revenue chart. This avoids
+ * re-parsing timestamps through the server timezone.
+ */
+export function getBucketKeyFromDayKey(
+  dayKey: string,
+  granularity: AnalyticsGranularity
+): string {
+  if (granularity === "day") return dayKey;
+  if (granularity === "month") return getMonthKey(dayKey);
+
+  const date = parseKey(dayKey);
+  return date ? getBucketKey(date, "week") : dayKey;
+}
+
+/**
+ * Human-readable label for the selected range. `lastMonth` is resolved with
+ * the same Addis Ababa calendar logic as the queries instead of the browser's
+ * local clock.
+ */
+export function formatTimeRangeLabel(
+  timeRange: TimeRange,
+  now = new Date()
+): string {
+  const safe = normalizeTimeRange(timeRange);
+  if (safe !== "lastMonth") return TIME_RANGE_LABELS[safe];
+
+  const { startWall } = getAnalyticsRange("lastMonth", now);
+  return formatBucketLabel(
+    `${startWall.getUTCFullYear()}-${pad(startWall.getUTCMonth() + 1)}`,
+    "month"
+  );
 }
 
 export function getDayKeys(range: AnalyticsRange): string[] {

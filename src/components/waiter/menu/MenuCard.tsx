@@ -1,5 +1,5 @@
 import React from "react";
-import Image from "next/image";
+import { DishImage } from "@/components/shared/DishImage";
 import { useCartStore } from "@/lib/store/cart";
 import { MenuAddOn, ModifierGroup } from "@/types/cart";
 
@@ -32,7 +32,7 @@ export const MenuCard: React.FC<MenuCardProps> = ({
   return (
     <div className="bg-card border rounded-xl shadow-sm hover:shadow-md flex flex-col text-sm">
       <div className="relative w-full h-32 sm:h-24 rounded-t-xl overflow-hidden">
-        <Image src={image} alt={name} fill className="object-cover" />
+        <DishImage src={image} alt={name} fill className="object-cover" />
       </div>
       <div className="px-3 py-2 flex flex-col gap-[2px] flex-grow">
         <h2 className="font-semibold text-card-foreground text-sm">{name}</h2>

@@ -4,18 +4,28 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { PlusIcon, InfoIcon } from "lucide-react";
+import { PlusIcon, InfoIcon, Puzzle, SearchX } from "lucide-react";
+import Link from "next/link";
+import { SetupEmptyState } from "@/components/shared/SetupEmptyState";
 import { AddonDialog } from "./Dialog/AddonDialog";
 import { useRouter } from "next/navigation";
 import { AddonCard } from "./card/AddOnCard";
-import { SetupAddon } from "@/types/addons";
+import type { SetupAddon } from "@/types/addons";
+import type { InventoryIngredient, InventoryUnit } from "@/types/inventory";
 
 interface AddonSectionProps {
   addons: SetupAddon[];
   dishes?: Array<{ id: number; name: string }>;
+  ingredients?: InventoryIngredient[];
+  units?: InventoryUnit[];
 }
 
-export function AddonSection({ addons, dishes = [] }: AddonSectionProps) {
+export function AddonSection({
+  addons,
+  dishes = [],
+  ingredients = [],
+  units = [],
+}: AddonSectionProps) {
   const [search, setSearch] = useState("");
   const router = useRouter();
 
@@ -46,7 +56,7 @@ export function AddonSection({ addons, dishes = [] }: AddonSectionProps) {
             onChange={(e) => setSearch(e.target.value)}
             className="bg-background md:w-[250px]"
           />
-          <AddonDialog dishes={dishes}>
+          <AddonDialog dishes={dishes} ingredients={ingredients} units={units}>
             <Button className="bg-primary text-white hover:bg-primary/90 whitespace-nowrap">
               <PlusIcon className="w-4 h-4 mr-1" />
               Add Add-on
@@ -58,10 +68,37 @@ export function AddonSection({ addons, dishes = [] }: AddonSectionProps) {
       <hr className="my-4" />
 
       {/* Addon Items */}
-      {filteredAddons.length === 0 ? (
-        <p className="text-sm text-muted-foreground text-center mt-10">
-          No add-ons found matching your search.
-        </p>
+      {addons.length === 0 ? (
+        <SetupEmptyState
+          icon={Puzzle}
+          title="No add-ons yet"
+          description="Add-ons are optional extras guests can pay for, like extra cheese, a drink, or a side. They increase order value without creating a whole new dish."
+          hint={
+            dishes.length === 0
+              ? "You need at least one dish before an add-on can be attached to it."
+              : "Create an add-on and choose which dishes it can be added to."
+          }
+          action={
+            dishes.length === 0 ? (
+              <Button asChild variant="outline">
+                <Link href="/owner/setup">Add a dish first</Link>
+              </Button>
+            ) : (
+              <AddonDialog dishes={dishes}>
+                <Button className="bg-primary text-white hover:bg-primary/90">
+                  <PlusIcon className="w-4 h-4 mr-1" />
+                  Add Add-on
+                </Button>
+              </AddonDialog>
+            )
+          }
+        />
+      ) : filteredAddons.length === 0 ? (
+        <SetupEmptyState
+          icon={SearchX}
+          title="No add-ons match"
+          description="Try a different search term or clear the search to see all add-ons."
+        />
       ) : (
         <Accordion type="multiple" className="space-y-3">
           {filteredAddons.map((addon) => (
@@ -94,6 +131,8 @@ export function AddonSection({ addons, dishes = [] }: AddonSectionProps) {
                   dishes={dishes}
                   onDelete={() => router.refresh()}
                   onUpdate={() => router.refresh()}
+                  ingredients={ingredients}
+                  units={units}
                 />
               </AccordionContent>
             </AccordionItem>

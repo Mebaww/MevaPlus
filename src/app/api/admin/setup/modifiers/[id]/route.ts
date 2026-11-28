@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { jsonError, jsonSuccess, requireTenant, toPositiveInt } from "@/lib/api";
-import { validateDishIds } from "@/lib/tenant-validation";
+import { validateDishIds, validateRecipeItems } from "@/lib/tenant-validation";
 import {
   ADMIN_SETUP_ROLES,
   parseModifierGroupPayload,
@@ -13,7 +13,18 @@ import type {
 } from "@/types/api-contracts";
 
 const MODIFIER_GROUP_INCLUDE = {
-  options: { where: { isDeleted: false } },
+  options: {
+    where: { isDeleted: false },
+    include: {
+      ModifierOptionRecipe: {
+        where: { isDeleted: false },
+        include: {
+          ingredient: { include: { unit: true } },
+          unit: true,
+        },
+      },
+    },
+  },
   dishes: { include: { dish: true } },
 } as const;
 
@@ -50,6 +61,18 @@ export async function PATCH(
     dishIds = dishResult.ids;
   }
 
+  const optionRecipes: Array<
+    Awaited<ReturnType<typeof validateRecipeItems>>["items"]
+  > = [];
+  for (const option of parsed.options) {
+    const result = await validateRecipeItems(
+      context.restaurantId,
+      option.recipeItems
+    );
+    if (result.error) return jsonError(result.error, 400);
+    optionRecipes.push(result.items);
+  }
+
   try {
     const modifierGroup = await prisma.$transaction(async (tx) => {
       const existingOptions = await tx.modifierOption.findMany({
@@ -78,17 +101,47 @@ export async function PATCH(
           where: { id: { in: removedOptionIds } },
           data: { isDeleted: true, deletedAt: new Date() },
         });
+        await tx.modifierOptionRecipe.updateMany({
+          where: { modifierOptionId: { in: removedOptionIds } },
+          data: { isDeleted: true, deletedAt: new Date() },
+        });
       }
 
-      for (const option of parsed.options) {
-        if (option.id) {
-          await tx.modifierOption.update({
-            where: { id: option.id },
-            data: { name: option.name, price: option.price },
-          });
-        } else {
-          await tx.modifierOption.create({
-            data: { name: option.name, price: option.price, modifierGroupId: id },
+      for (const [index, option] of parsed.options.entries()) {
+        const optionId = option.id
+          ? (
+              await tx.modifierOption.update({
+                where: { id: option.id },
+                data: { name: option.name, price: option.price },
+                select: { id: true },
+              })
+            ).id
+          : (
+              await tx.modifierOption.create({
+                data: {
+                  name: option.name,
+                  price: option.price,
+                  modifierGroupId: id,
+                },
+                select: { id: true },
+              })
+            ).id;
+
+        const recipes = optionRecipes[index] ?? [];
+        await tx.modifierOptionRecipe.deleteMany({
+          where: { modifierOptionId: optionId },
+        });
+        if (recipes.length > 0) {
+          await tx.modifierOptionRecipe.createMany({
+            data: recipes.map((item) => ({
+              modifierOptionId: optionId,
+              ingredientId: item.ingredientId,
+              quantity: item.quantity,
+              unitId: item.unitId,
+              isOptional: item.isOptional ?? false,
+              notes: item.notes ?? null,
+              wasteFactor: item.wasteFactor ?? 0,
+            })),
           });
         }
       }
